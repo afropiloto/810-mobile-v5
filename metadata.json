@@ -1,0 +1,6 @@
+{
+  "name": "LockIn",
+  "description": "Gen-Z TikTok-style mobile attention markets with dynamic parimutuel binary bids, off-the-clock athlete and NIL drops, and dual-coin AMOE rewards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

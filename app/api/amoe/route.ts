@@ -1,0 +1,32 @@
+import {NextRequest, NextResponse} from 'next/server';
+import {processServerAmoe} from '@/lib/server-store';
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const type = body.type as 'daily' | 'digital' | 'pack';
+    if (type !== 'daily' && type !== 'digital' && type !== 'pack') {
+      return NextResponse.json(
+        {ok: false, error: 'Invalid AMOE action type.'},
+        {status: 400}
+      );
+    }
+
+    const result = processServerAmoe({
+      type,
+      emailOrHandle: body.emailOrHandle,
+      ccGain: typeof body.ccGain === 'number' ? body.ccGain : undefined,
+      scBonus: typeof body.scBonus === 'number' ? body.scBonus : undefined,
+    });
+
+    if (!result.ok) {
+      return NextResponse.json(result, {status: 400});
+    }
+    return NextResponse.json(result);
+  } catch {
+    return NextResponse.json(
+      {ok: false, error: 'Invalid JSON request.'},
+      {status: 400}
+    );
+  }
+}
