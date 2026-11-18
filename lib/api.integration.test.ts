@@ -229,6 +229,9 @@ describe.skipIf(!url)('api integration', () => {
       routes.adminAction.POST(await req('POST', body, did), {params: Promise.resolve({id, action: act})});
 
     expect((await routes.adminMarkets.GET(await req('GET', undefined, 'did:privy:nobody'))).status).toBe(403);
+    const meOp = await json<{me: MeView}>(await routes.me.GET(await req('GET', undefined, 'did:privy:op')));
+    const meNobody = await json<{me: MeView}>(await routes.me.GET(await req('GET', undefined, 'did:privy:nobody')));
+    expect([meOp.body.me.isAdmin, meNobody.body.me.isAdmin]).toEqual([true, false]);
     expect((await routes.adminMarkets.GET(await req('GET'))).status).toBe(401);
 
     const h = (n: number) => new Date(Date.now() + n * 3_600_000).toISOString();

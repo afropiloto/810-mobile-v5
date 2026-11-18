@@ -22,7 +22,7 @@ import type {
 import {DEFAULT_DAILY_CLAIM, dailyAmount, type DailyClaimConfig} from './claims';
 import type {Sql} from './client';
 import {currentFeeRates} from './pools';
-import {getWallet, type UserRow} from './users';
+import {getWallet, isAdmin, type UserRow} from './users';
 
 const PLATFORM_LABEL: Record<Platform, string> = {
   TIKTOK: 'TikTok',
@@ -155,7 +155,7 @@ export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 // ---------- the signed-in user ----------
 
 export async function getMeView(sql: Sql, user: UserRow, cfg: DailyClaimConfig = DEFAULT_DAILY_CLAIM): Promise<MeView> {
-  const balance = await getWallet(sql, user.id);
+  const [balance, admin] = await Promise.all([getWallet(sql, user.id), isAdmin(sql, user.id, 'viewer')]);
   const [d] = await sql<{today_streak: number | null; yesterday_streak: number | null}[]>`
     with today as (select (now() at time zone ${cfg.timeZone})::date as d)
     select (select streak from daily_claims, today where user_id = ${user.id} and claim_date = today.d) as today_streak,
@@ -167,6 +167,7 @@ export async function getMeView(sql: Sql, user: UserRow, cfg: DailyClaimConfig =
     handle: user.handle,
     gemsDisplay: formatGems(balance),
     gemsMicro: balance.toString(),
+    isAdmin: admin,
     daily: {
       available: !claimedToday,
       streak: claimedToday ? d.today_streak! : (d.yesterday_streak ?? 0),

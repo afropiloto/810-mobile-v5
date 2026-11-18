@@ -87,6 +87,15 @@ export default function AccountDrawer({isOpen, onClose, me, onUpdateHandle, onSi
           <p className="text-[11px] text-zinc-500">3-20 characters: letters, numbers and _.</p>
         </form>
 
+        {me.isAdmin && (
+          <a
+            href="/admin"
+            className="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[#CCFF00]/40 bg-[#CCFF00]/10 text-sm font-semibold text-[#CCFF00]"
+          >
+            Admin console
+          </a>
+        )}
+
         <button
           type="button"
           onClick={() => {

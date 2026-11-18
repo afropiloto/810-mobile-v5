@@ -101,6 +101,8 @@ export interface MeView {
   gemsDisplay: string;
   gemsMicro: string;
   daily: DailyView;
+  /** True for operators and superadmins; shows the link to /admin. */
+  isAdmin?: boolean;
 }
 
 export interface DailyView {
