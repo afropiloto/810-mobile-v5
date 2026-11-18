@@ -469,7 +469,7 @@ export default function AttentionMarketsApp() {
         setDailyClaimed(true);
         setScBalance(data.account.scBalance);
         setCcBalance(data.account.ccBalance);
-        showToast('Daily AMOE Drop claimed: +5.00 SC & +500 CC');
+        showToast('Daily AMOE Drop claimed: +5.00 ATTN & +500 Aura');
       }
     } catch {
       showToast('Failed to claim daily AMOE.');
@@ -488,7 +488,7 @@ export default function AttentionMarketsApp() {
       const data = await res.json();
       if (res.ok && data.ok) {
         setScBalance(data.account.scBalance);
-        showToast(`Credited +10.00 SC via AMOE (${emailOrHandle})`);
+        showToast(`Credited +10.00 ATTN via AMOE (${emailOrHandle})`);
         return {ok: true, code: data.code};
       }
     } catch {
@@ -513,7 +513,7 @@ export default function AttentionMarketsApp() {
         setScBalance(data.account.scBalance);
         setCcBalance(data.account.ccBalance);
         showToast(
-          `${packName}: +${ccGain.toLocaleString()} CC & +${scBonus} Free SC`
+          `${packName}: +${ccGain.toLocaleString()} Aura & +${scBonus} Free ATTN`
         );
       }
     } catch {

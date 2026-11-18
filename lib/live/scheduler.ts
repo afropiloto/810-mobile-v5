@@ -6,15 +6,18 @@ import {
   removeMarkets,
   seedOfflineMarkets,
   settleServerMarket,
+  voidServerMarket,
 } from '../server-store';
+import {INITIAL_MARKETS} from '../initial-markets';
+import type {AttentionMarket} from '../parimutuel';
 import {MARKETS_PER_DAY, MARKET_DURATION_MS, TICK_MIN_INTERVAL_MS} from './config';
-import {buildMarketFromVideo} from './market-factory';
+import {SEED_AURA, SEED_SC, buildMarketFromVideo} from './market-factory';
 import {createYoutubeApi, type YtApi, type YtVideo} from './youtube';
 
 export interface TickResult {
   skipped?: boolean;
   opened: string[];
-  resolved: {id: string; outcome: 'YES' | 'NO'}[];
+  resolved: {id: string; outcome: 'YES' | 'NO' | 'VOID'}[];
   refreshed: number;
   note?: string;
 }
@@ -78,6 +81,8 @@ export async function tickMarkets(opts?: {
   meta.lastTickAt = nowMs;
   markDirty();
 
+  runSampleMarkets(nowMs, result);
+
   const apiKey = process.env.YOUTUBE_API_KEY;
   const yt: YtApi | null =
     opts?.yt !== undefined ? opts.yt : apiKey ? createYoutubeApi(apiKey) : null;
@@ -92,6 +97,15 @@ export async function tickMarkets(opts?: {
       result.note = 'no YOUTUBE_API_KEY';
     }
     return result;
+  }
+
+  // 0) One-time migration: early YouTube markets carried fake 150 SC / 5,000 Aura bets
+  // on each side. Beta has no fake liquidity, so turn that into a side-neutral seed.
+  for (const m of getMarketsRaw()) {
+    if (!m.youtubeVideoId || m.status !== 'LIVE' || m.pools.CC.seed !== undefined) continue;
+    m.pools.CC = {yes: Math.max(0, m.pools.CC.yes - 5000), no: Math.max(0, m.pools.CC.no - 5000), seed: SEED_AURA};
+    m.pools.SC = {yes: Math.max(0, m.pools.SC.yes - 150), no: Math.max(0, m.pools.SC.no - 150), seed: SEED_SC};
+    markDirty();
   }
 
   // 1) Refresh real view counts for open markets.
@@ -118,11 +132,20 @@ export async function tickMarkets(opts?: {
     if (!m.closesAt || Date.parse(m.closesAt) > nowMs) continue;
     const st = stats[m.youtubeVideoId!];
     const overdueH = (nowMs - Date.parse(m.closesAt)) / 3_600_000;
-    // If the video vanished, fall back to the last known count after 6h.
-    if (!st && overdueH < 6) continue;
+    if (!st) {
+      // Video removed or made private: beta rule is VOID and refund everyone.
+      // Wait a few hours first in case the API call just failed.
+      if (overdueH >= 6) {
+        const res = voidServerMarket(m.id, 'postRemoved', 'auto-resolver');
+        if (res.ok) result.resolved.push({id: m.id, outcome: 'VOID'});
+      }
+      continue;
+    }
     const outcome = m.currentMetricValue >= m.targetMetricValue ? 'YES' : 'NO';
     const res = settleServerMarket(m.id, outcome, undefined, 'auto-resolver');
-    if (res.ok) result.resolved.push({id: m.id, outcome});
+    if (res.ok) {
+      result.resolved.push({id: m.id, outcome: res.market.voided ? 'VOID' : outcome});
+    }
   }
 
   // 3) Open any due slots (5 per UTC day), one fresh trending video each.
@@ -160,4 +183,87 @@ export async function tickMarkets(opts?: {
   );
 
   return result;
+}
+
+// ---------------------------------------------------------------------------
+// Sample markets (GTA VI, MrBeast, ...): no real data source, so their metric is
+// simulated. They get real open/close times, settle with the same engine as real
+// markets, then re-open as a new round so the feed stays full.
+// ---------------------------------------------------------------------------
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+function baseIdOf(id: string): string {
+  return id.replace(/-r\d+$/, '');
+}
+
+function freshRound(template: AttentionMarket, round: number, nowMs: number): AttentionMarket {
+  const durationSeconds = template.closesInSeconds;
+  return {
+    ...template,
+    id: `${template.id}-r${round}`,
+    pools: {SC: {...template.pools.SC}, CC: {...template.pools.CC}},
+    creatorPool: {...template.creatorPool},
+    recentActivity: template.recentActivity.map((a) => ({...a})),
+    comments: template.comments.map((c) => ({...c})),
+    status: 'LIVE',
+    outcome: undefined,
+    simulated: true,
+    round,
+    durationSeconds,
+    startMetricValue: template.currentMetricValue,
+    opensAt: new Date(nowMs).toISOString(),
+    closesAt: new Date(nowMs + durationSeconds * 1000).toISOString(),
+    closesInSeconds: durationSeconds,
+  };
+}
+
+function runSampleMarkets(nowMs: number, result: TickResult) {
+  const markets = getMarketsRaw();
+  const templates = new Map(INITIAL_MARKETS.map((m) => [m.id, m]));
+
+  for (const m of markets) {
+    if (m.youtubeVideoId || m.status !== 'LIVE' || !templates.has(baseIdOf(m.id))) continue;
+
+    // Older sample markets had only a static countdown: give them real times.
+    if (!m.closesAt) {
+      m.simulated = true;
+      m.round = m.round ?? 1;
+      m.durationSeconds = m.durationSeconds ?? m.closesInSeconds;
+      m.startMetricValue = m.startMetricValue ?? m.currentMetricValue;
+      m.opensAt = new Date(nowMs).toISOString();
+      m.closesAt = new Date(nowMs + m.closesInSeconds * 1000).toISOString();
+      markDirty();
+    }
+
+    // Simulated metric: eases from its start toward a per-round final value that
+    // lands somewhere between 80% and 120% of the target, so either side can win.
+    const opens = Date.parse(m.opensAt ?? m.closesAt);
+    const closes = Date.parse(m.closesAt);
+    const progress = Math.min(1, Math.max(0, (nowMs - opens) / Math.max(1, closes - opens)));
+    const start = m.startMetricValue ?? m.currentMetricValue;
+    const finalValue = m.targetMetricValue * (0.8 + (hash(m.id) % 41) / 100);
+    const eased = 1 - Math.pow(1 - progress, 2);
+    const next = Math.round(start + (finalValue - start) * eased);
+    if (next > m.currentMetricValue) {
+      m.currentMetricValue = next;
+      markDirty();
+    }
+
+    if (nowMs >= closes) {
+      const outcome = m.currentMetricValue >= m.targetMetricValue ? 'YES' : 'NO';
+      const res = settleServerMarket(m.id, outcome, undefined, 'sample-resolver');
+      if (res.ok) {
+        result.resolved.push({id: m.id, outcome: res.market.voided ? 'VOID' : outcome});
+        const template = templates.get(baseIdOf(m.id))!;
+        const round = (m.round ?? 1) + 1;
+        const created = adminManageMarkets({action: 'create', market: freshRound(template, round, nowMs)});
+        if (created.ok && created.market) result.opened.push(created.market.id);
+      }
+    }
+  }
 }

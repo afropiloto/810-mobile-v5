@@ -234,7 +234,7 @@ export default function LeaderboardDrawer({
                 <Trophy className="h-3.5 w-3.5 text-[#CCFF00]" aria-hidden="true" />
                 <span>Top Superfan Callers</span>
               </span>
-              <span>Win Rate · Net SC</span>
+              <span>Win Rate · Net ATTN</span>
             </div>
 
             <div className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-zinc-900/50">
@@ -383,7 +383,7 @@ export default function LeaderboardDrawer({
               >
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[#CCFF00]">
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
-                  <span>Sweeps Cash (SC)</span>
+                  <span>ATTN Coin</span>
                 </div>
                 <span className="mt-2 font-mono text-2xl font-bold tabular-nums text-white">
                   {formatCoinAmount(scBalance, 'SC')}
@@ -400,7 +400,7 @@ export default function LeaderboardDrawer({
               >
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-400">
                   <Coins className="h-4 w-4" aria-hidden="true" />
-                  <span>Clout Coins (CC)</span>
+                  <span>Aura</span>
                 </div>
                 <span className="mt-2 font-mono text-2xl font-bold tabular-nums text-white">
                   {formatCoinAmount(ccBalance, 'CC')}
@@ -420,7 +420,7 @@ export default function LeaderboardDrawer({
                     <span>Daily Free AMOE Drop</span>
                   </h3>
                   <p className="mt-1 text-xs text-zinc-400">
-                    Claim +5.00 SC & +500 CC every 24h.
+                    Claim +5.00 ATTN & +500 Aura every 24h.
                   </p>
                 </div>
                 <button
@@ -429,7 +429,7 @@ export default function LeaderboardDrawer({
                   disabled={dailyClaimed}
                   className="min-h-[44px] shrink-0 rounded-xl bg-[#CCFF00] px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-[#D9FF33] disabled:bg-zinc-800 disabled:text-zinc-500 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                 >
-                  {dailyClaimed ? 'Claimed Today' : 'Claim +5 SC'}
+                  {dailyClaimed ? 'Claimed Today' : 'Claim +5 ATTN'}
                 </button>
               </div>
             </div>
@@ -445,10 +445,10 @@ export default function LeaderboardDrawer({
                     className="h-4 w-4 text-zinc-300"
                     aria-hidden="true"
                   />
-                  <span>Free AMOE Request Entry (+10 SC)</span>
+                  <span>Free AMOE Request Entry (+10 ATTN)</span>
                 </h3>
                 <p className="mt-1 text-xs text-zinc-400">
-                  Alternative Method of Entry: mint free Sweeps Cash with your
+                  Alternative Method of Entry: mint free ATTN Coin with your
                   social handle or email.
                 </p>
               </div>
@@ -466,7 +466,7 @@ export default function LeaderboardDrawer({
                   disabled={!amoeInput.trim() || !amoeConfirmed}
                   className="min-h-[44px] rounded-xl border border-white/15 bg-zinc-800 px-4 text-xs font-bold text-white hover:bg-zinc-700 disabled:opacity-45 cursor-pointer whitespace-nowrap"
                 >
-                  Request SC
+                  Request ATTN
                 </button>
               </div>
 
@@ -490,21 +490,21 @@ export default function LeaderboardDrawer({
                     aria-hidden="true"
                   />
                   <span>
-                    Credited +10.00 SC via AMOE · Voucher{' '}
+                    Credited +10.00 ATTN via AMOE · Voucher{' '}
                     <strong className="font-mono">{amoeReceipt}</strong>
                   </span>
                 </div>
               )}
             </form>
 
-            {/* Superfan Clout Packs */}
+            {/* Superfan Aura Packs */}
             <div className="rounded-2xl border border-white/10 bg-zinc-900/70 p-4 space-y-3">
               <div>
                 <h3 className="text-sm font-bold text-zinc-100">
-                  Superfan Clout Packs
+                  Superfan Aura Packs
                 </h3>
                 <p className="mt-0.5 text-xs text-zinc-400">
-                  Grab Clout Coins for social markets with free bonus SC
+                  Grab Aura for social markets with free bonus ATTN
                   included.
                 </p>
               </div>
@@ -514,7 +514,7 @@ export default function LeaderboardDrawer({
                   type="button"
                   onClick={() => {
                     onClaimCreatorPack('Tunnel Starter', 2500, 15);
-                    setPackNotice('Added 2,500 CC + 15 Free Bonus SC.');
+                    setPackNotice('Added 2,500 Aura + 15 Free Bonus ATTN.');
                   }}
                   className="flex flex-col items-start rounded-xl border border-white/10 bg-zinc-950 p-3 text-left hover:border-amber-400/60 cursor-pointer"
                 >
@@ -522,10 +522,10 @@ export default function LeaderboardDrawer({
                     Tunnel Starter
                   </span>
                   <span className="mt-1 font-mono text-sm font-bold text-amber-400">
-                    2,500 CC
+                    2,500 Aura
                   </span>
                   <span className="mt-0.5 font-mono text-[11px] text-[#CCFF00]">
-                    +15 Free SC Bonus
+                    +15 Free ATTN Bonus
                   </span>
                 </button>
 
@@ -533,7 +533,7 @@ export default function LeaderboardDrawer({
                   type="button"
                   onClick={() => {
                     onClaimCreatorPack('NIL Supporter', 10000, 50);
-                    setPackNotice('Added 10,000 CC + 50 Free Bonus SC.');
+                    setPackNotice('Added 10,000 Aura + 50 Free Bonus ATTN.');
                   }}
                   className="flex flex-col items-start rounded-xl border border-white/10 bg-zinc-950 p-3 text-left hover:border-amber-400/60 cursor-pointer"
                 >
@@ -541,10 +541,10 @@ export default function LeaderboardDrawer({
                     NIL Supporter
                   </span>
                   <span className="mt-1 font-mono text-sm font-bold text-amber-400">
-                    10,000 CC
+                    10,000 Aura
                   </span>
                   <span className="mt-0.5 font-mono text-[11px] text-[#CCFF00]">
-                    +50 Free SC Bonus
+                    +50 Free ATTN Bonus
                   </span>
                 </button>
               </div>
@@ -562,8 +562,8 @@ export default function LeaderboardDrawer({
                 aria-hidden="true"
               />
               <p>
-                Sweeps Cash (SC) cannot be purchased standalone. Clout Coins
-                (CC) carry no cash value and power free superfan markets on 810.
+                ATTN Coin cannot be purchased standalone. Aura
+                carries no cash value and power free superfan markets on 810.
               </p>
             </div>
           </div>

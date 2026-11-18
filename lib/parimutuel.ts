@@ -1,3 +1,18 @@
+import {
+  DEFAULT_FEE_RATES,
+  MICRO,
+  impliedProbabilityBps,
+  prizePool as enginePrizePool,
+  quoteStake,
+  type PoolTotals,
+} from './engine';
+
+/**
+ * Two-coin sweepstakes model:
+ *  - 'CC' = AURA, the play-money coin (beta calls its play coin Gems).
+ *  - 'SC' = Sweeps Cash, the free AMOE / bonus coin.
+ * Both pools settle with beta's pool engine.
+ */
 export type CoinType = 'SC' | 'CC';
 
 export type BidSide = 'YES' | 'NO';
@@ -51,6 +66,8 @@ export interface MarketComment {
 export interface PoolPair {
   yes: number;
   no: number;
+  /** Side-neutral sponsor seed added to the prize pool (beta rules). Refunded on void. */
+  seed?: number;
 }
 
 export interface CreatorPoolState {
@@ -89,6 +106,13 @@ export interface AttentionMarket {
   startMetricValue?: number;
   status: MarketStatus;
   outcome?: BidSide;
+  /** Set when the market voided instead of settling (everyone refunded). */
+  voided?: boolean;
+  voidReason?: string;
+  /** Demo sample market: metric is simulated, and it re-opens as a new round after settling. */
+  simulated?: boolean;
+  durationSeconds?: number;
+  round?: number;
   likesCount: number;
   mediaKey: string;
   fallbackGradient: string;
@@ -114,6 +138,8 @@ export interface UserBid {
   settled: boolean;
   won?: boolean;
   payout?: number;
+  /** Market voided: the stake was refunded in full. */
+  voided?: boolean;
 }
 
 export interface PrivySession {
@@ -154,67 +180,96 @@ export interface ParimutuelQuote {
   poolSharePct: number;
 }
 
-const POOL_TAKEOUT_RATE = 0.08;
+/** Coins (number) <-> engine micro-units (bigint). Conversion happens only at the edges. */
+export function toMicro(coins: number): bigint {
+  return BigInt(Math.round(Math.max(0, coins) * 1_000_000));
+}
+export function fromMicro(micro: bigint): number {
+  return Number(micro) / 1_000_000;
+}
 
+export function poolTotals(pool: PoolPair, coin: CoinType = 'CC'): PoolTotals {
+  const seed = toMicro(pool.seed ?? 0);
+  return {
+    currency: coin === 'SC' ? 'SWEEPS' : 'GEMS',
+    type: seed > 0n ? 'CREATOR_BOOSTED' : 'STANDARD',
+    yesStakes: toMicro(pool.yes),
+    noStakes: toMicro(pool.no),
+    seed,
+  };
+}
+
+function ratio(num: bigint, den: bigint): number {
+  return den > 0n ? Number((num * 10_000n) / den) / 10_000 : 0;
+}
+
+/**
+ * Quote using beta's pool engine (same math as settlement): prize = stakes + seed,
+ * fees taken off each winner's payout (3% protocol, +1% +1% creator fees on seeded pools).
+ * Multipliers are 0 when nobody has backed that side yet (beta shows no fake odds).
+ */
 export function calculateParimutuelQuote(
   yesPool: number,
   noPool: number,
   side: BidSide,
-  stake: number
+  stake: number,
+  pool?: Partial<PoolPair>
 ): ParimutuelQuote {
-  const safeYes = Math.max(yesPool, 1);
-  const safeNo = Math.max(noPool, 1);
-  const safeStake = Math.max(stake, 0);
+  const totals = poolTotals({yes: yesPool, no: noPool, seed: pool?.seed});
+  const keep = 10_000n - DEFAULT_FEE_RATES.protocolBps -
+    (totals.type === 'CREATOR_BOOSTED'
+      ? DEFAULT_FEE_RATES.marketCreatorBps + DEFAULT_FEE_RATES.postCreatorBps
+      : 0n);
+  const netMult = (prize: bigint, sideStake: bigint) =>
+    sideStake > 0n ? ratio(prize * keep, sideStake * 10_000n) : 0;
+  const pct = (t: PoolTotals) => {
+    const bps = impliedProbabilityBps(t, 'YES');
+    return bps === null ? 50 : Number(bps) / 100;
+  };
 
-  const currentTotalPool = safeYes + safeNo;
-  const currentNetPool = currentTotalPool * (1 - POOL_TAKEOUT_RATE);
+  const prizeBefore = enginePrizePool(totals);
+  const stakeMicro = toMicro(stake);
+  const q = stakeMicro > 0n ? quoteStake(totals, side, stakeMicro, DEFAULT_FEE_RATES) : null;
+  const after: PoolTotals = q ? q.after : totals;
+  const prizeAfter = enginePrizePool(after);
+  const sideAfter = side === 'YES' ? after.yesStakes : after.noStakes;
 
-  const currentYesPct = (safeYes / currentTotalPool) * 100;
-  const currentNoPct = 100 - currentYesPct;
-  const currentYesMult = Math.max(1.01, currentNetPool / safeYes);
-  const currentNoMult = Math.max(1.01, currentNetPool / safeNo);
-
-  const postYesPool = side === 'YES' ? safeYes + safeStake : safeYes;
-  const postNoPool = side === 'NO' ? safeNo + safeStake : safeNo;
-  const postTotalPool = postYesPool + postNoPool;
-
-  const postYesPct = (postYesPool / postTotalPool) * 100;
-  const postNoPct = 100 - postYesPct;
-
-  const netPrizePool = postTotalPool * (1 - POOL_TAKEOUT_RATE);
-  const winningSidePool = side === 'YES' ? postYesPool : postNoPool;
-  const projectedMult = Math.max(1.01, netPrizePool / winningSidePool);
-  const projectedPayout = safeStake * projectedMult;
-  const poolSharePct = safeStake > 0 ? (safeStake / winningSidePool) * 100 : 0;
+  const currentYesPct = pct(totals);
+  const postYesPct = pct(after);
+  const projectedMult = q
+    ? ratio(q.estimatedNet, stakeMicro)
+    : netMult(prizeAfter, sideAfter);
 
   return {
-    currentYesPool: safeYes,
-    currentNoPool: safeNo,
-    currentTotalPool,
+    currentYesPool: yesPool,
+    currentNoPool: noPool,
+    currentTotalPool: fromMicro(prizeBefore),
     currentYesPct,
-    currentNoPct,
-    currentYesMult,
-    currentNoMult,
-    postYesPool,
-    postNoPool,
-    postTotalPool,
+    currentNoPct: 100 - currentYesPct,
+    currentYesMult: netMult(prizeBefore, totals.yesStakes),
+    currentNoMult: netMult(prizeBefore, totals.noStakes),
+    postYesPool: fromMicro(after.yesStakes),
+    postNoPool: fromMicro(after.noStakes),
+    postTotalPool: fromMicro(prizeAfter),
     postYesPct,
-    postNoPct,
-    netPrizePool,
+    postNoPct: 100 - postYesPct,
+    netPrizePool: fromMicro((prizeAfter * keep) / 10_000n),
     projectedMult,
-    projectedPayout,
-    poolSharePct,
+    projectedPayout: q ? fromMicro(q.estimatedNet) : 0,
+    poolSharePct: q ? Number(q.poolShareBps) / 100 : 0,
   };
 }
+
+export const MICRO_PER_COIN = MICRO;
 
 export function formatCoinAmount(amount: number, coin: CoinType): string {
   if (coin === 'SC') {
     return `${amount.toLocaleString('en-US', {
       minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
       maximumFractionDigits: 2,
-    })} SC`;
+    })} ATTN`;
   }
-  return `${Math.round(amount).toLocaleString('en-US')} CC`;
+  return `${Math.round(amount).toLocaleString('en-US')} Aura`;
 }
 
 export function formatCompactCount(num: number): string {

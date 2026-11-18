@@ -22,12 +22,12 @@ export default function My810sView({
 
   const liveCount = bids.filter((b) => !b.settled).length;
   const wonCount = bids.filter((b) => b.settled && b.won).length;
-  const lostCount = bids.filter((b) => b.settled && !b.won).length;
+  const lostCount = bids.filter((b) => b.settled && !b.won && !b.voided).length;
 
   const filtered = bids.filter((b) => {
     if (filter === 'live') return !b.settled;
     if (filter === 'won') return b.settled && Boolean(b.won);
-    if (filter === 'lost') return b.settled && !b.won;
+    if (filter === 'lost') return b.settled && !b.won && !b.voided;
     return true;
   });
 
@@ -112,7 +112,8 @@ export default function My810sView({
                     livePool.yes,
                     livePool.no,
                     bid.side,
-                    0
+                    0,
+                    livePool
                   )
                 : null;
 
@@ -125,7 +126,9 @@ export default function My810sView({
 
             const estReturn = bid.settled
               ? bid.payout ?? 0
-              : bid.amount * currentMult;
+              : currentMult > 0
+                ? bid.amount * currentMult
+                : bid.amount; // nobody on the other side yet: refunded if that holds at close
 
             return (
               <div
@@ -163,7 +166,11 @@ export default function My810sView({
                 <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
                   <div className="text-left sm:text-right font-mono tabular-nums">
                     {bid.settled ? (
-                      bid.won ? (
+                      bid.voided ? (
+                        <div className="flex items-center gap-1.5 text-sm font-bold text-zinc-300">
+                          <span>Refunded {formatCoinAmount(bid.amount, bid.coin)}</span>
+                        </div>
+                      ) : bid.won ? (
                         <div className="flex items-center gap-1.5 text-sm font-bold text-[#CCFF00]">
                           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                           <span>
@@ -180,7 +187,7 @@ export default function My810sView({
                       <>
                         <div className="inline-flex items-center gap-1 text-xs text-zinc-400">
                           <Clock className="h-3 w-3" aria-hidden="true" />
-                          <span>Live · {currentMult.toFixed(2)}x</span>
+                          <span>Live · {currentMult > 0 ? `${currentMult.toFixed(2)}x` : 'awaiting other side'}</span>
                         </div>
                         <div className="text-sm font-bold text-zinc-100">
                           Est. {formatCoinAmount(estReturn, bid.coin)}

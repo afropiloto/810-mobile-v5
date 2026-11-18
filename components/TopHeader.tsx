@@ -66,7 +66,7 @@ export default function TopHeader({
                   : 'text-zinc-400 hover:text-zinc-100'
               }`}
             >
-              {scBalance.toFixed(0)} SC
+              {scBalance.toFixed(0)} ATTN
             </button>
             <button
               type="button"
@@ -77,7 +77,7 @@ export default function TopHeader({
                   : 'text-zinc-400 hover:text-zinc-100'
               }`}
             >
-              {Math.round(ccBalance).toLocaleString()} CC
+              {Math.round(ccBalance).toLocaleString()} Aura
             </button>
           </div>
 

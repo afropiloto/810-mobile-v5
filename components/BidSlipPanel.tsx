@@ -87,7 +87,8 @@ export default function BidSlipPanel({
     pool.yes,
     pool.no,
     selectedSide,
-    parsedStake
+    parsedStake,
+    pool
   );
 
   const metricPct = Math.min(
@@ -195,7 +196,7 @@ export default function BidSlipPanel({
           }`}
         >
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Sweeps (SC)</span>
+          <span>ATTN</span>
         </button>
         <button
           type="button"
@@ -207,7 +208,7 @@ export default function BidSlipPanel({
           }`}
         >
           <Coins className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Clout (CC)</span>
+          <span>Aura</span>
         </button>
       </div>
 

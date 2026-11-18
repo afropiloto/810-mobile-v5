@@ -15,7 +15,15 @@ import type {
   SocialProvider,
   UserBid,
 } from './parimutuel';
-import {calculateParimutuelQuote} from './parimutuel';
+import {calculateParimutuelQuote, fromMicro, poolTotals, toMicro} from './parimutuel';
+import {
+  DEFAULT_FEE_RATES,
+  settlePool,
+  voidPool,
+  voidReason,
+  type Stake,
+  type VoidFlags,
+} from './engine';
 import {isLiveStoreMode} from './live/config';
 
 export interface AccountBalanceSnapshot {
@@ -650,6 +658,10 @@ export function placeServerBid(params: {
   if (!Number.isFinite(params.amount) || params.amount <= 0) {
     return {ok: false as const, error: 'Enter an amount above zero.'};
   }
+  // Beta engine limits: 1 to 1,000,000 coins per stake.
+  if (params.amount < 1 || params.amount > 1_000_000) {
+    return {ok: false as const, error: 'Stake must be between 1 and 1,000,000.'};
+  }
   if (params.coin === 'SC' && params.amount > player.account.scBalance) {
     return {ok: false as const, error: 'Insufficient Sweeps Cash (SC).'};
   }
@@ -662,22 +674,18 @@ export function placeServerBid(params: {
     pool.yes,
     pool.no,
     params.side,
-    params.amount
+    params.amount,
+    pool
   );
 
+  // Beta rules: creator fees are only taken from winners at settlement, not from stakes.
   if (params.coin === 'SC') {
     player.account.scBalance = Number(
-      (player.account.scBalance - params.amount).toFixed(2)
-    );
-    market.creatorPool.scAmount = Number(
-      (market.creatorPool.scAmount + params.amount * 0.05).toFixed(2)
+      (player.account.scBalance - params.amount).toFixed(6)
     );
   } else {
-    player.account.ccBalance = Math.round(
-      player.account.ccBalance - params.amount
-    );
-    market.creatorPool.ccAmount = Math.round(
-      market.creatorPool.ccAmount + params.amount * 0.05
+    player.account.ccBalance = Number(
+      (player.account.ccBalance - params.amount).toFixed(6)
     );
   }
 
@@ -805,11 +813,67 @@ export function syncServerSocialMetric(params: {
   return {ok: true as const, market};
 }
 
+/**
+ * Build engine stakes for one coin pool. Player bids are real stakes; any pool amount
+ * not backed by a player bid (the sample markets' crowd volume) is a synthetic
+ * "crowd" stake, so pool totals always reconcile with stake rows (beta invariant).
+ */
+function collectStakes(
+  store: ServerStoreState,
+  market: AttentionMarket,
+  coin: CoinType
+): {stakes: Stake[]; owners: Map<string, {player: PlayerRecord; bid: UserBid}>} {
+  const stakes: Stake[] = [];
+  const owners = new Map<string, {player: PlayerRecord; bid: UserBid}>();
+  let yes = 0n;
+  let no = 0n;
+  for (const player of Object.values(store.players)) {
+    for (const bid of player.bids) {
+      if (bid.marketId !== market.id || bid.settled || bid.coin !== coin) continue;
+      const amount = toMicro(bid.amount);
+      if (amount <= 0n) continue;
+      stakes.push({id: bid.id, userId: player.playerId, side: bid.side, amount});
+      owners.set(bid.id, {player, bid});
+      if (bid.side === 'YES') yes += amount;
+      else no += amount;
+    }
+  }
+  const totals = poolTotals(market.pools[coin], coin);
+  const crowdYes = totals.yesStakes - yes;
+  const crowdNo = totals.noStakes - no;
+  if (crowdYes > 0n) stakes.push({id: `crowd-yes-${coin}`, userId: 'crowd', side: 'YES', amount: crowdYes});
+  if (crowdNo > 0n) stakes.push({id: `crowd-no-${coin}`, userId: 'crowd', side: 'NO', amount: crowdNo});
+  // If pool rows drifted below player stakes, trust the stakes (never pay out of thin air).
+  if (crowdYes < 0n || crowdNo < 0n) {
+    market.pools[coin].yes = fromMicro(yes + (crowdYes > 0n ? crowdYes : 0n));
+    market.pools[coin].no = fromMicro(no + (crowdNo > 0n ? crowdNo : 0n));
+  }
+  return {stakes, owners};
+}
+
+function credit(player: PlayerRecord, coin: CoinType, micro: bigint) {
+  const amt = fromMicro(micro);
+  if (coin === 'SC') {
+    player.account.scBalance = Number((player.account.scBalance + amt).toFixed(6));
+  } else {
+    player.account.ccBalance = Number((player.account.ccBalance + amt).toFixed(6));
+  }
+}
+
+/**
+ * Settle a market with beta's pool engine, per coin pool:
+ *  - prize = all stakes + side-neutral seed
+ *  - each winner gets stake/winning_stakes of the prize, minus fees off their payout
+ *    (3% protocol; on seeded pools also 1% market creator + 1% post creator)
+ *  - empty or one-sided pools void and refund everyone (seed returns to the sponsor)
+ * Post-creator fees go to the market's creator claim pool.
+ */
 export function settleServerMarket(
   marketId: string,
   winningSide: BidSide,
   playerId?: string,
-  actor = 'system'
+  actor = 'system',
+  flags: VoidFlags = {}
 ) {
   const store = getStore();
   const market = store.markets.find((m) => m.id === marketId);
@@ -820,67 +884,74 @@ export function settleServerMarket(
     return {ok: false as const, error: 'Market already settled.'};
   }
 
-  const takeout = 0.08;
-  const scTotal = market.pools.SC.yes + market.pools.SC.no;
-  const scWinPool = Math.max(
-    1,
-    winningSide === 'YES' ? market.pools.SC.yes : market.pools.SC.no
-  );
-  const scMult = Math.max(1.01, (scTotal * (1 - takeout)) / scWinPool);
+  const paid: Record<CoinType, bigint> = {SC: 0n, CC: 0n};
+  const voidedPools: string[] = [];
 
-  const ccTotal = market.pools.CC.yes + market.pools.CC.no;
-  const ccWinPool = Math.max(
-    1,
-    winningSide === 'YES' ? market.pools.CC.yes : market.pools.CC.no
-  );
-  const ccMult = Math.max(1.01, (ccTotal * (1 - takeout)) / ccWinPool);
+  for (const coin of ['SC', 'CC'] as CoinType[]) {
+    const {stakes, owners} = collectStakes(store, market, coin);
+    const totals = poolTotals(market.pools[coin], coin);
+    const reason = voidReason(totals, flags);
 
-  let totalScPaidAllPlayers = 0;
-  let totalCcPaidAllPlayers = 0;
-
-  for (const player of Object.values(store.players)) {
-    let scWonPlayer = 0;
-    let ccWonPlayer = 0;
-
-    player.bids = player.bids.map((bid) => {
-      if (bid.marketId !== marketId || bid.settled) return bid;
-      const won = bid.side === winningSide;
-      const mult = bid.coin === 'SC' ? scMult : ccMult;
-      const payout = won ? Number((bid.amount * mult).toFixed(2)) : 0;
-
-      if (won) {
-        if (bid.coin === 'SC') scWonPlayer += payout;
-        else ccWonPlayer += Math.round(payout);
+    if (reason) {
+      const res = voidPool(totals, stakes);
+      for (const r of res.refunds) {
+        const o = owners.get(r.stakeId);
+        if (!o) continue;
+        credit(o.player, coin, r.amount);
+        Object.assign(o.bid, {settled: true, voided: true, won: undefined, payout: fromMicro(r.amount)});
       }
-
-      return {...bid, settled: true, won, payout};
-    });
-
-    if (scWonPlayer > 0) {
-      player.account.scBalance = Number(
-        (player.account.scBalance + scWonPlayer).toFixed(2)
-      );
-      totalScPaidAllPlayers += scWonPlayer;
+      if (stakes.length > 0 || totals.seed > 0n) voidedPools.push(`${coin}:${reason}`);
+      continue;
     }
-    if (ccWonPlayer > 0) {
-      player.account.ccBalance = Math.round(
-        player.account.ccBalance + ccWonPlayer
-      );
-      totalCcPaidAllPlayers += ccWonPlayer;
+
+    const result = settlePool(totals, stakes, winningSide, DEFAULT_FEE_RATES, flags);
+    const byStake = new Map(result.payouts.map((p) => [p.stakeId, p]));
+    for (const [stakeId, o] of owners) {
+      const payout = byStake.get(stakeId);
+      if (payout) {
+        credit(o.player, coin, payout.net);
+        paid[coin] += payout.net;
+      }
+      Object.assign(o.bid, {
+        settled: true,
+        won: Boolean(payout),
+        payout: payout ? fromMicro(payout.net) : 0,
+      });
+    }
+    const creatorFee = fromMicro(result.feeTotals.postCreator);
+    if (coin === 'SC') {
+      market.creatorPool.scAmount = Number((market.creatorPool.scAmount + creatorFee).toFixed(6));
+    } else {
+      market.creatorPool.ccAmount = Number((market.creatorPool.ccAmount + creatorFee).toFixed(6));
     }
   }
 
+  // A market is "voided" when every pool that had activity voided.
+  const allVoided =
+    voidedPools.length > 0 &&
+    (['SC', 'CC'] as CoinType[]).every((c) => {
+      const t = poolTotals(market.pools[c], c);
+      return voidReason(t, flags) !== null;
+    });
+
   market.status = 'SETTLED';
-  market.outcome = winningSide;
+  market.outcome = allVoided ? undefined : winningSide;
+  market.voided = allVoided || undefined;
+  market.voidReason = allVoided ? voidedPools.join(', ') : undefined;
   market.closesInSeconds = 0;
 
+  const scWon = fromMicro(paid.SC);
+  const ccWon = fromMicro(paid.CC);
   store.auditLog.unshift({
     id: `aud-${Date.now()}`,
-    action: 'SETTLE_MARKET',
+    action: allVoided ? 'VOID_MARKET' : 'SETTLE_MARKET',
     targetId: market.id,
     actor,
     timestamp: new Date().toISOString(),
-    details: `Settled ${winningSide} | SC paid: ${totalScPaidAllPlayers.toFixed(2)}, CC paid: ${totalCcPaidAllPlayers}`,
+    details: allVoided
+      ? `Voided (${market.voidReason}); all stakes refunded`
+      : `Settled ${winningSide} | SC paid: ${scWon.toFixed(2)}, Aura paid: ${ccWon.toFixed(2)}` +
+        (voidedPools.length ? ` | voided pools: ${voidedPools.join(', ')}` : ''),
   });
 
   persistToDisk(store);
@@ -893,9 +964,18 @@ export function settleServerMarket(
     market,
     bids: activePlayer.bids,
     account: activePlayer.account,
-    scWonTotal: Number(totalScPaidAllPlayers.toFixed(2)),
-    ccWonTotal: totalCcPaidAllPlayers,
+    scWonTotal: Number(scWon.toFixed(2)),
+    ccWonTotal: Math.round(ccWon),
   };
+}
+
+/** Void a market outright (post removed, manipulation, manual): everyone refunded. */
+export function voidServerMarket(
+  marketId: string,
+  reason: 'postRemoved' | 'manipulation' | 'manual',
+  actor = 'system'
+) {
+  return settleServerMarket(marketId, 'NO', undefined, actor, {[reason]: true});
 }
 
 export function processServerAmoe(params: {

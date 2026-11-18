@@ -123,7 +123,7 @@ export default function MarketsDirectoryView({
         <div className="mt-6 grid grid-cols-1 gap-4">
           {filtered.map((market) => {
             const pool = market.pools[activeCoin];
-            const quote = calculateParimutuelQuote(pool.yes, pool.no, 'YES', 0);
+            const quote = calculateParimutuelQuote(pool.yes, pool.no, 'YES', 0, pool);
             const media = MARKET_MEDIA[market.mediaKey];
             const metricPct = Math.min(
               100,

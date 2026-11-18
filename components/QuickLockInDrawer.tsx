@@ -67,7 +67,8 @@ export default function QuickLockInDrawer({
     pool.yes,
     pool.no,
     selectedSide,
-    parsedStake
+    parsedStake,
+    pool
   );
 
   const handleCoinSwitch = (coin: CoinType) => {
@@ -152,7 +153,7 @@ export default function QuickLockInDrawer({
                       : 'text-zinc-400 hover:text-zinc-100'
                   }`}
                 >
-                  NO {quote.currentNoMult.toFixed(2)}x
+                  NO {quote.currentNoMult > 0 ? `${quote.currentNoMult.toFixed(2)}x` : '—'}
                 </button>
                 <button
                   type="button"
@@ -163,7 +164,7 @@ export default function QuickLockInDrawer({
                       : 'text-zinc-400 hover:text-zinc-100'
                   }`}
                 >
-                  YES {quote.currentYesMult.toFixed(2)}x
+                  YES {quote.currentYesMult > 0 ? `${quote.currentYesMult.toFixed(2)}x` : '—'}
                 </button>
               </div>
 
@@ -178,7 +179,7 @@ export default function QuickLockInDrawer({
                         : 'text-zinc-400'
                     }`}
                   >
-                    SC
+                    ATTN
                   </button>
                   <button
                     type="button"
@@ -189,7 +190,7 @@ export default function QuickLockInDrawer({
                         : 'text-zinc-400'
                     }`}
                   >
-                    CC
+                    Aura
                   </button>
                 </div>
 

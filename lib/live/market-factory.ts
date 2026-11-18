@@ -2,6 +2,9 @@ import type {AttentionMarket, MarketCategory} from '../parimutuel';
 import {MARKET_DURATION_MS} from './config';
 import type {YtVideo} from './youtube';
 
+export const SEED_AURA = 500;
+export const SEED_SC = 5;
+
 const GRADIENTS = [
   'from-indigo-950 via-zinc-900 to-black',
   'from-emerald-950 via-zinc-900 to-black',
@@ -100,9 +103,11 @@ export function buildMarketFromVideo(v: YtVideo, nowMs: number): AttentionMarket
     youtubeVideoId: v.id,
     sourceUrl: `https://www.youtube.com/watch?v=${v.id}`,
     fallbackGradient: GRADIENTS[Math.abs(v.id.charCodeAt(0)) % GRADIENTS.length],
+    // Beta rules: no fake bets. The sponsor seed is side-neutral prize money,
+    // refunded if nobody takes the other side.
     pools: {
-      SC: {yes: 150, no: 150},
-      CC: {yes: 5000, no: 5000},
+      SC: {yes: 0, no: 0, seed: SEED_SC},
+      CC: {yes: 0, no: 0, seed: SEED_AURA},
     },
     creatorPool: {
       scAmount: 0,
