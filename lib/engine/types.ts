@@ -69,7 +69,12 @@ export class EngineError extends Error {
       | 'CURRENCY_DISABLED'
       | 'MUST_VOID'
       | 'TOTALS_MISMATCH'
-      | 'RECONCILIATION_FAILED',
+      | 'RECONCILIATION_FAILED'
+      | 'INSUFFICIENT_FUNDS'
+      | 'NOT_FOUND'
+      | 'NOT_CLOSED'
+      | 'ALREADY_CLAIMED'
+      | 'VALIDATION',
     message: string
   ) {
     super(message);
