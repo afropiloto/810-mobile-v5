@@ -44,6 +44,8 @@ function AuthBridge() {
   }, [authenticated, getAccessToken]);
 
   useEffect(() => {
+    // Until Privy has loaded, sign-in reports "not available" instead of waiting forever.
+    if (!ready) return setAuthHandlers(null);
     setAuthHandlers({
       login: () =>
         new Promise<boolean>((resolve) => {
@@ -53,7 +55,7 @@ function AuthBridge() {
       logout,
     });
     return () => setAuthHandlers(null);
-  }, [login, logout]);
+  }, [ready, login, logout]);
 
   useEffect(() => {
     if (ready) emitAuthChange();
