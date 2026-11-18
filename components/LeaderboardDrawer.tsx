@@ -128,7 +128,9 @@ export default function LeaderboardDrawer({
             <div>
               <p className="font-display text-lg font-bold text-zinc-100">Free Gems every day</p>
               <p className="mt-1 text-xs text-zinc-400">
-                Gems are play money for the beta. They have no cash value and cannot be bought, sold or withdrawn.
+                Gems are play money for the beta. They have no cash value and cannot be bought, sold or withdrawn. 18+.{' '}
+                <a href="/legal/terms" className="underline hover:text-zinc-300">Terms</a> ·{' '}
+                <a href="/legal/privacy" className="underline hover:text-zinc-300">Privacy</a>
               </p>
             </div>
             <div className="inline-flex items-center gap-1.5 text-xs font-mono font-bold tabular-nums text-amber-400">

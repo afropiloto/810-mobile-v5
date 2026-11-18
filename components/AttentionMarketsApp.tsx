@@ -365,6 +365,12 @@ export default function AttentionMarketsApp() {
                   <span className="font-bold">{me.gemsDisplay}</span>
                 </div>
               </div>
+
+              <p className="text-[11px] leading-relaxed text-zinc-500">
+                18+. Gems are play money with no cash value.{' '}
+                <a href="/legal/terms" className="underline hover:text-zinc-300">Terms</a> ·{' '}
+                <a href="/legal/privacy" className="underline hover:text-zinc-300">Privacy</a>
+              </p>
             </aside>
 
             <div className="relative mx-auto w-full max-w-[440px]">
