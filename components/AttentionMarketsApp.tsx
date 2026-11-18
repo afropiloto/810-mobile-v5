@@ -647,7 +647,7 @@ export default function AttentionMarketsApp() {
                     ref={feedContainerRef}
                     data-feed-scroll
                     onScroll={handleFeedScroll}
-                    className="h-full w-full overflow-y-scroll snap-y snap-mandatory no-scrollbar"
+                    className="h-full w-full overflow-y-scroll overflow-x-hidden overscroll-x-none snap-y snap-mandatory no-scrollbar"
                   >
                     {filteredMarkets.map((market) => (
                       <div
@@ -655,7 +655,7 @@ export default function AttentionMarketsApp() {
                         ref={(el) => {
                           cardRefs.current[market.id] = el;
                         }}
-                        className="h-full w-full snap-start shrink-0"
+                        className="h-full w-full snap-start shrink-0 overflow-hidden"
                       >
                         <PostMarketCard
                           market={market}
