@@ -29,6 +29,9 @@ describe.skipIf(!url)('api integration', () => {
     adminAction: typeof import('@/app/api/admin/markets/[id]/[action]/route');
     adminFees: typeof import('@/app/api/admin/fees/route');
     adminAudit: typeof import('@/app/api/admin/audit/route');
+    v1List: typeof import('@/app/api/v1/markets/route');
+    v1Quote: typeof import('@/app/api/v1/markets/[id]/quote/route');
+    mcp: typeof import('@/app/api/mcp/route');
   };
 
   beforeAll(async () => {
@@ -51,6 +54,9 @@ describe.skipIf(!url)('api integration', () => {
       adminAction: await import('@/app/api/admin/markets/[id]/[action]/route'),
       adminFees: await import('@/app/api/admin/fees/route'),
       adminAudit: await import('@/app/api/admin/audit/route'),
+      v1List: await import('@/app/api/v1/markets/route'),
+      v1Quote: await import('@/app/api/v1/markets/[id]/quote/route'),
+      mcp: await import('@/app/api/mcp/route'),
     };
   });
   afterAll(async () => {
@@ -269,5 +275,55 @@ describe.skipIf(!url)('api integration', () => {
     expect(log.body.entries.map((e) => e.action)).toEqual(
       expect.arrayContaining(['market.create', 'market.publish', 'metric.snapshot', 'market.void', 'fees.update'])
     );
+  });
+
+  it('public v1 API: list, quote, errors with CORS', async () => {
+    const {marketId} = await openMarket();
+    await routes.daily.POST(await req('POST', undefined, 'did:privy:v1'));
+    await routes.stakes.POST(await req('POST', {marketId, side: 'YES', amount: '100', idempotencyKey: 'v1'}, 'did:privy:v1'));
+
+    const list = await routes.v1List.GET(new Request('http://test/api/v1/markets?status=open'));
+    expect(list.headers.get('access-control-allow-origin')).toBe('*');
+    const {markets} = (await list.json()) as {markets: {id: string; pool: Record<string, unknown>}[]};
+    expect(markets[0]).toMatchObject({id: marketId, pool: {yesStakes: '100000000', noStakes: '0', unit: 'micro-gems', yesProbabilityBps: 10000}});
+
+    const quote = async (qs: string) =>
+      routes.v1Quote.GET(new Request(`http://test/api/v1/markets/${marketId}/quote?${qs}`), {params: Promise.resolve({id: marketId})});
+    const q = (await (await quote('side=NO&amount=100')).json()) as {quote: Record<string, unknown>};
+    // prize 200, NO side 100 -> gross 200, 3% fee 6 -> net 194
+    expect(q.quote).toMatchObject({estimatedGross: '200000000', estimatedFees: '6000000', estimatedNet: '194000000', multiplierAfterFees: '1.94'});
+    const badQ = await quote('side=NO&amount=-5');
+    expect(badQ.status).toBe(400);
+    expect(badQ.headers.get('access-control-allow-origin')).toBe('*');
+    expect((await routes.v1List.GET(new Request('http://test/api/v1/markets?status=weird'))).status).toBe(400);
+  });
+
+  it('MCP server: lists tools and answers read-only calls', async () => {
+    const {Client} = await import('@modelcontextprotocol/sdk/client/index.js');
+    const {StreamableHTTPClientTransport} = await import('@modelcontextprotocol/sdk/client/streamableHttp.js');
+    const {marketId} = await openMarket();
+    await sql`insert into lockin.metric_snapshots (market_id, value, source) values (${marketId}, 420000, 'test')`;
+
+    const client = new Client({name: 'test', version: '1.0.0'});
+    const transport = new StreamableHTTPClientTransport(new URL('http://test/api/mcp'), {
+      fetch: async (input, init) => routes.mcp.POST(new Request(input, init)),
+    });
+    await client.connect(transport);
+
+    const tools = (await client.listTools()).tools.map((t) => t.name).sort();
+    expect(tools).toEqual(['get_market', 'get_market_metrics', 'get_quote', 'list_markets']);
+
+    const listed = await client.callTool({name: 'list_markets', arguments: {status: 'open'}});
+    expect((listed.structuredContent as {markets: {id: string}[]}).markets[0].id).toBe(marketId);
+
+    const metrics = await client.callTool({name: 'get_market_metrics', arguments: {market_id: marketId}});
+    expect((metrics.structuredContent as {points: {value: string}[]}).points[0].value).toBe('420000');
+
+    const quote = await client.callTool({name: 'get_quote', arguments: {market_id: marketId, side: 'YES', amount_gems: '10'}});
+    expect((quote.structuredContent as {quote: {awaitingCounterparty: boolean}}).quote.awaitingCounterparty).toBe(true);
+
+    const missing = await client.callTool({name: 'get_market', arguments: {market_id: '00000000-0000-4000-8000-000000000000'}});
+    expect(missing.isError).toBe(true);
+    await client.close();
   });
 });

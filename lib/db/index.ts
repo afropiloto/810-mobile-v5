@@ -6,3 +6,4 @@ export * from './claims';
 export * from './audit';
 export * from './read';
 export * from './admin';
+export * from './public';
