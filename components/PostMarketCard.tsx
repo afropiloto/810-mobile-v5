@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useRef, useState} from 'react';
+import {useRef, useState} from 'react';
 import Image from 'next/image';
 import {
   Check,
@@ -10,8 +10,6 @@ import {
   MessageCircle,
   Share2,
   TrendingUp,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import {
   motion,
@@ -52,14 +50,6 @@ interface PostMarketCardProps {
   onOpenCreatorClaim: (marketId: string) => void;
 }
 
-// Sound preference shared by every card: once the viewer taps unmute, the next videos
-// try to play with sound too (phones only allow sound after a tap).
-let soundPreference = false;
-
-function sendPlayerCommand(frame: HTMLIFrameElement | null, func: string, args: unknown[] = []) {
-  frame?.contentWindow?.postMessage(JSON.stringify({event: 'command', func, args}), '*');
-}
-
 export default function PostMarketCard({
   market,
   activeCoin,
@@ -75,9 +65,6 @@ export default function PostMarketCard({
 }: PostMarketCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const [remoteImgFailed, setRemoteImgFailed] = useState(false);
-  const [videoReady, setVideoReady] = useState(false);
-  const [soundOn, setSoundOn] = useState(soundPreference);
-  const frameRef = useRef<HTMLIFrameElement>(null);
   const [copied, setCopied] = useState(false);
   const isDraggingRef = useRef(false);
 
@@ -92,37 +79,6 @@ export default function PostMarketCard({
   const quote = calculateParimutuelQuote(pool.yes, pool.no, 'YES', 0, pool);
   const mediaSrc = MARKET_MEDIA[market.mediaKey];
   const remoteSrc = market.mediaUrl;
-  const playVideo = Boolean(market.youtubeVideoId) && isActive;
-
-  // Fade the video in only once it has started, and stop it when the card leaves view.
-  useEffect(() => {
-    if (!playVideo) {
-      setVideoReady(false);
-      return;
-    }
-    const t = setTimeout(() => {
-      setVideoReady(true);
-      setSoundOn(soundPreference);
-      if (soundPreference) {
-        sendPlayerCommand(frameRef.current, 'unMute');
-        sendPlayerCommand(frameRef.current, 'setVolume', [100]);
-      }
-    }, 2200);
-    return () => clearTimeout(t);
-  }, [playVideo]);
-
-  const toggleSound = () => {
-    const next = !soundOn;
-    soundPreference = next;
-    setSoundOn(next);
-    if (next) {
-      sendPlayerCommand(frameRef.current, 'unMute');
-      sendPlayerCommand(frameRef.current, 'setVolume', [100]);
-    } else {
-      sendPlayerCommand(frameRef.current, 'mute');
-    }
-  };
-
   const metricPct = Math.min(
     100,
     Math.max(0, (market.currentMetricValue / market.targetMetricValue) * 100)
@@ -196,46 +152,6 @@ export default function PostMarketCard({
           onError={() => setRemoteImgFailed(true)}
           className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none"
         />
-      )}
-
-      {/* Live markets: the real video, muted + looping, only on the card in view */}
-      {playVideo && (
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-700 ${
-            videoReady ? 'opacity-100' : 'opacity-0'
-          }`}
-        >
-          <iframe
-            ref={frameRef}
-            title={`Video for ${market.question}`}
-            src={`https://www.youtube-nocookie.com/embed/${market.youtubeVideoId}?autoplay=1&mute=1&controls=0&loop=1&playlist=${market.youtubeVideoId}&playsinline=1&modestbranding=1&rel=0&disablekb=1&iv_load_policy=3&fs=0&enablejsapi=1`}
-            allow="autoplay; encrypted-media"
-            tabIndex={-1}
-            className="absolute left-1/2 top-1/2 h-full -translate-x-1/2 -translate-y-1/2 border-0"
-            style={{aspectRatio: '16 / 9'}}
-          />
-        </div>
-      )}
-
-      {/* Tap to hear the real video (phones need a tap before sound can play) */}
-      {playVideo && videoReady && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleSound();
-          }}
-          onPointerDown={(e) => e.stopPropagation()}
-          aria-label={soundOn ? 'Mute video' : 'Unmute video'}
-          className="absolute right-3 top-[84px] z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-zinc-950/70 text-white backdrop-blur-md"
-        >
-          {soundOn ? (
-            <Volume2 className="h-5 w-5" aria-hidden="true" />
-          ) : (
-            <VolumeX className="h-5 w-5" aria-hidden="true" />
-          )}
-        </button>
       )}
 
       {/* Full-bleed 9:16 Social Post Visual */}
