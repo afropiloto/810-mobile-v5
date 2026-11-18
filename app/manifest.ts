@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: '810 — Culture Attention Markets',
     short_name: '810',
-    description: 'Swipe to bid on what's trending in culture.',
+    description: 'Swipe to bid on what’s trending in culture.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
