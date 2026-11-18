@@ -21,7 +21,7 @@ Two tracks run in parallel:
 
 ## Order of work
 1. Pool engine + property tests ✅
-2. Supabase schema and migrations
+2. Supabase schema and migrations ✅ (applied to `lee@810`, schema `lockin`; v3 tables in `public` untouched, cleanup review due Dec 9)
 3. Privy auth (bearer tokens, server-verified)
 4. API routes rewritten on DB + engine
 5. UI off mock data, CC → Gems
