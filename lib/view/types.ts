@@ -96,6 +96,7 @@ export interface QuoteView {
 
 export interface MeView {
   signedIn: boolean;
+  /** Without the leading @ (screens add it). */
   handle: string | null;
   gemsDisplay: string;
   gemsMicro: string;

@@ -101,7 +101,7 @@ export default function CommentDrawer({market, comments, isOpen, onClose, me, on
               <form onSubmit={submit} className="border-t border-white/10 bg-zinc-950 p-4 space-y-2.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-zinc-400">
-                    Commenting as <strong className="text-zinc-200">{me.handle}</strong>
+                    Commenting as <strong className="text-zinc-200">@{me.handle}</strong>
                   </span>
                   <div className="flex items-center gap-1">
                     {(['YES', 'NO'] as const).map((s) => (

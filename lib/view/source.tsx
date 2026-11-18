@@ -27,6 +27,11 @@ export interface DataSource {
   claimDaily(): Promise<ActionResult<MeView>>;
   signIn(): Promise<ActionResult<MeView>>;
   signOut(): Promise<void>;
+  updateHandle(handle: string): Promise<ActionResult<MeView>>;
+  /** Permanently deletes the account (App Store requires this in-app). */
+  deleteAccount(): Promise<ActionResult<null>>;
+  /** Optional: called when the signed-in state changes outside the app (e.g. session restored). */
+  onAuthChange?(fn: () => void): () => void;
   /** Optional: omit to hide comments in the UI. */
   comments?: {
     list(marketId: string): Promise<CommentView[]>;

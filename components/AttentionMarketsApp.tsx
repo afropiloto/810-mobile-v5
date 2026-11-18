@@ -5,6 +5,7 @@ import {ChevronDown, ChevronUp, Crown, Flame, Gem, LayoutGrid, Trophy} from 'luc
 import {AnimatePresence, motion} from 'motion/react';
 import {useDataSource} from '@/lib/view/source';
 import type {CommentView, LeaderboardView, MarketView, MeView, PositionView, Side} from '@/lib/view/types';
+import AccountDrawer from './AccountDrawer';
 import BidSlipPanel from './BidSlipPanel';
 import CommentDrawer from './CommentDrawer';
 import LeaderboardDrawer, {type LeaderboardTab} from './LeaderboardDrawer';
@@ -43,6 +44,7 @@ export default function AttentionMarketsApp() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [commentMarketId, setCommentMarketId] = useState<string | null>(null);
   const [comments, setComments] = useState<CommentView[]>([]);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [leaderboardTab, setLeaderboardTab] = useState<LeaderboardTab>('leaderboard');
   const [toast, setToast] = useState<string | null>(null);
@@ -82,6 +84,8 @@ export default function AttentionMarketsApp() {
       clearInterval(t);
     };
   }, [refreshMarkets, refreshMe, source.refreshMs]);
+
+  useEffect(() => source.onAuthChange?.(() => void refreshMe()), [source, refreshMe]);
 
   useEffect(() => {
     if (!toast) return;
@@ -126,6 +130,30 @@ export default function AttentionMarketsApp() {
       source.listPositions().then(setPositions).catch(() => {});
     }
     return res;
+  };
+
+  const signOut = async () => {
+    await source.signOut();
+    setMe(GUEST);
+    setPositions([]);
+    setToast('Signed out.');
+  };
+
+  const updateHandle = async (handle: string) => {
+    const res = await source.updateHandle(handle);
+    setToast(res.message);
+    if (res.ok) setMe(res.data);
+    return res.ok;
+  };
+
+  const deleteAccount = async () => {
+    const res = await source.deleteAccount();
+    setToast(res.message);
+    if (res.ok) {
+      setMe(GUEST);
+      setPositions([]);
+    }
+    return res.ok;
   };
 
   const claimDaily = async () => {
@@ -195,7 +223,7 @@ export default function AttentionMarketsApp() {
     if (feedRef.current) feedRef.current.scrollTop = 0;
   };
 
-  const overlayOpen = leaderboardOpen || commentMarketId !== null || sheetOpen;
+  const overlayOpen = accountOpen || leaderboardOpen || commentMarketId !== null || sheetOpen;
   useEffect(() => {
     if (activeView !== 'feed' || overlayOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -227,6 +255,7 @@ export default function AttentionMarketsApp() {
         onOpenLeaderboard={() => openLeaderboard('leaderboard')}
         onOpenWallet={() => openLeaderboard('daily')}
         onSignIn={signIn}
+        onOpenAccount={() => setAccountOpen(true)}
       />
 
       <AnimatePresence>
@@ -472,6 +501,18 @@ export default function AttentionMarketsApp() {
           me={me}
           onSignIn={signIn}
           onAddComment={addComment}
+        />
+      )}
+
+      {me.signedIn && (
+        <AccountDrawer
+          key={me.handle ?? ''}
+          isOpen={accountOpen}
+          onClose={() => setAccountOpen(false)}
+          me={me}
+          onUpdateHandle={updateHandle}
+          onSignOut={signOut}
+          onDeleteAccount={deleteAccount}
         />
       )}
 

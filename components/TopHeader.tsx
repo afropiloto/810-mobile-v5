@@ -12,6 +12,7 @@ interface TopHeaderProps {
   onOpenLeaderboard: () => void;
   onOpenWallet: () => void;
   onSignIn: () => void;
+  onOpenAccount: () => void;
 }
 
 const NAV: Array<{id: AppView; label: string}> = [
@@ -20,7 +21,15 @@ const NAV: Array<{id: AppView; label: string}> = [
   {id: 'my810s', label: 'My 810s'},
 ];
 
-export default function TopHeader({activeView, onChangeView, me, onOpenLeaderboard, onOpenWallet, onSignIn}: TopHeaderProps) {
+export default function TopHeader({
+  activeView,
+  onChangeView,
+  me,
+  onOpenLeaderboard,
+  onOpenWallet,
+  onSignIn,
+  onOpenAccount,
+}: TopHeaderProps) {
   const gems = (
     <button
       type="button"
@@ -35,9 +44,14 @@ export default function TopHeader({activeView, onChangeView, me, onOpenLeaderboa
   );
 
   const account = me.signedIn ? (
-    <span className="inline-flex min-h-[36px] items-center rounded-lg border border-white/15 bg-zinc-900 px-2.5 text-xs font-bold text-zinc-100 whitespace-nowrap">
-      {me.handle}
-    </span>
+    <button
+      type="button"
+      onClick={onOpenAccount}
+      aria-label="Open account"
+      className="inline-flex min-h-[36px] max-w-[9rem] items-center rounded-lg border border-white/15 bg-zinc-900 px-2.5 text-xs font-bold text-zinc-100 whitespace-nowrap cursor-pointer"
+    >
+      <span className="truncate">@{me.handle}</span>
+    </button>
   ) : (
     <button
       type="button"

@@ -327,3 +327,12 @@ export async function voidMarket(
   });
 }
 
+
+/** The Gems pool of a published market (what users stake into). */
+export async function gemsPoolIdForMarket(sql: Sql, marketId: string): Promise<string> {
+  const [p] = await sql<{id: string}[]>`
+    select p.id from pools p join markets m on m.id = p.market_id
+     where m.id = ${marketId} and m.status = 'published' and p.currency = 'GEMS'`;
+  if (!p) throw new EngineError('NOT_FOUND', 'Market not found.');
+  return p.id;
+}

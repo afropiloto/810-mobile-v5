@@ -1,0 +1,189 @@
+/**
+ * API route tests against a real Postgres, with real ES256 token verification.
+ * A throwaway key pair stands in for Privy's: tokens are signed here and verified by lib/auth.
+ */
+import {readFileSync, readdirSync} from 'node:fs';
+import path from 'node:path';
+import {SignJWT, exportSPKI, generateKeyPair, type CryptoKey} from 'jose';
+import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'vitest';
+import {coins} from '@/lib/engine';
+import {createMarket, createSql, db, postLedger, type Sql} from '@/lib/db';
+import type {LeaderboardView, MarketView, MeView, PositionView} from '@/lib/view/types';
+
+const url = process.env.TEST_DATABASE_URL;
+const MIGRATIONS = path.resolve(__dirname, '../supabase/migrations');
+const APP_ID = 'test-app-id';
+
+describe.skipIf(!url)('api integration', () => {
+  let sql: Sql;
+  let privateKey: CryptoKey;
+  let routes: {
+    markets: typeof import('@/app/api/markets/route');
+    me: typeof import('@/app/api/me/route');
+    positions: typeof import('@/app/api/me/positions/route');
+    daily: typeof import('@/app/api/me/daily-claim/route');
+    stakes: typeof import('@/app/api/stakes/route');
+    leaderboard: typeof import('@/app/api/leaderboard/route');
+  };
+
+  beforeAll(async () => {
+    const pair = await generateKeyPair('ES256', {extractable: true});
+    privateKey = pair.privateKey;
+    process.env.DATABASE_URL = url;
+    process.env.NEXT_PUBLIC_PRIVY_APP_ID = APP_ID;
+    process.env.PRIVY_VERIFICATION_KEY = await exportSPKI(pair.publicKey);
+    sql = createSql(url!, 5);
+    routes = {
+      markets: await import('@/app/api/markets/route'),
+      me: await import('@/app/api/me/route'),
+      positions: await import('@/app/api/me/positions/route'),
+      daily: await import('@/app/api/me/daily-claim/route'),
+      stakes: await import('@/app/api/stakes/route'),
+      leaderboard: await import('@/app/api/leaderboard/route'),
+    };
+  });
+  afterAll(async () => {
+    await sql?.end();
+    await db().end();
+  });
+  beforeEach(async () => {
+    await sql.unsafe('drop schema if exists lockin cascade');
+    for (const f of readdirSync(MIGRATIONS).sort()) await sql.unsafe(readFileSync(path.join(MIGRATIONS, f), 'utf8'));
+  });
+
+  const token = (did: string, opts: {aud?: string; exp?: string; key?: CryptoKey} = {}) =>
+    new SignJWT({sid: 'sess'})
+      .setProtectedHeader({alg: 'ES256'})
+      .setIssuer('privy.io')
+      .setAudience(opts.aud ?? APP_ID)
+      .setSubject(did)
+      .setIssuedAt()
+      .setExpirationTime(opts.exp ?? '1h')
+      .sign(opts.key ?? privateKey);
+
+  const req = async (method: string, body?: unknown, did?: string, rawToken?: string) => {
+    const headers: Record<string, string> = {'content-type': 'application/json'};
+    const t = rawToken ?? (did ? await token(did) : null);
+    if (t) headers.authorization = `Bearer ${t}`;
+    return new Request('http://test/api', {method, headers, body: body === undefined ? undefined : JSON.stringify(body)});
+  };
+
+  const json = async <T>(res: Response) => ({status: res.status, body: (await res.json()) as T});
+
+  async function openMarket() {
+    const h = (n: number) => new Date(Date.now() + n * 3_600_000);
+    return createMarket(
+      sql,
+      {
+        platform: 'TIKTOK',
+        sourceUrl: 'https://www.tiktok.com/@creator/video/1',
+        creatorHandle: 'creator',
+        metricKey: 'VIEWS',
+        threshold: 1_000_000n,
+        baselineValue: 1_000n,
+        opensAt: h(-1),
+        closeAt: h(2),
+        resolveBy: h(3),
+        poolType: 'STANDARD',
+      },
+      null,
+      {publish: true}
+    );
+  }
+
+  it('rejects missing, forged, expired and wrong-app tokens', async () => {
+    const {privateKey: otherKey} = await generateKeyPair('ES256');
+    expect((await routes.me.GET(await req('GET'))).status).toBe(401);
+    expect((await routes.me.GET(await req('GET', undefined, undefined, 'not-a-jwt'))).status).toBe(401);
+    expect((await routes.me.GET(await req('GET', undefined, undefined, await token('did:x', {key: otherKey})))).status).toBe(401);
+    expect((await routes.me.GET(await req('GET', undefined, undefined, await token('did:x', {aud: 'other-app'})))).status).toBe(401);
+    expect((await routes.me.GET(await req('GET', undefined, undefined, await token('did:x', {exp: '1s ago'})))).status).toBe(401);
+    const [{n}] = await sql`select count(*)::int as n from lockin.users`;
+    expect(n).toBe(0);
+  });
+
+  it('creates the user on first sign-in, claims daily Gems once, stakes, and lists positions', async () => {
+    const {marketId} = await openMarket();
+
+    const me1 = await json<{me: MeView}>(await routes.me.GET(await req('GET', undefined, 'did:privy:alice')));
+    expect(me1.status).toBe(200);
+    expect(me1.body.me).toMatchObject({signedIn: true, gemsDisplay: '0', daily: {available: true, streak: 0, nextAmountDisplay: '100'}});
+    expect(me1.body.me.handle).toMatch(/^fan_[0-9a-f]{8}$/);
+
+    const claim = await json<{me: MeView; claimed: string}>(await routes.daily.POST(await req('POST', undefined, 'did:privy:alice')));
+    expect(claim.body).toMatchObject({claimed: '100', me: {gemsDisplay: '100', daily: {available: false, streak: 1, nextAmountDisplay: '110'}}});
+    const again = await json<{error: {code: string}}>(await routes.daily.POST(await req('POST', undefined, 'did:privy:alice')));
+    expect(again).toMatchObject({status: 409, body: {error: {code: 'ALREADY_CLAIMED'}}});
+
+    const stake = {marketId, side: 'YES', amount: '40', idempotencyKey: 'k-1'};
+    const s1 = await json<{me: MeView; market: MarketView}>(await routes.stakes.POST(await req('POST', stake, 'did:privy:alice')));
+    expect(s1.status).toBe(200);
+    expect(s1.body.me.gemsDisplay).toBe('60');
+    expect(s1.body.market.pool).toMatchObject({totalDisplay: '40', stakeCount: 1});
+    // Same idempotency key: no second debit.
+    const s2 = await json<{me: MeView}>(await routes.stakes.POST(await req('POST', stake, 'did:privy:alice')));
+    expect(s2.body.me.gemsDisplay).toBe('60');
+
+    const pos = await json<{positions: PositionView[]}>(await routes.positions.GET(await req('GET', undefined, 'did:privy:alice')));
+    expect(pos.body.positions).toHaveLength(1);
+    expect(pos.body.positions[0]).toMatchObject({marketId, side: 'YES', stakeDisplay: '40', status: 'LIVE', payoutDisplay: '40'});
+  });
+
+  it('validates stake input and balance', async () => {
+    const {marketId} = await openMarket();
+    const bad = async (body: unknown) => (await routes.stakes.POST(await req('POST', body, 'did:privy:bob'))).status;
+    expect(await bad({marketId, side: 'MAYBE', amount: '1', idempotencyKey: 'a'})).toBe(400);
+    expect(await bad({marketId, side: 'YES', amount: '-1', idempotencyKey: 'b'})).toBe(400);
+    expect(await bad({marketId, side: 'YES', amount: '1e9', idempotencyKey: 'c'})).toBe(400);
+    expect(await bad({marketId: 'nope', side: 'YES', amount: '1', idempotencyKey: 'd'})).toBe(400);
+    expect(await bad({marketId: '00000000-0000-0000-0000-000000000000', side: 'YES', amount: '1', idempotencyKey: 'e'})).toBe(404);
+    const broke = await json<{error: {message: string}}>(
+      await routes.stakes.POST(await req('POST', {marketId, side: 'YES', amount: '5', idempotencyKey: 'f'}, 'did:privy:bob'))
+    );
+    expect(broke).toMatchObject({status: 400, body: {error: {message: 'Not enough Gems.'}}});
+  });
+
+  it('changes handle with validation and uniqueness', async () => {
+    const patch = async (did: string, handle: string) => routes.me.PATCH(await req('PATCH', {handle}, did));
+    const ok = await json<{me: MeView}>(await patch('did:privy:carol', '@Carol_810'));
+    expect(ok.body.me.handle).toBe('carol_810');
+    expect((await patch('did:privy:dave', 'carol_810')).status).toBe(400);
+    expect((await patch('did:privy:dave', 'no spaces')).status).toBe(400);
+  });
+
+  it('deletes the account: personal data erased, token no longer works', async () => {
+    await routes.me.GET(await req('GET', undefined, 'did:privy:erin'));
+    expect((await routes.me.DELETE(await req('DELETE', undefined, 'did:privy:erin'))).status).toBe(200);
+    const [u] = await sql`select handle, privy_did, deleted_at from lockin.users`;
+    expect(u.handle).toBeNull();
+    expect(u.privy_did).toMatch(/^deleted:/);
+    expect(u.deleted_at).not.toBeNull();
+    // Signing in again with the same Privy account starts a fresh, empty account.
+    const again = await json<{me: MeView}>(await routes.me.GET(await req('GET', undefined, 'did:privy:erin')));
+    expect(again.body.me.gemsDisplay).toBe('0');
+  });
+
+  it('ranks the leaderboard from settled pools only', async () => {
+    const empty = await json<LeaderboardView>(await routes.leaderboard.GET(await req('GET')));
+    expect(empty.body).toEqual({top: [], bottom: []});
+
+    const {marketId} = await openMarket();
+    for (const [did, side] of [['did:privy:win', 'YES'], ['did:privy:lose', 'NO']] as const) {
+      const r = await json<{me: MeView}>(await routes.me.GET(await req('GET', undefined, did)));
+      const [{id}] = await sql`select id from lockin.users where handle = ${r.body.me.handle}`;
+      await sql.begin((tx) =>
+        postLedger(tx, {currency: 'GEMS', kind: 'TEST_GRANT', lines: [{account: 'faucet', amount: -coins(100n)}, {account: `user:${id}`, amount: coins(100n)}]})
+      );
+      await routes.stakes.POST(await req('POST', {marketId, side, amount: '100', idempotencyKey: did}, did));
+    }
+    const {resolveMarket} = await import('@/lib/db');
+    await sql`update lockin.pools set close_at = now() - interval '1 second'`;
+    const [admin] = await sql`insert into lockin.users (privy_did) values ('did:admin') returning id`;
+    await resolveMarket(sql, {marketId, finalValue: 2_000_000n, evidenceUrl: 'https://example.com/e', actorId: admin.id});
+
+    const board = await json<LeaderboardView>(await routes.leaderboard.GET(await req('GET', undefined, 'did:privy:win')));
+    // Winner: prize 200, gross 200, 3% protocol fee = 6 -> net 194, profit +94.
+    expect(board.body.top).toEqual([expect.objectContaining({rank: 1, netDisplay: '+94', winRatePct: 100, isYou: true})]);
+    expect(board.body.bottom).toEqual([expect.objectContaining({rank: 1, netDisplay: '-100', winRatePct: 0, isYou: false})]);
+  });
+});

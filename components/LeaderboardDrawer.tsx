@@ -66,7 +66,7 @@ export default function LeaderboardDrawer({
 
         <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-zinc-900/70 px-4 py-3 text-xs">
           {me.signedIn ? (
-            <span className="font-bold text-zinc-100">{me.handle}</span>
+            <span className="font-bold text-zinc-100">@{me.handle}</span>
           ) : (
             <button
               type="button"

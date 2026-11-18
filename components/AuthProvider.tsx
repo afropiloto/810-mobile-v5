@@ -1,0 +1,63 @@
+'use client';
+
+import {useEffect, useRef, type ReactNode} from 'react';
+import {PrivyProvider, useLogin, usePrivy} from '@privy-io/react-auth';
+import {setAccessTokenGetter} from '@/lib/api-client';
+import {emitAuthChange, setAuthHandlers} from '@/lib/auth-client';
+
+const APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
+
+/**
+ * Privy sign-in: Apple, Google and email. Apple is required on iOS whenever another
+ * social login is offered. No crypto wallets are created. Without an app ID configured
+ * the app runs signed-out and the sign-in button explains that it is not available yet.
+ */
+export default function AuthProvider({children}: {children: ReactNode}) {
+  if (!APP_ID) return <>{children}</>;
+  return (
+    <PrivyProvider
+      appId={APP_ID}
+      config={{
+        loginMethods: ['apple', 'google', 'email'],
+        appearance: {theme: 'dark', accentColor: '#CCFF00', landingHeader: 'Sign in to 810'},
+        embeddedWallets: {ethereum: {createOnLogin: 'off'}, solana: {createOnLogin: 'off'}},
+      }}
+    >
+      <AuthBridge />
+      {children}
+    </PrivyProvider>
+  );
+}
+
+function AuthBridge() {
+  const {ready, authenticated, getAccessToken, logout} = usePrivy();
+  const pending = useRef<((ok: boolean) => void) | null>(null);
+
+  const settle = (ok: boolean) => {
+    pending.current?.(ok);
+    pending.current = null;
+  };
+  const {login} = useLogin({onComplete: () => settle(true), onError: () => settle(false)});
+
+  useEffect(() => {
+    setAccessTokenGetter(async () => (authenticated ? getAccessToken() : null));
+  }, [authenticated, getAccessToken]);
+
+  useEffect(() => {
+    setAuthHandlers({
+      login: () =>
+        new Promise<boolean>((resolve) => {
+          pending.current = resolve;
+          login();
+        }),
+      logout,
+    });
+    return () => setAuthHandlers(null);
+  }, [login, logout]);
+
+  useEffect(() => {
+    if (ready) emitAuthChange();
+  }, [ready, authenticated]);
+
+  return null;
+}
