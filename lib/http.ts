@@ -13,6 +13,8 @@ const STATUS: Partial<Record<EngineError['code'], number>> = {
   NOT_CLOSED: 409,
   POOL_NOT_SETTLEABLE: 409,
   ALREADY_CLAIMED: 409,
+  INVALID_RATES: 400,
+  MUST_VOID: 409,
 };
 
 /** Messages users see for engine errors. Anything not listed gets a generic message. */

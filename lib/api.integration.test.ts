@@ -25,6 +25,10 @@ describe.skipIf(!url)('api integration', () => {
     stakes: typeof import('@/app/api/stakes/route');
     leaderboard: typeof import('@/app/api/leaderboard/route');
     cron: typeof import('@/app/api/cron/close/route');
+    adminMarkets: typeof import('@/app/api/admin/markets/route');
+    adminAction: typeof import('@/app/api/admin/markets/[id]/[action]/route');
+    adminFees: typeof import('@/app/api/admin/fees/route');
+    adminAudit: typeof import('@/app/api/admin/audit/route');
   };
 
   beforeAll(async () => {
@@ -43,6 +47,10 @@ describe.skipIf(!url)('api integration', () => {
       stakes: await import('@/app/api/stakes/route'),
       leaderboard: await import('@/app/api/leaderboard/route'),
       cron: await import('@/app/api/cron/close/route'),
+      adminMarkets: await import('@/app/api/admin/markets/route'),
+      adminAction: await import('@/app/api/admin/markets/[id]/[action]/route'),
+      adminFees: await import('@/app/api/admin/fees/route'),
+      adminAudit: await import('@/app/api/admin/audit/route'),
     };
   });
   afterAll(async () => {
@@ -202,5 +210,64 @@ describe.skipIf(!url)('api integration', () => {
     expect(ok.body.closed).toBe(1);
     const statuses = await sql`select status from lockin.pools order by status`;
     expect(statuses.map((r) => r.status)).toEqual(['locked', 'open']);
+  });
+
+  it('admin: role checks, create, metric, resolve, void, fees, audit', async () => {
+    const makeAdmin = async (did: string, role: string) => {
+      await routes.me.GET(await req('GET', undefined, did));
+      await sql`insert into lockin.admin_users (user_id, role) select id, ${role} from lockin.users where privy_did = ${did}`;
+    };
+    await makeAdmin('did:privy:op', 'operator');
+    await makeAdmin('did:privy:root', 'superadmin');
+    const action = async (id: string, act: string, body: unknown, did = 'did:privy:op') =>
+      routes.adminAction.POST(await req('POST', body, did), {params: Promise.resolve({id, action: act})});
+
+    expect((await routes.adminMarkets.GET(await req('GET', undefined, 'did:privy:nobody'))).status).toBe(403);
+    expect((await routes.adminMarkets.GET(await req('GET'))).status).toBe(401);
+
+    const h = (n: number) => new Date(Date.now() + n * 3_600_000).toISOString();
+    const draft = {
+      platform: 'TIKTOK', metricKey: 'VIEWS', sourceUrl: 'https://www.tiktok.com/@c/video/9', creatorHandle: '@creator9',
+      threshold: '1,000,000', baselineValue: '5000', closeAt: h(1), resolveBy: h(2),
+    };
+    const bad = await json<{error: {message: string}}>(
+      await routes.adminMarkets.POST(await req('POST', {...draft, sourceUrl: 'https://evil.example/x'}, 'did:privy:op'))
+    );
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.message).toMatch(/does not match TIKTOK/);
+
+    const created = await json<{marketId: string}>(await routes.adminMarkets.POST(await req('POST', draft, 'did:privy:op')));
+    expect(created.status).toBe(201);
+    const id = created.body.marketId;
+    expect((await json<{markets: MarketView[]}>(await routes.markets.GET())).body.markets).toHaveLength(0); // draft hidden
+    expect((await action(id, 'publish', undefined)).status).toBe(200);
+    expect((await action(id, 'metric', {value: '250000'})).status).toBe(200);
+    const pub = (await json<{markets: MarketView[]}>(await routes.markets.GET())).body.markets[0];
+    expect(pub.metric.currentDisplay).toBe('250K');
+
+    // Cannot resolve before close; cannot pick a side.
+    expect((await action(id, 'resolve', {finalValue: '2000000', evidenceUrl: 'https://e.example/1'})).status).toBe(409);
+    await sql`update lockin.pools set close_at = now() - interval '1 second'`;
+    const res = await json<{result: string; voidReason?: string}>(
+      await action(id, 'resolve', {finalValue: '2000000', evidenceUrl: 'https://e.example/1', outcome: 'NO'})
+    );
+    expect(res.body).toMatchObject({result: 'VOIDED', voidReason: 'ZERO_VOLUME'});
+
+    // Void path on a second market.
+    const second = await json<{marketId: string}>(await routes.adminMarkets.POST(await req('POST', {...draft, publish: true}, 'did:privy:op')));
+    expect((await action(second.body.marketId, 'void', {reason: 'NOPE', note: 'x'})).status).toBe(400);
+    expect((await action(second.body.marketId, 'void', {reason: 'POST_REMOVED', note: 'deleted by creator'})).status).toBe(200);
+
+    // Fees: superadmin only, validated.
+    const fees = {protocolBps: '250', marketCreatorBps: '100', postCreatorBps: '100'};
+    expect((await routes.adminFees.POST(await req('POST', fees, 'did:privy:op'))).status).toBe(403);
+    expect((await routes.adminFees.POST(await req('POST', {...fees, protocolBps: '9900'}, 'did:privy:root'))).status).toBe(400);
+    const ok = await json<{rates: typeof fees}>(await routes.adminFees.POST(await req('POST', fees, 'did:privy:root')));
+    expect(ok.body.rates).toEqual(fees);
+
+    const log = await json<{entries: {action: string}[]}>(await routes.adminAudit.GET(await req('GET', undefined, 'did:privy:op')));
+    expect(log.body.entries.map((e) => e.action)).toEqual(
+      expect.arrayContaining(['market.create', 'market.publish', 'metric.snapshot', 'market.void', 'fees.update'])
+    );
   });
 });
