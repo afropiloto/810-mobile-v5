@@ -26,7 +26,7 @@ The Privy **app secret** is not needed by the beta (sign-in tokens are verified 
 
 ## Privy dashboard
 
-- Login methods: Apple, Google, Email. Apple is required for iOS when any other social login is offered.
+- Login methods are set only in the Privy dashboard (the app shows whatever is enabled there). Currently: Google, X (Twitter), LinkedIn, Twitch, TikTok. Add Email as a fallback, and Sign in with Apple before the iOS build (App Store 4.8).
 - Embedded wallets: off.
 - Allowed origins: the beta domain (and `capacitor://localhost` / `https://localhost` for the native shells later).
 

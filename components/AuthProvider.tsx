@@ -8,8 +8,9 @@ import {emitAuthChange, setAuthHandlers} from '@/lib/auth-client';
 const APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
 
 /**
- * Privy sign-in: Apple, Google and email. Apple is required on iOS whenever another
- * social login is offered. No crypto wallets are created. Without an app ID configured
+ * Privy sign-in. Login methods come from the Privy dashboard (single source of truth).
+ * Before the iOS build, Sign in with Apple must be enabled there (App Store 4.8).
+ * No crypto wallets are created. Without an app ID configured
  * the app runs signed-out and the sign-in button explains that it is not available yet.
  */
 export default function AuthProvider({children}: {children: ReactNode}) {
@@ -18,7 +19,6 @@ export default function AuthProvider({children}: {children: ReactNode}) {
     <PrivyProvider
       appId={APP_ID}
       config={{
-        loginMethods: ['apple', 'google', 'email'],
         appearance: {theme: 'dark', accentColor: '#CCFF00', landingHeader: 'Sign in to 810'},
         embeddedWallets: {ethereum: {createOnLogin: 'off'}, solana: {createOnLogin: 'off'}},
       }}

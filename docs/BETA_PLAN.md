@@ -48,7 +48,7 @@ sample-data source on the `demo` branch. Design changes from AI Studio follow `d
 ## Open items (queue)
 - [ ] Rotate the YouTube API key (it was shared in chat): new key restricted to YouTube Data API v3, replace `YOUTUBE_API_KEY` in Vercel `810-lockin-beta`, delete the old key.
 - [ ] Vercel `810-lockin-beta`: set Production Branch to `beta`.
-- [ ] Privy dashboard: enable Apple, Google, email; add the beta URL as an allowed origin.
+- [ ] Privy dashboard: add the beta URL as an allowed origin; enable Email (fallback) and Sign in with Apple (required before iOS). Google, X, LinkedIn, Twitch, TikTok are on.
 - [ ] First sign-in, then grant superadmin (see docs/OPERATIONS.md).
 - [ ] Legal review of `/legal/privacy` and `/legal/terms` before public launch.
 - [ ] Vercel Pro before public launch (Hobby: non-commercial, daily cron only).
