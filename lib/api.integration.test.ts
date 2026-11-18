@@ -24,12 +24,14 @@ describe.skipIf(!url)('api integration', () => {
     daily: typeof import('@/app/api/me/daily-claim/route');
     stakes: typeof import('@/app/api/stakes/route');
     leaderboard: typeof import('@/app/api/leaderboard/route');
+    cron: typeof import('@/app/api/cron/close/route');
   };
 
   beforeAll(async () => {
     const pair = await generateKeyPair('ES256', {extractable: true});
     privateKey = pair.privateKey;
     process.env.DATABASE_URL = url;
+    process.env.CRON_SECRET = 'cron-test-secret';
     process.env.NEXT_PUBLIC_PRIVY_APP_ID = APP_ID;
     process.env.PRIVY_VERIFICATION_KEY = await exportSPKI(pair.publicKey);
     sql = createSql(url!, 5);
@@ -40,6 +42,7 @@ describe.skipIf(!url)('api integration', () => {
       daily: await import('@/app/api/me/daily-claim/route'),
       stakes: await import('@/app/api/stakes/route'),
       leaderboard: await import('@/app/api/leaderboard/route'),
+      cron: await import('@/app/api/cron/close/route'),
     };
   });
   afterAll(async () => {
@@ -185,5 +188,19 @@ describe.skipIf(!url)('api integration', () => {
     // Winner: prize 200, gross 200, 3% protocol fee = 6 -> net 194, profit +94.
     expect(board.body.top).toEqual([expect.objectContaining({rank: 1, netDisplay: '+94', winRatePct: 100, isYou: true})]);
     expect(board.body.bottom).toEqual([expect.objectContaining({rank: 1, netDisplay: '-100', winRatePct: 0, isYou: false})]);
+  });
+
+  it('cron close needs the secret and locks only due pools', async () => {
+    const {marketId} = await openMarket();
+    await openMarket();
+    await sql`update lockin.pools set close_at = now() - interval '1 second' where market_id = ${marketId}`;
+    const call = (auth?: string) =>
+      routes.cron.GET(new Request('http://test/api/cron/close', {headers: auth ? {authorization: auth} : {}}));
+    expect((await call()).status).toBe(401);
+    expect((await call('Bearer wrong')).status).toBe(401);
+    const ok = await json<{closed: number}>(await call('Bearer cron-test-secret'));
+    expect(ok.body.closed).toBe(1);
+    const statuses = await sql`select status from lockin.pools order by status`;
+    expect(statuses.map((r) => r.status)).toEqual(['locked', 'open']);
   });
 });
