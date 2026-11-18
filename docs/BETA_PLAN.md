@@ -44,3 +44,14 @@ sample-data source on the `demo` branch. Design changes from AI Studio follow `d
 - **Selling Gems later** must go through Apple/Google in-app purchase.
 - **Store paperwork:** Apple privacy nutrition labels, Google Data safety form, screenshots, review account with test Gems.
 - Verify each point against the current store guidelines before submission; they change.
+
+## Open items (queue)
+- [ ] Rotate the YouTube API key (it was shared in chat): new key restricted to YouTube Data API v3, replace `YOUTUBE_API_KEY` in Vercel `810-lockin-beta`, delete the old key.
+- [ ] Vercel `810-lockin-beta`: set Production Branch to `beta`.
+- [ ] Privy dashboard: enable Apple, Google, email; add the beta URL as an allowed origin.
+- [ ] First sign-in, then grant superadmin (see docs/OPERATIONS.md).
+- [ ] Legal review of `/legal/privacy` and `/legal/terms` before public launch.
+- [ ] Vercel Pro before public launch (Hobby: non-commercial, daily cron only).
+- [ ] Automated readings for TikTok / Instagram (no public API; needs a data provider).
+- [ ] Native shells (Capacitor) and store submission (needs a Mac with Xcode and store accounts).
+- [ ] Dec 9: review v3 cleanup in `lee@810` `public` and the 810sweeper repos (back up first, ask before dropping).

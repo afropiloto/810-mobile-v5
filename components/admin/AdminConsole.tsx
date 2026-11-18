@@ -194,7 +194,18 @@ function MarketActions({m, act}: {m: AdminMarketRow; act: Act}) {
         >
           <p className="font-semibold text-zinc-300">Record a metric reading</p>
           <input className={input} inputMode="numeric" placeholder="Current value, e.g. 1340000" value={metric} onChange={(e) => setMetric(e.target.value)} />
-          <button type="submit" disabled={!metric} className={`${button} bg-zinc-100 text-zinc-950`}>Save reading</button>
+          <div className="flex gap-2">
+            <button type="submit" disabled={!metric} className={`${button} bg-zinc-100 text-zinc-950`}>Save reading</button>
+            {m.platform === 'YOUTUBE' && (
+              <button
+                type="button"
+                className={`${button} border border-white/15 text-zinc-100`}
+                onClick={() => void act('Live count saved from YouTube.', () => api(`${base}/fetch`, {method: 'POST'}))}
+              >
+                Fetch from YouTube
+              </button>
+            )}
+          </div>
         </form>
       )}
 
@@ -207,7 +218,23 @@ function MarketActions({m, act}: {m: AdminMarketRow; act: Act}) {
           }}
         >
           <p className="font-semibold text-zinc-300">Resolve (after close)</p>
-          <input className={input} inputMode="numeric" placeholder="Final value at close" value={finalValue} onChange={(e) => setFinalValue(e.target.value)} />
+          <div className="flex gap-2">
+            <input className={input} inputMode="numeric" placeholder="Final value at close" value={finalValue} onChange={(e) => setFinalValue(e.target.value)} />
+            {m.platform === 'YOUTUBE' && (
+              <button
+                type="button"
+                className={`${button} shrink-0 border border-white/15 text-zinc-100`}
+                onClick={() =>
+                  void act('Final count read from YouTube. Check it, add evidence, then resolve.', async () => {
+                    const r = await api<{value: string}>(`${base}/fetch`, {method: 'POST'});
+                    setFinalValue(r.value);
+                  })
+                }
+              >
+                Use YouTube count
+              </button>
+            )}
+          </div>
           <input className={input} placeholder="Evidence URL (https, e.g. screenshot)" value={evidence} onChange={(e) => setEvidence(e.target.value)} />
           <p className="text-zinc-500">
             {finalValue && /^\d+$/.test(finalValue)

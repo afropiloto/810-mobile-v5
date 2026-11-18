@@ -18,6 +18,7 @@ project `810-mobile-v5`, which builds `demo` only.
 | `NEXT_PUBLIC_PRIVY_APP_ID` | No | Privy app ID. Public: it ships in the app's JavaScript. |
 | `PRIVY_VERIFICATION_KEY` | No | Optional. Privy dashboard → App settings → "Verify with key instead". Saves a network call per request. |
 | `CRON_SECRET` | Yes | Long random string. Vercel Cron sends it to `/api/cron/close`. |
+| `YOUTUBE_API_KEY` | Yes | YouTube Data API v3 key (restrict it to that API). Enables automatic readings for YouTube markets. |
 | `NEXT_PUBLIC_API_BASE_URL` | No | Leave empty on the web. Set to the deployed origin for the native app build. |
 
 Secrets go in Vercel → Project → Settings → Environment Variables. Never in the repo, never in chat.
@@ -46,9 +47,9 @@ The console is at `/admin`.
 1. **Create** in `/admin` → New market: platform, post URL, metric, line, the count right now, close and resolve-by times.
    The question and resolution text are generated; there is no free-text title.
 2. **Publish** (or tick "publish immediately").
-3. **Record readings** while it runs, so cards show live progress.
+3. **Record readings** while it runs, so cards show live progress. YouTube markets read themselves: "Fetch from YouTube" in `/admin`, plus a daily refresh. Other platforms: enter the count by hand.
 4. **Close** happens on its own at the close time. Stakes are refused from that second; the daily cron job (and resolving) updates the stored status; nothing depends on it running often.
-5. **Resolve** after close: enter the final count and an https evidence link (screenshot or archive).
+5. **Resolve** after close: enter the final count and an https evidence link (screenshot or archive). For YouTube, "Use YouTube count" fills in the live number; check it before resolving.
    The outcome is computed from the number. Pools with no bets, or bets on only one side, void and refund automatically.
 6. **Void** at any time if the post is removed, made private, or manipulated. Everyone is refunded, including any seed.
 

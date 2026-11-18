@@ -5,7 +5,7 @@
 import {readFileSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 import {SignJWT, exportSPKI, generateKeyPair, type CryptoKey} from 'jose';
-import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'vitest';
+import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {coins} from '@/lib/engine';
 import {createMarket, createSql, db, postLedger, type Sql} from '@/lib/db';
 import type {LeaderboardView, MarketView, MeView, PositionView} from '@/lib/view/types';
@@ -325,5 +325,46 @@ describe.skipIf(!url)('api integration', () => {
     const missing = await client.callTool({name: 'get_market', arguments: {market_id: '00000000-0000-4000-8000-000000000000'}});
     expect(missing.isError).toBe(true);
     await client.close();
+  });
+
+  it('YouTube: admin fetch stores a live reading; daily job refreshes open YouTube markets', async () => {
+    await routes.me.GET(await req('GET', undefined, 'did:privy:yt'));
+    await sql`insert into lockin.admin_users (user_id, role) select id, 'operator' from lockin.users where privy_did = 'did:privy:yt'`;
+    const h = (n: number) => new Date(Date.now() + n * 3_600_000).toISOString();
+    const created = await json<{marketId: string}>(
+      await routes.adminMarkets.POST(
+        await req('POST', {
+          platform: 'YOUTUBE', metricKey: 'VIEWS', sourceUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+          creatorHandle: '@rick', threshold: '2000000000', baselineValue: '1800000000', closeAt: h(1), resolveBy: h(2), publish: true,
+        }, 'did:privy:yt')
+      )
+    );
+    const id = created.body.marketId;
+
+    process.env.YOUTUBE_API_KEY = 'test-key';
+    let views = '1838389480';
+    const realFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).startsWith('https://www.googleapis.com/youtube/v3/videos')
+        ? new Response(JSON.stringify({items: [{statistics: {viewCount: views}}]}))
+        : realFetch(input, init)
+    );
+    try {
+      const r = await json<{value: string}>(
+        await routes.adminAction.POST(await req('POST', undefined, 'did:privy:yt'), {params: Promise.resolve({id, action: 'fetch'})})
+      );
+      expect(r).toMatchObject({status: 200, body: {value: '1838389480'}});
+
+      views = '1900000000';
+      const cron = await json<{metrics: {updated: number}}>(
+        await routes.cron.GET(new Request('http://test/api/cron/close', {headers: {authorization: 'Bearer cron-test-secret'}}))
+      );
+      expect(cron.body.metrics.updated).toBe(1);
+      const [{value, source}] = await sql`select value, source from lockin.metric_snapshots order by id desc limit 1`;
+      expect([value, source]).toEqual([1900000000n, 'youtube_api']);
+    } finally {
+      vi.unstubAllGlobals();
+      delete process.env.YOUTUBE_API_KEY;
+    }
   });
 });

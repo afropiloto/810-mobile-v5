@@ -84,7 +84,7 @@ export async function listAdminMarkets(sql: Sql, limit = 200): Promise<AdminMark
 /** Record a reading of the market's metric (shown on cards as the live progress). */
 export async function addMetricSnapshot(
   sql: Sql,
-  params: {marketId: string; value: bigint; source: string; actorId: string}
+  params: {marketId: string; value: bigint; source: string; actorId: string | null}
 ): Promise<void> {
   if (params.value < 0n) throw new EngineError('VALIDATION', 'Metric value cannot be negative.');
   await sql.begin(async (tx) => {

@@ -3,6 +3,7 @@ import {intField} from '@/lib/admin/parse';
 import {requireAdmin} from '@/lib/auth';
 import {addMetricSnapshot, db, publishMarket, resolveMarket, UUID_RE, voidMarket, type ManualVoidReason} from '@/lib/db';
 import {badRequest, jsonBody, route, str} from '@/lib/http';
+import {fetchAndStoreMetric} from '@/lib/metrics/sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,6 +12,7 @@ const VOID_REASONS: ManualVoidReason[] = ['MANUAL', 'POST_REMOVED', 'MANIPULATIO
 /**
  * POST /api/admin/markets/:id/publish
  * POST /api/admin/markets/:id/metric   {value, source?}
+ * POST /api/admin/markets/:id/fetch    read the live count from the platform API and store it
  * POST /api/admin/markets/:id/resolve  {finalValue, evidenceUrl}  outcome is derived, never chosen
  * POST /api/admin/markets/:id/void     {reason: MANUAL|POST_REMOVED|MANIPULATION, note?}
  */
@@ -33,6 +35,10 @@ export const POST = route(async (req: Request, ctx: {params: Promise<{id: string
         actorId: admin.id,
       });
       return NextResponse.json({ok: true});
+    }
+    case 'fetch': {
+      const value = await fetchAndStoreMetric(sql, id, admin.id);
+      return NextResponse.json({value: value.toString()});
     }
     case 'resolve': {
       const body = await jsonBody(req);
