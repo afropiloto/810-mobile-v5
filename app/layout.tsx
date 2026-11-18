@@ -46,7 +46,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
     >
       <body
         suppressHydrationWarning
-        className="bg-zinc-950 text-zinc-50 font-sans antialiased selection:bg-[#B4F53C] selection:text-zinc-950 overflow-x-hidden"
+        className="bg-zinc-950 text-zinc-50 font-sans antialiased selection:bg-[#CCFF00] selection:text-zinc-950 overflow-x-hidden"
       >
         {children}
       </body>

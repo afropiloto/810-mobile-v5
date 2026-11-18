@@ -1,8 +1,13 @@
-import {subscribeToCreatorSocket} from '@/lib/server-store';
+import {NextRequest} from 'next/server';
+import {
+  SESSION_COOKIE_NAME,
+  subscribeToCreatorSocket,
+} from '@/lib/server-store';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const playerId = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const encoder = new TextEncoder();
   let unsubscribe: (() => void) | null = null;
   let heartbeat: ReturnType<typeof setInterval> | null = null;
@@ -22,7 +27,7 @@ export async function GET() {
 
       unsubscribe = subscribeToCreatorSocket((event) => {
         send(event);
-      });
+      }, playerId);
 
       heartbeat = setInterval(() => {
         try {

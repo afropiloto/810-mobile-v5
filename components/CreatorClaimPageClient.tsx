@@ -97,12 +97,12 @@ export default function CreatorClaimPageClient({
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[#B4F53C]/30 bg-zinc-950 p-5">
+          <div className="rounded-2xl border border-[#CCFF00]/30 bg-zinc-950 p-5">
             <span className="text-xs font-medium text-zinc-400">
               Available Creator Pool
             </span>
             <div className="mt-2 flex flex-wrap items-baseline gap-3 font-mono tabular-nums">
-              <span className="text-3xl font-bold text-[#B4F53C]">
+              <span className="text-3xl font-bold text-[#CCFF00]">
                 {formatCoinAmount(scAmount, 'SC')}
               </span>
               <span className="text-base font-bold text-amber-400">
@@ -112,8 +112,8 @@ export default function CreatorClaimPageClient({
           </div>
 
           {claimStatus !== 'UNCLAIMED' ? (
-            <div className="rounded-2xl border border-[#B4F53C]/40 bg-[#B4F53C]/10 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-sm font-bold text-[#B4F53C]">
+            <div className="rounded-2xl border border-[#CCFF00]/40 bg-[#CCFF00]/10 p-4 space-y-2">
+              <div className="flex items-center gap-2 text-sm font-bold text-[#CCFF00]">
                 <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
                 <span>
                   {claimStatus === 'CLAIMED'
@@ -142,13 +142,13 @@ export default function CreatorClaimPageClient({
                   type="text"
                   value={recipientHandle}
                   onChange={(e) => setRecipientHandle(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-white/15 bg-zinc-950 px-3.5 text-sm text-zinc-100 focus:border-[#B4F53C] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-white/15 bg-zinc-950 px-3.5 text-sm text-zinc-100 focus:border-[#CCFF00] focus:outline-none"
                 />
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={() => handleAction('claim')}
-                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#B4F53C] px-4 text-sm font-bold text-zinc-950 hover:bg-[#c5fa5c] disabled:opacity-50 cursor-pointer"
+                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#CCFF00] px-4 text-sm font-bold text-zinc-950 hover:bg-[#D9FF33] disabled:opacity-50 cursor-pointer"
                 >
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
                   <span>Claim Pool to 810 Account</span>
@@ -173,7 +173,7 @@ export default function CreatorClaimPageClient({
                   id="donation-cause"
                   value={selectedCause}
                   onChange={(e) => setSelectedCause(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-white/15 bg-zinc-950 px-3 text-sm text-zinc-100 focus:border-[#B4F53C] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-white/15 bg-zinc-950 px-3 text-sm text-zinc-100 focus:border-[#CCFF00] focus:outline-none"
                 >
                   {DONATION_CAUSES.map((cause) => (
                     <option key={cause} value={cause}>
@@ -185,7 +185,7 @@ export default function CreatorClaimPageClient({
                   type="button"
                   disabled={submitting}
                   onClick={() => handleAction('donate')}
-                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-zinc-950 px-4 text-sm font-bold text-zinc-100 hover:border-[#B4F53C] hover:text-[#B4F53C] disabled:opacity-50 cursor-pointer"
+                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-zinc-950 px-4 text-sm font-bold text-zinc-100 hover:border-[#CCFF00] hover:text-[#CCFF00] disabled:opacity-50 cursor-pointer"
                 >
                   <HeartHandshake className="h-4 w-4" aria-hidden="true" />
                   <span>Donate Creator Pool</span>
@@ -195,7 +195,7 @@ export default function CreatorClaimPageClient({
           )}
 
           {errorText && (
-            <p className="text-xs font-medium text-[#FF4D6D]">{errorText}</p>
+            <p className="text-xs font-medium text-[#EF4444]">{errorText}</p>
           )}
 
           <div className="flex items-center gap-2 border-t border-white/10 pt-3 text-[11px] text-zinc-500">

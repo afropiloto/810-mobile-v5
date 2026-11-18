@@ -152,7 +152,7 @@ export default function LeaderboardDrawer({
                   onClose();
                   onOpenPrivyLogin();
                 }}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[#B4F53C] px-3 text-xs font-bold text-zinc-950 cursor-pointer"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[#CCFF00] px-3 text-xs font-bold text-zinc-950 cursor-pointer"
               >
                 <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Privy Social Login</span>
@@ -167,7 +167,7 @@ export default function LeaderboardDrawer({
                 onSwitchActiveCoin('SC');
                 onClose();
               }}
-              className="rounded-lg border border-[#B4F53C]/30 bg-zinc-950 px-2.5 py-1 text-[#B4F53C] cursor-pointer"
+              className="rounded-lg border border-[#CCFF00]/30 bg-zinc-950 px-2.5 py-1 text-[#CCFF00] cursor-pointer"
             >
               {formatCoinAmount(scBalance, 'SC')}
             </button>
@@ -191,7 +191,7 @@ export default function LeaderboardDrawer({
             onClick={() => onChangeTab('leaderboard')}
             className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
               activeTab === 'leaderboard'
-                ? 'bg-[#B4F53C] text-zinc-950'
+                ? 'bg-[#CCFF00] text-zinc-950'
                 : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
@@ -204,7 +204,7 @@ export default function LeaderboardDrawer({
             onClick={() => onChangeTab('loserboard')}
             className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
               activeTab === 'loserboard'
-                ? 'bg-[#FF4D6D] text-zinc-950'
+                ? 'bg-[#EF4444] text-zinc-950'
                 : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
@@ -231,7 +231,7 @@ export default function LeaderboardDrawer({
           <div className="mt-4 space-y-2.5">
             <div className="flex items-center justify-between text-xs text-zinc-400 px-1">
               <span className="inline-flex items-center gap-1.5">
-                <Trophy className="h-3.5 w-3.5 text-[#B4F53C]" aria-hidden="true" />
+                <Trophy className="h-3.5 w-3.5 text-[#CCFF00]" aria-hidden="true" />
                 <span>Top Superfan Callers</span>
               </span>
               <span>Win Rate · Net SC</span>
@@ -242,14 +242,14 @@ export default function LeaderboardDrawer({
                 <div
                   key={entry.id}
                   className={`flex items-center justify-between gap-3 px-4 py-3 ${
-                    entry.isCurrentUser ? 'bg-[#B4F53C]/10' : ''
+                    entry.isCurrentUser ? 'bg-[#CCFF00]/10' : ''
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span
                       className={`w-6 text-center font-mono text-xs font-bold tabular-nums ${
                         idx === 0
-                          ? 'text-[#B4F53C]'
+                          ? 'text-[#CCFF00]'
                           : idx < 3
                             ? 'text-amber-400'
                             : 'text-zinc-500'
@@ -262,7 +262,7 @@ export default function LeaderboardDrawer({
                       <p className="truncate text-sm font-bold text-zinc-100">
                         {entry.handle}{' '}
                         {entry.isCurrentUser && (
-                          <span className="text-xs font-semibold text-[#B4F53C]">
+                          <span className="text-xs font-semibold text-[#CCFF00]">
                             (You)
                           </span>
                         )}
@@ -274,7 +274,7 @@ export default function LeaderboardDrawer({
                   </div>
 
                   <div className="text-right font-mono tabular-nums shrink-0">
-                    <div className="text-xs font-bold text-[#B4F53C]">
+                    <div className="text-xs font-bold text-[#CCFF00]">
                       +{formatCoinAmount(entry.netSC, 'SC')}
                     </div>
                     <div className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
@@ -297,7 +297,7 @@ export default function LeaderboardDrawer({
             <div className="flex items-center justify-between text-xs text-zinc-400 px-1">
               <span className="inline-flex items-center gap-1.5">
                 <TrendingDown
-                  className="h-3.5 w-3.5 text-[#FF4D6D]"
+                  className="h-3.5 w-3.5 text-[#EF4444]"
                   aria-hidden="true"
                 />
                 <span>Down Bad Hall of Fame (Biggest Fades)</span>
@@ -310,13 +310,13 @@ export default function LeaderboardDrawer({
                 <div
                   key={entry.id}
                   className={`flex items-center justify-between gap-3 px-4 py-3 ${
-                    entry.isCurrentUser ? 'bg-[#FF4D6D]/10' : ''
+                    entry.isCurrentUser ? 'bg-[#EF4444]/10' : ''
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span
                       className={`w-6 text-center font-mono text-xs font-bold tabular-nums ${
-                        idx === 0 ? 'text-[#FF4D6D]' : 'text-zinc-500'
+                        idx === 0 ? 'text-[#EF4444]' : 'text-zinc-500'
                       }`}
                     >
                       L{idx + 1}
@@ -326,7 +326,7 @@ export default function LeaderboardDrawer({
                       <p className="truncate text-sm font-bold text-zinc-100">
                         {entry.handle}{' '}
                         {entry.isCurrentUser && (
-                          <span className="text-xs font-semibold text-[#FF4D6D]">
+                          <span className="text-xs font-semibold text-[#EF4444]">
                             (You)
                           </span>
                         )}
@@ -338,7 +338,7 @@ export default function LeaderboardDrawer({
                   </div>
 
                   <div className="text-right font-mono tabular-nums shrink-0">
-                    <div className="text-xs font-bold text-[#FF4D6D]">
+                    <div className="text-xs font-bold text-[#EF4444]">
                       {formatCoinAmount(entry.netSC, 'SC')}
                     </div>
                     <div className="text-[11px] text-zinc-500">
@@ -361,7 +361,7 @@ export default function LeaderboardDrawer({
               <button
                 type="button"
                 onClick={() => onChangeTab('amoe')}
-                className="min-h-[40px] shrink-0 rounded-xl bg-[#B4F53C] px-3.5 text-xs font-bold text-zinc-950 cursor-pointer whitespace-nowrap"
+                className="min-h-[40px] shrink-0 rounded-xl bg-[#CCFF00] px-3.5 text-xs font-bold text-zinc-950 cursor-pointer whitespace-nowrap"
               >
                 Free AMOE
               </button>
@@ -379,9 +379,9 @@ export default function LeaderboardDrawer({
                   onSwitchActiveCoin('SC');
                   onClose();
                 }}
-                className="flex flex-col items-start rounded-2xl border border-[#B4F53C]/30 bg-zinc-900 p-4 text-left hover:border-[#B4F53C] transition-colors cursor-pointer"
+                className="flex flex-col items-start rounded-2xl border border-[#CCFF00]/30 bg-zinc-900 p-4 text-left hover:border-[#CCFF00] transition-colors cursor-pointer"
               >
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#B4F53C]">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#CCFF00]">
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
                   <span>Sweeps Cash (SC)</span>
                 </div>
@@ -414,7 +414,7 @@ export default function LeaderboardDrawer({
                 <div className="min-w-0">
                   <h3 className="flex items-center gap-2 text-sm font-bold text-zinc-100">
                     <Gift
-                      className="h-4 w-4 text-[#B4F53C]"
+                      className="h-4 w-4 text-[#CCFF00]"
                       aria-hidden="true"
                     />
                     <span>Daily Free AMOE Drop</span>
@@ -427,7 +427,7 @@ export default function LeaderboardDrawer({
                   type="button"
                   onClick={onClaimDailyDrop}
                   disabled={dailyClaimed}
-                  className="min-h-[44px] shrink-0 rounded-xl bg-[#B4F53C] px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-[#c5fa5c] disabled:bg-zinc-800 disabled:text-zinc-500 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                  className="min-h-[44px] shrink-0 rounded-xl bg-[#CCFF00] px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-[#D9FF33] disabled:bg-zinc-800 disabled:text-zinc-500 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                 >
                   {dailyClaimed ? 'Claimed Today' : 'Claim +5 SC'}
                 </button>
@@ -459,7 +459,7 @@ export default function LeaderboardDrawer({
                   value={amoeInput}
                   onChange={(e) => setAmoeInput(e.target.value)}
                   placeholder="@handle or email address"
-                  className="min-h-[44px] flex-1 rounded-xl border border-white/15 bg-zinc-950 px-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#B4F53C] focus:outline-none"
+                  className="min-h-[44px] flex-1 rounded-xl border border-white/15 bg-zinc-950 px-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -475,7 +475,7 @@ export default function LeaderboardDrawer({
                   type="checkbox"
                   checked={amoeConfirmed}
                   onChange={(e) => setAmoeConfirmed(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded accent-[#B4F53C]"
+                  className="mt-0.5 h-4 w-4 rounded accent-[#CCFF00]"
                 />
                 <span>
                   I confirm AMOE sweepstakes eligibility (18+ / void where
@@ -484,7 +484,7 @@ export default function LeaderboardDrawer({
               </label>
 
               {amoeReceipt && (
-                <div className="flex items-center gap-2 rounded-xl border border-[#B4F53C]/40 bg-[#B4F53C]/10 px-3 py-2 text-xs text-[#B4F53C]">
+                <div className="flex items-center gap-2 rounded-xl border border-[#CCFF00]/40 bg-[#CCFF00]/10 px-3 py-2 text-xs text-[#CCFF00]">
                   <CheckCircle2
                     className="h-4 w-4 shrink-0"
                     aria-hidden="true"
@@ -524,7 +524,7 @@ export default function LeaderboardDrawer({
                   <span className="mt-1 font-mono text-sm font-bold text-amber-400">
                     2,500 CC
                   </span>
-                  <span className="mt-0.5 font-mono text-[11px] text-[#B4F53C]">
+                  <span className="mt-0.5 font-mono text-[11px] text-[#CCFF00]">
                     +15 Free SC Bonus
                   </span>
                 </button>
@@ -543,14 +543,14 @@ export default function LeaderboardDrawer({
                   <span className="mt-1 font-mono text-sm font-bold text-amber-400">
                     10,000 CC
                   </span>
-                  <span className="mt-0.5 font-mono text-[11px] text-[#B4F53C]">
+                  <span className="mt-0.5 font-mono text-[11px] text-[#CCFF00]">
                     +50 Free SC Bonus
                   </span>
                 </button>
               </div>
 
               {packNotice && (
-                <p className="text-xs font-medium text-[#B4F53C]">
+                <p className="text-xs font-medium text-[#CCFF00]">
                   {packNotice}
                 </p>
               )}

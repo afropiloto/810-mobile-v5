@@ -135,7 +135,7 @@ export default function PrivyLoginModal({
                 onLogout();
                 onClose();
               }}
-              className="flex min-h-[46px] w-full items-center justify-center rounded-xl border border-[#FF4D6D]/40 bg-[#FF4D6D]/10 text-sm font-bold text-[#FF4D6D] hover:bg-[#FF4D6D]/20 cursor-pointer"
+              className="flex min-h-[46px] w-full items-center justify-center rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 text-sm font-bold text-[#EF4444] hover:bg-[#EF4444]/20 cursor-pointer"
             >
               Sign Out
             </button>
@@ -155,7 +155,7 @@ export default function PrivyLoginModal({
                 value={customHandle}
                 onChange={(e) => setCustomHandle(e.target.value)}
                 placeholder="@yourhandle"
-                className="min-h-[44px] w-full rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#B4F53C] focus:outline-none"
+                className="min-h-[44px] w-full rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
               />
             </div>
 

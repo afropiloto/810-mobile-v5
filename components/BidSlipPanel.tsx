@@ -106,7 +106,7 @@ export default function BidSlipPanel({
       return;
     }
     if (parsedStake <= 0) {
-      setFeedback({type: 'error', text: 'Enter a bid amount above zero.'});
+      setFeedback({type: 'error', text: 'Enter an amount above zero.'});
       return;
     }
     if (parsedStake > availableBalance) {
@@ -151,29 +151,29 @@ export default function BidSlipPanel({
       <div className="rounded-xl border border-white/10 bg-zinc-900/70 p-3 space-y-2">
         <div className="flex items-center justify-between text-xs font-mono tabular-nums">
           <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-200">
-            <Activity className="h-3.5 w-3.5 text-[#B4F53C]" aria-hidden="true" />
+            <Activity className="h-3.5 w-3.5 text-[#CCFF00]" aria-hidden="true" />
             <span>
               {formatCompactCount(market.currentMetricValue)} /{' '}
               {formatCompactCount(market.targetMetricValue)}{' '}
               {market.metricLabel}
             </span>
           </span>
-          <span className="font-bold text-[#B4F53C]">
+          <span className="font-bold text-[#CCFF00]">
             {metricPct.toFixed(0)}%
           </span>
         </div>
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
           <div
             style={{width: `${metricPct}%`}}
-            className="h-full bg-[#B4F53C] transition-all duration-300"
+            className="h-full bg-[#CCFF00] transition-all duration-300"
           />
         </div>
         <div className="flex items-center justify-between text-[11px] font-mono tabular-nums pt-0.5">
-          <span className="font-bold text-[#B4F53C]">
+          <span className="font-bold text-[#CCFF00]">
             YES {quote.currentYesPct.toFixed(0)}%
           </span>
           <span className="text-zinc-400">Sentiment</span>
-          <span className="font-bold text-[#FF4D6D]">
+          <span className="font-bold text-[#EF4444]">
             NO {quote.currentNoPct.toFixed(0)}%
           </span>
         </div>
@@ -190,7 +190,7 @@ export default function BidSlipPanel({
           onClick={() => handleCoinSwitch('SC')}
           className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
             activeCoin === 'SC'
-              ? 'bg-[#B4F53C] text-zinc-950'
+              ? 'bg-[#CCFF00] text-zinc-950'
               : 'text-zinc-400 hover:text-zinc-100'
           }`}
         >
@@ -221,7 +221,7 @@ export default function BidSlipPanel({
           <button
             type="button"
             onClick={onOpenWallet}
-            className="text-xs font-semibold text-[#B4F53C] hover:underline whitespace-nowrap cursor-pointer"
+            className="text-xs font-semibold text-[#CCFF00] hover:underline whitespace-nowrap cursor-pointer"
           >
             Free AMOE
           </button>
@@ -235,7 +235,7 @@ export default function BidSlipPanel({
           onClick={() => onChangeSide('YES')}
           className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
             selectedSide === 'YES'
-              ? 'border-[#B4F53C] bg-[#B4F53C]/15 text-[#B4F53C]'
+              ? 'border-[#CCFF00] bg-[#CCFF00]/15 text-[#CCFF00]'
               : 'border-white/10 bg-zinc-900 text-zinc-300 hover:border-white/25'
           }`}
         >
@@ -250,7 +250,7 @@ export default function BidSlipPanel({
           onClick={() => onChangeSide('NO')}
           className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
             selectedSide === 'NO'
-              ? 'border-[#FF4D6D] bg-[#FF4D6D]/15 text-[#FF4D6D]'
+              ? 'border-[#EF4444] bg-[#EF4444]/15 text-[#EF4444]'
               : 'border-white/10 bg-zinc-900 text-zinc-300 hover:border-white/25'
           }`}
         >
@@ -268,7 +268,7 @@ export default function BidSlipPanel({
             htmlFor={`stake-input-${market.id}`}
             className="block text-xs font-medium text-zinc-400 mb-1.5"
           >
-            Bid stake ({activeCoin})
+            lockIn stake ({activeCoin})
           </label>
           <div className="relative">
             <input
@@ -281,7 +281,7 @@ export default function BidSlipPanel({
                 setStakeInput(e.target.value);
                 setFeedback(null);
               }}
-              className="w-full min-h-[46px] rounded-xl border border-white/15 bg-zinc-900 px-3.5 pr-16 font-mono text-base font-bold tabular-nums text-zinc-50 placeholder:text-zinc-500 focus:border-[#B4F53C] focus:outline-none"
+              className="w-full min-h-[46px] rounded-xl border border-white/15 bg-zinc-900 px-3.5 pr-16 font-mono text-base font-bold tabular-nums text-zinc-50 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
             />
             <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-zinc-400">
               {activeCoin}
@@ -316,7 +316,7 @@ export default function BidSlipPanel({
 
           <div className="flex items-center justify-between">
             <span className="text-zinc-400">Projected multiplier</span>
-            <span className="font-mono font-bold tabular-nums text-[#B4F53C]">
+            <span className="font-mono font-bold tabular-nums text-[#CCFF00]">
               {quote.projectedMult.toFixed(2)}x
             </span>
           </div>
@@ -334,8 +334,8 @@ export default function BidSlipPanel({
             role="status"
             className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium ${
               feedback.type === 'success'
-                ? 'border-[#B4F53C]/40 bg-[#B4F53C]/10 text-[#B4F53C]'
-                : 'border-[#FF4D6D]/40 bg-[#FF4D6D]/10 text-[#FF4D6D]'
+                ? 'border-[#CCFF00]/40 bg-[#CCFF00]/10 text-[#CCFF00]'
+                : 'border-[#EF4444]/40 bg-[#EF4444]/10 text-[#EF4444]'
             }`}
           >
             <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
@@ -347,10 +347,10 @@ export default function BidSlipPanel({
           <button
             type="button"
             onClick={onOpenPrivyLogin}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#B4F53C] px-4 py-3 text-sm font-bold text-zinc-950 hover:bg-[#c5fa5c] active:scale-[0.98] transition-all cursor-pointer"
+            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#CCFF00] px-4 py-3 text-sm font-bold text-zinc-950 hover:bg-[#D9FF33] active:scale-[0.98] transition-all cursor-pointer"
           >
             <LogIn className="h-4 w-4" aria-hidden="true" />
-            <span>Sign in with Privy to Bid</span>
+            <span>Sign in with Privy to lockIn</span>
           </button>
         ) : (
           <button
@@ -358,16 +358,16 @@ export default function BidSlipPanel({
             disabled={market.status === 'SETTLED' || submitting}
             className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98] ${
               selectedSide === 'YES'
-                ? 'bg-[#B4F53C] text-zinc-950 hover:bg-[#c5fa5c]'
-                : 'bg-[#FF4D6D] text-zinc-950 hover:bg-[#ff6b85]'
+                ? 'bg-[#CCFF00] text-zinc-950 hover:bg-[#D9FF33]'
+                : 'bg-[#EF4444] text-zinc-950 hover:bg-[#F87171]'
             }`}
           >
             <span>
               {market.status === 'SETTLED'
                 ? `Settled (${market.outcome})`
                 : submitting
-                  ? 'Placing Bid...'
-                  : `Bid ${parsedStake || 0} ${activeCoin} on ${selectedSide}`}
+                  ? 'Locking in...'
+                  : `lockIn ${parsedStake || 0} ${activeCoin} on ${selectedSide}`}
             </span>
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -390,14 +390,14 @@ export default function BidSlipPanel({
               <button
                 type="button"
                 onClick={() => onSettleMarket(market.id, 'YES')}
-                className="min-h-[32px] rounded-lg border border-white/15 bg-zinc-900 px-2.5 text-[11px] font-bold text-[#B4F53C] hover:bg-zinc-800 cursor-pointer"
+                className="min-h-[32px] rounded-lg border border-white/15 bg-zinc-900 px-2.5 text-[11px] font-bold text-[#CCFF00] hover:bg-zinc-800 cursor-pointer"
               >
                 Resolve YES
               </button>
               <button
                 type="button"
                 onClick={() => onSettleMarket(market.id, 'NO')}
-                className="min-h-[32px] rounded-lg border border-white/15 bg-zinc-900 px-2.5 text-[11px] font-bold text-[#FF4D6D] hover:bg-zinc-800 cursor-pointer"
+                className="min-h-[32px] rounded-lg border border-white/15 bg-zinc-900 px-2.5 text-[11px] font-bold text-[#EF4444] hover:bg-zinc-800 cursor-pointer"
               >
                 Resolve NO
               </button>
@@ -414,7 +414,7 @@ export default function BidSlipPanel({
             <span>Recent pool flow</span>
           </span>
           <span className="font-mono tabular-nums">
-            {market.recentActivity.length} bids
+            {market.recentActivity.length} lockIns
           </span>
         </div>
 
@@ -434,8 +434,8 @@ export default function BidSlipPanel({
                 <span
                   className={
                     item.side === 'YES'
-                      ? 'font-bold text-[#B4F53C]'
-                      : 'font-bold text-[#FF4D6D]'
+                      ? 'font-bold text-[#CCFF00]'
+                      : 'font-bold text-[#EF4444]'
                   }
                 >
                   {item.side}

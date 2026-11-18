@@ -89,7 +89,7 @@ export default function CreatorClaimModal({
           <div className="rounded-2xl border border-white/10 bg-zinc-900/70 p-4">
             <div className="flex items-center justify-between text-xs text-zinc-400">
               <span>Accrued for {market.handle}</span>
-              <span className="font-semibold text-[#B4F53C]">
+              <span className="font-semibold text-[#CCFF00]">
                 {market.creatorPool.claimStatus}
               </span>
             </div>
@@ -104,7 +104,7 @@ export default function CreatorClaimModal({
             {market.creatorPool.donatedCause && (
               <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-zinc-300">
                 <HeartHandshake
-                  className="h-3.5 w-3.5 text-[#B4F53C]"
+                  className="h-3.5 w-3.5 text-[#CCFF00]"
                   aria-hidden="true"
                 />
                 <span>Donated to {market.creatorPool.donatedCause}</span>
@@ -128,12 +128,12 @@ export default function CreatorClaimModal({
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-xs font-bold text-zinc-100 hover:border-[#B4F53C] cursor-pointer whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-xs font-bold text-zinc-100 hover:border-[#CCFF00] cursor-pointer whitespace-nowrap"
               >
                 {copied ? (
                   <>
                     <Check
-                      className="h-4 w-4 text-[#B4F53C]"
+                      className="h-4 w-4 text-[#CCFF00]"
                       aria-hidden="true"
                     />
                     <span>Copied</span>
@@ -154,9 +154,9 @@ export default function CreatorClaimModal({
               type="button"
               onClick={handleNotify}
               disabled={market.creatorPool.notified || notifying}
-              className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-zinc-900 px-3 text-xs font-bold text-zinc-100 hover:border-[#B4F53C] disabled:opacity-60 cursor-pointer"
+              className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-zinc-900 px-3 text-xs font-bold text-zinc-100 hover:border-[#CCFF00] disabled:opacity-60 cursor-pointer"
             >
-              <BellRing className="h-4 w-4 text-[#B4F53C]" aria-hidden="true" />
+              <BellRing className="h-4 w-4 text-[#CCFF00]" aria-hidden="true" />
               <span>
                 {market.creatorPool.notified
                   ? 'Notified'
@@ -169,7 +169,7 @@ export default function CreatorClaimModal({
             <Link
               href={claimPath}
               onClick={onClose}
-              className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#B4F53C] px-3 text-xs font-bold text-zinc-950 hover:bg-[#c5fa5c] transition-colors whitespace-nowrap"
+              className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#CCFF00] px-3 text-xs font-bold text-zinc-950 hover:bg-[#D9FF33] transition-colors whitespace-nowrap"
             >
               <Gift className="h-4 w-4" aria-hidden="true" />
               <span>Open Claim Link</span>

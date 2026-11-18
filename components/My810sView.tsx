@@ -39,7 +39,7 @@ export default function My810sView({
             My 810s
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
-            Live bids, settled wins, and closed calls across your attention
+            Live lockIns, settled wins, and closed calls across your attention
             markets.
           </p>
         </div>
@@ -54,14 +54,14 @@ export default function My810sView({
           </span>
           <div>
             <span className="text-zinc-500">Won </span>
-            <span className="font-bold text-[#B4F53C]">{wonCount}</span>
+            <span className="font-bold text-[#CCFF00]">{wonCount}</span>
           </div>
           <span aria-hidden="true" className="text-zinc-700">
             ·
           </span>
           <div>
             <span className="text-zinc-500">Lost </span>
-            <span className="font-bold text-[#FF4D6D]">{lostCount}</span>
+            <span className="font-bold text-[#EF4444]">{lostCount}</span>
           </div>
         </div>
       </div>
@@ -98,7 +98,7 @@ export default function My810sView({
             No {filter === 'all' ? '' : filter} 810s yet
           </h2>
           <p className="mt-1 text-sm text-zinc-400">
-            Swipe the For You feed and bid YES or NO on any live social post.
+            Swipe the For You feed and lockIn YES or NO on any live social post.
           </p>
         </div>
       ) : (
@@ -141,15 +141,15 @@ export default function My810sView({
                     <span
                       className={
                         bid.side === 'YES'
-                          ? 'font-bold text-[#B4F53C]'
-                          : 'font-bold text-[#FF4D6D]'
+                          ? 'font-bold text-[#CCFF00]'
+                          : 'font-bold text-[#EF4444]'
                       }
                     >
                       {bid.side}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono tabular-nums">
-                      Bid {formatCoinAmount(bid.amount, bid.coin)}
+                      lockIn {formatCoinAmount(bid.amount, bid.coin)}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>{bid.createdAt}</span>
@@ -164,14 +164,14 @@ export default function My810sView({
                   <div className="text-left sm:text-right font-mono tabular-nums">
                     {bid.settled ? (
                       bid.won ? (
-                        <div className="flex items-center gap-1.5 text-sm font-bold text-[#B4F53C]">
+                        <div className="flex items-center gap-1.5 text-sm font-bold text-[#CCFF00]">
                           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                           <span>
                             Won +{formatCoinAmount(estReturn, bid.coin)}
                           </span>
                         </div>
                       ) : (
-                        <div className="flex items-center gap-1.5 text-sm font-bold text-[#FF4D6D]">
+                        <div className="flex items-center gap-1.5 text-sm font-bold text-[#EF4444]">
                           <XCircle className="h-4 w-4" aria-hidden="true" />
                           <span>Lost</span>
                         </div>

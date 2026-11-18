@@ -10,7 +10,6 @@ import {
   LayoutGrid,
   Sparkles,
   Trophy,
-  X,
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {INITIAL_MARKETS, INITIAL_USER_BIDS} from '@/lib/initial-markets';
@@ -31,6 +30,7 @@ import MarketsDirectoryView from './MarketsDirectoryView';
 import My810sView from './My810sView';
 import PostMarketCard from './PostMarketCard';
 import PrivyLoginModal from './PrivyLoginModal';
+import QuickLockInDrawer from './QuickLockInDrawer';
 import TopHeader, {type AppView} from './TopHeader';
 
 const FEED_CATEGORIES: MarketCategory[] = [
@@ -103,6 +103,9 @@ export default function AttentionMarketsApp() {
         if (data.type === 'snapshot') {
           setMarkets(data.markets);
           setUserBids(data.bids);
+          if (data.session) {
+            setPrivySession(data.session);
+          }
           if (data.account) {
             setScBalance(data.account.scBalance);
             setCcBalance(data.account.ccBalance);
@@ -282,9 +285,20 @@ export default function AttentionMarketsApp() {
     }
   };
 
-  const handleSelectBidFromCard = (marketId: string, side: BidSide) => {
+  const handleSelectBidFromCard = (
+    marketId: string,
+    side: BidSide,
+    source: 'tap' | 'swipe' = 'tap'
+  ) => {
     setActiveMarketId(marketId);
     setSelectedSide(side);
+    if (source === 'swipe') {
+      showToast(
+        side === 'YES'
+          ? 'Swiped left · lockIn YES selected'
+          : 'Swiped right · lockIn NO selected'
+      );
+    }
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       setMobileSheetOpen(true);
     }
@@ -350,7 +364,7 @@ export default function AttentionMarketsApp() {
   ): Promise<{ok: boolean; message: string}> => {
     if (!privySession) {
       setPrivyModalOpen(true);
-      return {ok: false, message: 'Sign in with Privy to place a bid.'};
+      return {ok: false, message: 'Sign in with Privy to lockIn.'};
     }
 
     try {
@@ -367,7 +381,7 @@ export default function AttentionMarketsApp() {
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        return {ok: false, message: data.error || 'Bid rejected.'};
+        return {ok: false, message: data.error || 'lockIn rejected.'};
       }
 
       setScBalance(data.account.scBalance);
@@ -378,15 +392,15 @@ export default function AttentionMarketsApp() {
       setUserBids((prev) => [data.bid, ...prev]);
 
       showToast(
-        `Placed ${formatCoinAmount(amount, coin)} on ${side} (${data.quote.projectedMult.toFixed(2)}x)`
+        `lockIn confirmed: ${formatCoinAmount(amount, coin)} on ${side} (${data.quote.projectedMult.toFixed(2)}x)`
       );
 
       return {
         ok: true,
-        message: `Placed ${formatCoinAmount(amount, coin)} on ${side}. Est. payout ${formatCoinAmount(data.quote.projectedPayout, coin)}.`,
+        message: `lockIn confirmed: ${formatCoinAmount(amount, coin)} on ${side}. Est. payout ${formatCoinAmount(data.quote.projectedPayout, coin)}.`,
       };
     } catch {
-      return {ok: false, message: 'Network error placing bid.'};
+      return {ok: false, message: 'Network error submitting lockIn.'};
     }
   };
 
@@ -505,7 +519,6 @@ export default function AttentionMarketsApp() {
     0,
     filteredMarkets.findIndex((m) => m.id === activeMarket?.id)
   );
-  const liveBidsCount = userBids.filter((b) => !b.settled).length;
 
   return (
     <div className="min-h-dvh bg-zinc-950 text-zinc-50 flex flex-col">
@@ -516,7 +529,6 @@ export default function AttentionMarketsApp() {
         onToggleCoin={setActiveCoin}
         scBalance={scBalance}
         ccBalance={ccBalance}
-        liveBidsCount={liveBidsCount}
         privySession={privySession}
         onOpenLeaderboard={() => openLeaderboardWithTab('leaderboard')}
         onOpenPrivyLogin={() => setPrivyModalOpen(true)}
@@ -531,7 +543,7 @@ export default function AttentionMarketsApp() {
             exit={{opacity: 0, y: -12}}
             transition={{duration: 0.18}}
             role="status"
-            className="fixed top-14 lg:top-20 left-1/2 -translate-x-1/2 z-50 rounded-xl border border-[#B4F53C]/40 bg-zinc-900/95 backdrop-blur-md px-4 py-2.5 text-xs font-semibold text-[#B4F53C] shadow-xl whitespace-nowrap"
+            className="fixed top-14 lg:top-20 left-1/2 -translate-x-1/2 z-50 rounded-xl border border-[#CCFF00]/40 bg-zinc-900/95 backdrop-blur-md px-4 py-2.5 text-xs font-semibold text-[#CCFF00] shadow-xl whitespace-nowrap"
           >
             {toastText}
           </motion.div>
@@ -573,7 +585,7 @@ export default function AttentionMarketsApp() {
                 }}
                 className={`min-h-[34px] rounded-xl px-3 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   selectedCategory === cat
-                    ? 'bg-[#B4F53C] text-zinc-950'
+                    ? 'bg-[#CCFF00] text-zinc-950'
                     : 'bg-zinc-900 text-zinc-400 border border-white/10'
                 }`}
               >
@@ -614,7 +626,7 @@ export default function AttentionMarketsApp() {
                       }}
                       className={`flex min-h-[36px] items-center justify-between rounded-xl px-3.5 text-sm font-medium text-left transition-colors cursor-pointer ${
                         selectedCategory === cat
-                          ? 'bg-zinc-900 text-[#B4F53C] border border-white/10 font-semibold'
+                          ? 'bg-zinc-900 text-[#CCFF00] border border-white/10 font-semibold'
                           : 'text-zinc-400 hover:bg-zinc-900/50 hover:text-zinc-100'
                       }`}
                     >
@@ -636,10 +648,10 @@ export default function AttentionMarketsApp() {
                   <button
                     type="button"
                     onClick={() => openLeaderboardWithTab('leaderboard')}
-                    className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 hover:text-[#B4F53C] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 hover:text-[#CCFF00] cursor-pointer"
                   >
                     <Crown
-                      className="h-3.5 w-3.5 text-[#B4F53C]"
+                      className="h-3.5 w-3.5 text-[#CCFF00]"
                       aria-hidden="true"
                     />
                     <span>Leaderboard</span>
@@ -647,7 +659,7 @@ export default function AttentionMarketsApp() {
                   <button
                     type="button"
                     onClick={() => openLeaderboardWithTab('amoe')}
-                    className="font-semibold text-[#B4F53C] hover:underline cursor-pointer"
+                    className="font-semibold text-[#CCFF00] hover:underline cursor-pointer"
                   >
                     Free AMOE
                   </button>
@@ -659,7 +671,7 @@ export default function AttentionMarketsApp() {
                     onClick={() => setActiveCoin('SC')}
                     className={`flex w-full items-center justify-between rounded-xl px-3 py-2 border transition-colors cursor-pointer ${
                       activeCoin === 'SC'
-                        ? 'border-[#B4F53C]/50 bg-[#B4F53C]/10 text-[#B4F53C]'
+                        ? 'border-[#CCFF00]/50 bg-[#CCFF00]/10 text-[#CCFF00]'
                         : 'border-white/5 bg-zinc-950/60 text-zinc-300'
                     }`}
                   >
@@ -701,7 +713,7 @@ export default function AttentionMarketsApp() {
                   <button
                     type="button"
                     onClick={() => setSelectedCategory('All')}
-                    className="mt-4 min-h-[44px] rounded-xl bg-[#B4F53C] px-4 text-xs font-bold text-zinc-950 cursor-pointer"
+                    className="mt-4 min-h-[44px] rounded-xl bg-[#CCFF00] px-4 text-xs font-bold text-zinc-950 cursor-pointer"
                   >
                     Show All Markets
                   </button>
@@ -801,7 +813,7 @@ export default function AttentionMarketsApp() {
           type="button"
           onClick={() => setActiveView('feed')}
           className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 ${
-            activeView === 'feed' ? 'text-[#B4F53C]' : 'text-zinc-400'
+            activeView === 'feed' ? 'text-[#CCFF00]' : 'text-zinc-400'
           }`}
         >
           <Flame className="h-5 w-5" aria-hidden="true" />
@@ -812,7 +824,7 @@ export default function AttentionMarketsApp() {
           type="button"
           onClick={() => setActiveView('markets')}
           className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 ${
-            activeView === 'markets' ? 'text-[#B4F53C]' : 'text-zinc-400'
+            activeView === 'markets' ? 'text-[#CCFF00]' : 'text-zinc-400'
           }`}
         >
           <LayoutGrid className="h-5 w-5" aria-hidden="true" />
@@ -823,19 +835,19 @@ export default function AttentionMarketsApp() {
           type="button"
           onClick={() => setActiveView('my810s')}
           className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 ${
-            activeView === 'my810s' ? 'text-[#B4F53C]' : 'text-zinc-400'
+            activeView === 'my810s' ? 'text-[#CCFF00]' : 'text-zinc-400'
           }`}
         >
           <Trophy className="h-5 w-5" aria-hidden="true" />
           <span className="text-[10px] font-medium tracking-tight">
-            {liveBidsCount > 0 ? `My 810s (${liveBidsCount})` : 'My 810s'}
+            My 810s
           </span>
         </button>
 
         <button
           type="button"
           onClick={() => openLeaderboardWithTab('leaderboard')}
-          className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-[#B4F53C]"
+          className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-[#CCFF00]"
         >
           <Crown className="h-5 w-5" aria-hidden="true" />
           <span className="text-[10px] font-medium tracking-tight">
@@ -844,71 +856,22 @@ export default function AttentionMarketsApp() {
         </button>
       </nav>
 
-      {/* Mobile Slide-Up Bottom Sheet for Binary Parimutuel Bid Slip */}
-      <AnimatePresence>
-        {mobileSheetOpen && activeMarket && (
-          <motion.div
-            initial={{opacity: 0}}
-            animate={{opacity: 1}}
-            exit={{opacity: 0}}
-            transition={{duration: 0.16}}
-            className="fixed inset-0 z-50 flex items-end bg-black/70 backdrop-blur-sm lg:hidden"
-          >
-            <motion.div
-              initial={{y: '100%'}}
-              animate={{y: 0}}
-              exit={{y: '100%'}}
-              transition={{type: 'spring', damping: 30, stiffness: 320}}
-              className="w-full max-h-[88dvh] overflow-y-auto rounded-t-3xl border-t border-white/15 bg-zinc-950 px-5 pb-6 pt-3"
-            >
-              <div
-                aria-hidden="true"
-                className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-zinc-700"
-              />
-              <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3 mb-4">
-                <div className="min-w-0">
-                  <span className="text-xs font-medium text-zinc-400">
-                    {activeMarket.handle} · {activeMarket.category}
-                  </span>
-                  <h2 className="mt-0.5 font-display text-base font-bold text-zinc-50 [text-wrap:balance]">
-                    {activeMarket.question}
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setMobileSheetOpen(false)}
-                  aria-label="Close bid slip"
-                  className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-300"
-                >
-                  <X className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </div>
-
-              <BidSlipPanel
-                market={activeMarket}
-                selectedSide={selectedSide}
-                onChangeSide={setSelectedSide}
-                activeCoin={activeCoin}
-                onChangeCoin={setActiveCoin}
-                scBalance={scBalance}
-                ccBalance={ccBalance}
-                privySession={privySession}
-                onOpenPrivyLogin={() => {
-                  setMobileSheetOpen(false);
-                  setPrivyModalOpen(true);
-                }}
-                onPlaceBid={handlePlaceBid}
-                onSettleMarket={handleSettleMarket}
-                onOpenWallet={() => {
-                  setMobileSheetOpen(false);
-                  openLeaderboardWithTab('amoe');
-                }}
-                compactHeader
-              />
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Compact Slide-Up Amount Drawer for Quick lockIn */}
+      <QuickLockInDrawer
+        isOpen={mobileSheetOpen}
+        onClose={() => setMobileSheetOpen(false)}
+        market={activeMarket ?? null}
+        selectedSide={selectedSide}
+        onChangeSide={setSelectedSide}
+        activeCoin={activeCoin}
+        onChangeCoin={setActiveCoin}
+        scBalance={scBalance}
+        ccBalance={ccBalance}
+        privySession={privySession}
+        onOpenPrivyLogin={() => setPrivyModalOpen(true)}
+        onPlaceBid={handlePlaceBid}
+        onOpenFreeAmoe={() => openLeaderboardWithTab('amoe')}
+      />
 
       {/* Live Slide-Up Comment Drawer (Stays on Main Page) */}
       <CommentDrawer
@@ -932,11 +895,48 @@ export default function AttentionMarketsApp() {
         isOpen={privyModalOpen}
         onClose={() => setPrivyModalOpen(false)}
         session={privySession}
-        onLoginSuccess={(session) => {
+        onLoginSuccess={async (session) => {
+          try {
+            const res = await fetch('/api/auth/session', {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({
+                handle: session.handle,
+                provider: session.provider,
+                displayName: session.displayName,
+              }),
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+              setPrivySession(data.session);
+              setScBalance(data.account.scBalance);
+              setCcBalance(data.account.ccBalance);
+              setDailyClaimed(data.account.dailyClaimed);
+              setUserBids(data.bids);
+              showToast(
+                `Signed in via ${data.session.provider} as ${data.session.handle}`
+              );
+              return;
+            }
+          } catch {
+            // fallback
+          }
           setPrivySession(session);
           showToast(`Signed in via ${session.provider} as ${session.handle}`);
         }}
-        onLogout={() => {
+        onLogout={async () => {
+          try {
+            const res = await fetch('/api/auth/session', {method: 'DELETE'});
+            const data = await res.json();
+            if (res.ok && data.ok) {
+              setScBalance(data.account.scBalance);
+              setCcBalance(data.account.ccBalance);
+              setDailyClaimed(data.account.dailyClaimed);
+              setUserBids(data.bids);
+            }
+          } catch {
+            // ignore
+          }
           setPrivySession(null);
           showToast('Signed out.');
         }}

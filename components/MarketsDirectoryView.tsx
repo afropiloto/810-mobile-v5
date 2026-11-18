@@ -89,7 +89,7 @@ export default function MarketsDirectoryView({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search creators, brands, topics..."
             aria-label="Search markets"
-            className="min-h-[44px] w-full rounded-xl border border-white/10 bg-zinc-900 pl-10 pr-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#B4F53C] focus:outline-none"
+            className="min-h-[44px] w-full rounded-xl border border-white/10 bg-zinc-900 pl-10 pr-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
           />
         </div>
       </div>
@@ -103,7 +103,7 @@ export default function MarketsDirectoryView({
             onClick={() => onSelectCategory(cat)}
             className={`min-h-[40px] rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               selectedCategory === cat
-                ? 'bg-[#B4F53C] text-zinc-950'
+                ? 'bg-[#CCFF00] text-zinc-950'
                 : 'bg-zinc-900 text-zinc-400 border border-white/10 hover:text-zinc-100'
             }`}
           >
@@ -180,21 +180,21 @@ export default function MarketsDirectoryView({
                       <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-zinc-300">
                         <span className="inline-flex items-center gap-1">
                           <Activity
-                            className="h-3 w-3 text-[#B4F53C]"
+                            className="h-3 w-3 text-[#CCFF00]"
                             aria-hidden="true"
                           />
                           {formatCompactCount(market.currentMetricValue)} /{' '}
                           {formatCompactCount(market.targetMetricValue)}{' '}
                           {market.metricLabel}
                         </span>
-                        <span className="text-[#B4F53C] font-bold">
+                        <span className="text-[#CCFF00] font-bold">
                           {metricPct.toFixed(0)}%
                         </span>
                       </div>
                       <div className="h-1 w-full overflow-hidden rounded-full bg-zinc-800">
                         <div
                           style={{width: `${metricPct}%`}}
-                          className="h-full bg-[#B4F53C]"
+                          className="h-full bg-[#CCFF00]"
                         />
                       </div>
                     </div>
@@ -210,10 +210,10 @@ export default function MarketsDirectoryView({
 
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-3 text-xs font-mono font-bold tabular-nums">
-                        <span className="text-[#B4F53C]">
+                        <span className="text-[#CCFF00]">
                           YES {quote.currentYesPct.toFixed(0)}%
                         </span>
-                        <span className="text-[#FF4D6D]">
+                        <span className="text-[#EF4444]">
                           NO {quote.currentNoPct.toFixed(0)}%
                         </span>
                       </div>
@@ -221,9 +221,9 @@ export default function MarketsDirectoryView({
                       <button
                         type="button"
                         onClick={() => onOpenInFeed(market.id)}
-                        className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-zinc-100 px-3.5 text-xs font-bold text-zinc-950 hover:bg-[#B4F53C] transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-zinc-100 px-3.5 text-xs font-bold text-zinc-950 hover:bg-[#CCFF00] transition-colors cursor-pointer whitespace-nowrap"
                       >
-                        <span>Bid</span>
+                        <span>lockIn</span>
                         <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     </div>

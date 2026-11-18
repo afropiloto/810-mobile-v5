@@ -1,10 +1,13 @@
 import {NextRequest, NextResponse} from 'next/server';
 import type {BidSide, CoinType} from '@/lib/parimutuel';
-import {placeServerBid} from '@/lib/server-store';
+import {placeServerBid, SESSION_COOKIE_NAME} from '@/lib/server-store';
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const playerId =
+      req.cookies.get(SESSION_COOKIE_NAME)?.value ||
+      (typeof body.playerId === 'string' ? body.playerId : undefined);
     const marketId = String(body.marketId || '');
     const side = body.side as BidSide;
     const coin = body.coin as CoinType;
@@ -18,12 +21,19 @@ export async function POST(req: NextRequest) {
       !Number.isFinite(amount)
     ) {
       return NextResponse.json(
-        {ok: false, error: 'Invalid bid payload.'},
+        {ok: false, error: 'Invalid lockIn payload.'},
         {status: 400}
       );
     }
 
-    const result = placeServerBid({marketId, side, amount, coin, handle});
+    const result = placeServerBid({
+      playerId,
+      marketId,
+      side,
+      amount,
+      coin,
+      handle,
+    });
     if (!result.ok) {
       return NextResponse.json(result, {status: 400});
     }

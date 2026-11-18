@@ -13,7 +13,6 @@ interface TopHeaderProps {
   onToggleCoin: (coin: CoinType) => void;
   scBalance: number;
   ccBalance: number;
-  liveBidsCount: number;
   privySession: PrivySession | null;
   onOpenLeaderboard: () => void;
   onOpenPrivyLogin: () => void;
@@ -26,7 +25,6 @@ export default function TopHeader({
   onToggleCoin,
   scBalance,
   ccBalance,
-  liveBidsCount,
   privySession,
   onOpenLeaderboard,
   onOpenPrivyLogin,
@@ -39,7 +37,7 @@ export default function TopHeader({
         <button
           type="button"
           onClick={() => onChangeView('feed')}
-          className="font-display text-2xl font-bold tracking-tight text-zinc-50 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B4F53C] rounded"
+          className="font-display text-2xl font-bold tracking-tight text-zinc-50 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] rounded"
         >
           810
         </button>
@@ -49,9 +47,9 @@ export default function TopHeader({
           <button
             type="button"
             onClick={() => onChangeView('feed')}
-            className={`relative py-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B4F53C] rounded ${
+            className={`relative py-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] rounded ${
               activeView === 'feed'
-                ? 'text-zinc-50 underline decoration-[#B4F53C] decoration-2 underline-offset-8'
+                ? 'text-zinc-50 underline decoration-[#CCFF00] decoration-2 underline-offset-8'
                 : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
@@ -60,9 +58,9 @@ export default function TopHeader({
           <button
             type="button"
             onClick={() => onChangeView('markets')}
-            className={`relative py-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B4F53C] rounded ${
+            className={`relative py-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] rounded ${
               activeView === 'markets'
-                ? 'text-zinc-50 underline decoration-[#B4F53C] decoration-2 underline-offset-8'
+                ? 'text-zinc-50 underline decoration-[#CCFF00] decoration-2 underline-offset-8'
                 : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
@@ -71,20 +69,20 @@ export default function TopHeader({
           <button
             type="button"
             onClick={() => onChangeView('my810s')}
-            className={`relative py-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B4F53C] rounded ${
+            className={`relative py-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] rounded ${
               activeView === 'my810s'
-                ? 'text-zinc-50 underline decoration-[#B4F53C] decoration-2 underline-offset-8'
+                ? 'text-zinc-50 underline decoration-[#CCFF00] decoration-2 underline-offset-8'
                 : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
-            {liveBidsCount > 0 ? `My 810s (${liveBidsCount})` : 'My 810s'}
+            My 810s
           </button>
           <button
             type="button"
             onClick={onOpenLeaderboard}
-            className="inline-flex items-center gap-1.5 py-1 text-zinc-400 hover:text-zinc-100 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B4F53C] rounded"
+            className="inline-flex items-center gap-1.5 py-1 text-zinc-400 hover:text-zinc-100 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] rounded"
           >
-            <Crown className="h-4 w-4 text-[#B4F53C]" aria-hidden="true" />
+            <Crown className="h-4 w-4 text-[#CCFF00]" aria-hidden="true" />
             <span>Leaderboard</span>
           </button>
         </nav>
@@ -95,7 +93,7 @@ export default function TopHeader({
             <button
               type="button"
               onClick={onOpenPrivyLogin}
-              className="inline-flex min-h-[40px] items-center gap-2.5 rounded-xl border border-white/15 bg-zinc-900 px-3.5 py-1.5 text-xs font-bold text-zinc-100 hover:border-[#B4F53C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-2.5 rounded-xl border border-white/15 bg-zinc-900 px-3.5 py-1.5 text-xs font-bold text-zinc-100 hover:border-[#CCFF00] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <SocialBrandLogo provider={privySession.provider} size="sm" />
               <span>{privySession.handle}</span>
@@ -104,7 +102,7 @@ export default function TopHeader({
             <button
               type="button"
               onClick={onOpenPrivyLogin}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#B4F53C] px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-[#c5fa5c] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#CCFF00] px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-[#D9FF33] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <LogIn className="h-4 w-4" aria-hidden="true" />
               <span>Privy Login</span>
@@ -134,7 +132,7 @@ export default function TopHeader({
               onClick={() => onToggleCoin('SC')}
               className={`min-h-[32px] px-2 text-[11px] font-mono font-bold tabular-nums rounded-md whitespace-nowrap shrink-0 transition-colors ${
                 activeCoin === 'SC'
-                  ? 'bg-[#B4F53C] text-zinc-950'
+                  ? 'bg-[#CCFF00] text-zinc-950'
                   : 'text-zinc-400 hover:text-zinc-100'
               }`}
             >
@@ -157,7 +155,7 @@ export default function TopHeader({
             type="button"
             onClick={onOpenLeaderboard}
             aria-label="Open Leaderboard"
-            className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg bg-zinc-900 border border-white/10 text-[#B4F53C]"
+            className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg bg-zinc-900 border border-white/10 text-[#CCFF00]"
           >
             <Crown className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -168,7 +166,7 @@ export default function TopHeader({
             className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-bold whitespace-nowrap shrink-0 ${
               privySession
                 ? 'border border-white/15 bg-zinc-900 text-zinc-100'
-                : 'bg-[#B4F53C] text-zinc-950'
+                : 'bg-[#CCFF00] text-zinc-950'
             }`}
           >
             {privySession ? (

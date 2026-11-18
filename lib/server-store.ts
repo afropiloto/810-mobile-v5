@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   INITIAL_MARKETS,
   INITIAL_USER_BIDS,
@@ -9,6 +11,7 @@ import type {
   CoinType,
   LeaderboardEntry,
   MarketComment,
+  PrivySession,
   SocialProvider,
   UserBid,
 } from './parimutuel';
@@ -18,6 +21,14 @@ export interface AccountBalanceSnapshot {
   scBalance: number;
   ccBalance: number;
   dailyClaimed: boolean;
+}
+
+export interface PlayerRecord {
+  playerId: string;
+  session: PrivySession | null;
+  account: AccountBalanceSnapshot;
+  lastDailyClaimDate?: string;
+  bids: UserBid[];
 }
 
 export interface AdminAuditEntry {
@@ -35,6 +46,7 @@ export type CreatorSocketEvent =
       markets: AttentionMarket[];
       bids: UserBid[];
       account: AccountBalanceSnapshot;
+      session: PrivySession | null;
     }
   | {type: 'market_update'; market: AttentionMarket}
   | {type: 'new_comment'; marketId: string; comment: MarketComment}
@@ -48,11 +60,13 @@ export type CreatorSocketEvent =
 
 type SocketListener = (event: CreatorSocketEvent) => void;
 
-interface ServerStoreState {
+interface PersistedStorePayload {
   markets: AttentionMarket[];
-  bids: UserBid[];
-  account: AccountBalanceSnapshot;
+  players: Record<string, PlayerRecord>;
   auditLog: AdminAuditEntry[];
+}
+
+interface ServerStoreState extends PersistedStorePayload {
   listeners: Set<SocketListener>;
   backgroundTickerStarted: boolean;
 }
@@ -60,6 +74,10 @@ interface ServerStoreState {
 declare global {
   var __810ServerStore: ServerStoreState | undefined;
 }
+
+export const SESSION_COOKIE_NAME = '810_player_id';
+const STATE_FILE_PATH =
+  process.env.STATE_FILE_PATH || path.join('/tmp', '810-state.json');
 
 const BASE_LEADERBOARD: LeaderboardEntry[] = [
   {
@@ -177,26 +195,113 @@ const BASE_LOSERBOARD: LeaderboardEntry[] = [
   },
 ];
 
+function todayUtcKey(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function createInitialMarketsCopy(): AttentionMarket[] {
+  return INITIAL_MARKETS.map((m) => ({
+    ...m,
+    pools: {
+      SC: {...m.pools.SC},
+      CC: {...m.pools.CC},
+    },
+    creatorPool: {...m.creatorPool},
+    recentActivity: [...m.recentActivity],
+    comments: [...m.comments],
+  }));
+}
+
+function createGuestPlayer(): PlayerRecord {
+  return {
+    playerId: 'guest',
+    session: null,
+    account: {
+      scBalance: 25,
+      ccBalance: 2500,
+      dailyClaimed: false,
+    },
+    bids: INITIAL_USER_BIDS.map((b) => ({...b})),
+  };
+}
+
+function loadFromDisk(): PersistedStorePayload | null {
+  try {
+    if (!fs.existsSync(STATE_FILE_PATH)) return null;
+    const raw = fs.readFileSync(STATE_FILE_PATH, 'utf8');
+    const parsed = JSON.parse(raw) as PersistedStorePayload;
+    if (
+      !parsed ||
+      !Array.isArray(parsed.markets) ||
+      typeof parsed.players !== 'object'
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function persistToDisk(store: ServerStoreState) {
+  try {
+    const dir = path.dirname(STATE_FILE_PATH);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, {recursive: true});
+    }
+    const payload: PersistedStorePayload = {
+      markets: store.markets,
+      players: store.players,
+      auditLog: store.auditLog.slice(0, 100),
+    };
+    const tempPath = `${STATE_FILE_PATH}.tmp`;
+    fs.writeFileSync(tempPath, JSON.stringify(payload), 'utf8');
+    fs.renameSync(tempPath, STATE_FILE_PATH);
+  } catch {
+    // Non-fatal in read-only environments
+  }
+}
+
+function refreshPlayerDailyStatus(player: PlayerRecord): PlayerRecord {
+  const today = todayUtcKey();
+  const claimedToday = player.lastDailyClaimDate === today;
+  if (player.account.dailyClaimed !== claimedToday) {
+    player.account.dailyClaimed = claimedToday;
+  }
+  return player;
+}
+
+function getOrCreatePlayer(
+  store: ServerStoreState,
+  playerId?: string
+): PlayerRecord {
+  const key = playerId && playerId.trim() ? playerId.trim() : 'guest';
+  if (!store.players[key]) {
+    if (key === 'guest') {
+      store.players[key] = createGuestPlayer();
+    } else {
+      store.players[key] = {
+        playerId: key,
+        session: null,
+        account: {
+          scBalance: 25,
+          ccBalance: 2500,
+          dailyClaimed: false,
+        },
+        bids: [],
+      };
+    }
+  }
+  return refreshPlayerDailyStatus(store.players[key]);
+}
+
 function getStore(): ServerStoreState {
   if (!globalThis.__810ServerStore) {
+    const restored = loadFromDisk();
     globalThis.__810ServerStore = {
-      markets: INITIAL_MARKETS.map((m) => ({
-        ...m,
-        pools: {
-          SC: {...m.pools.SC},
-          CC: {...m.pools.CC},
-        },
-        creatorPool: {...m.creatorPool},
-        recentActivity: [...m.recentActivity],
-        comments: [...m.comments],
-      })),
-      bids: INITIAL_USER_BIDS.map((b) => ({...b})),
-      account: {
-        scBalance: 25,
-        ccBalance: 2500,
-        dailyClaimed: false,
-      },
-      auditLog: [],
+      markets: restored?.markets ?? createInitialMarketsCopy(),
+      players: restored?.players ?? {guest: createGuestPlayer()},
+      auditLog: restored?.auditLog ?? [],
       listeners: new Set<SocketListener>(),
       backgroundTickerStarted: false,
     };
@@ -210,6 +315,8 @@ function getStore(): ServerStoreState {
       const liveMarkets = store.markets.filter((m) => m.status === 'LIVE');
       if (liveMarkets.length === 0) return;
 
+      const autoSettleIds: {id: string; winner: BidSide}[] = [];
+
       for (const m of liveMarkets) {
         m.closesInSeconds = Math.max(0, m.closesInSeconds - 4);
         const step = Math.max(10, Math.round(m.targetMetricValue * 0.00018));
@@ -217,10 +324,23 @@ function getStore(): ServerStoreState {
           Math.round(m.targetMetricValue * 1.15),
           m.currentMetricValue + step
         );
+        if (m.closesInSeconds === 0) {
+          autoSettleIds.push({
+            id: m.id,
+            winner: m.currentMetricValue >= m.targetMetricValue ? 'YES' : 'NO',
+          });
+        }
       }
 
+      for (const item of autoSettleIds) {
+        settleServerMarket(item.id, item.winner, undefined, 'auto-clock');
+      }
+
+      const remainingLive = store.markets.filter((m) => m.status === 'LIVE');
+      if (remainingLive.length === 0) return;
+
       const target =
-        liveMarkets[Math.floor(Math.random() * liveMarkets.length)];
+        remainingLive[Math.floor(Math.random() * remainingLive.length)];
       const side: BidSide = Math.random() > 0.45 ? 'YES' : 'NO';
       const coin: CoinType = Math.random() > 0.35 ? 'SC' : 'CC';
       const amount =
@@ -257,6 +377,7 @@ function getStore(): ServerStoreState {
         ...target.recentActivity.slice(0, 5),
       ];
 
+      persistToDisk(store);
       broadcast({type: 'market_update', market: target});
     }, 4000);
   }
@@ -275,74 +396,184 @@ function broadcast(event: CreatorSocketEvent) {
   }
 }
 
-export function subscribeToCreatorSocket(listener: SocketListener): () => void {
+export function subscribeToCreatorSocket(
+  listener: SocketListener,
+  playerId?: string
+): () => void {
   const store = getStore();
+  const player = getOrCreatePlayer(store, playerId);
   store.listeners.add(listener);
   listener({
     type: 'snapshot',
     markets: store.markets,
-    bids: store.bids,
-    account: store.account,
+    bids: player.bids,
+    account: player.account,
+    session: player.session,
   });
   return () => {
     store.listeners.delete(listener);
   };
 }
 
-export function getStateSnapshot() {
+export function getStateSnapshot(playerId?: string) {
   const store = getStore();
+  const player = getOrCreatePlayer(store, playerId);
   return {
     markets: store.markets,
-    bids: store.bids,
-    account: store.account,
+    bids: player.bids,
+    account: player.account,
+    session: player.session,
+  };
+}
+
+export function upsertPrivyPlayerSession(params: {
+  handle: string;
+  provider: SocialProvider;
+  displayName?: string;
+}): PlayerRecord {
+  const store = getStore();
+  const rawHandle = params.handle.trim() || '@player.810';
+  const normalizedHandle = rawHandle.startsWith('@')
+    ? rawHandle
+    : `@${rawHandle}`;
+  const playerId = `${params.provider.toLowerCase()}:${normalizedHandle.toLowerCase()}`;
+
+  const existing = store.players[playerId];
+  const session: PrivySession = {
+    id: `privy-${params.provider.toLowerCase()}-${normalizedHandle.replace(/[^a-z0-9]/gi, '').toLowerCase()}`,
+    handle: normalizedHandle,
+    provider: params.provider,
+    displayName:
+      params.displayName?.trim() || `${normalizedHandle} · ${params.provider}`,
+  };
+
+  if (existing) {
+    existing.session = session;
+    refreshPlayerDailyStatus(existing);
+    persistToDisk(store);
+    return existing;
+  }
+
+  const created: PlayerRecord = {
+    playerId,
+    session,
+    account: {
+      scBalance: 25,
+      ccBalance: 2500,
+      dailyClaimed: false,
+    },
+    bids: [],
+  };
+  store.players[playerId] = created;
+  persistToDisk(store);
+  return created;
+}
+
+export function getPlayerSessionState(playerId?: string) {
+  const store = getStore();
+  if (!playerId || !store.players[playerId] || !store.players[playerId].session) {
+    const guest = getOrCreatePlayer(store, 'guest');
+    return {
+      session: null as PrivySession | null,
+      account: guest.account,
+      bids: guest.bids,
+    };
+  }
+  const player = refreshPlayerDailyStatus(store.players[playerId]);
+  return {
+    session: player.session,
+    account: player.account,
+    bids: player.bids,
   };
 }
 
 export function getLeaderboardSnapshot(params: {
+  playerId?: string;
   handle?: string;
   provider?: SocialProvider;
 }) {
   const store = getStore();
-  const settledBids = store.bids.filter((b) => b.settled);
-  const wins = settledBids.filter((b) => b.won).length;
-  const losses = settledBids.filter((b) => !b.won).length;
+  const player = getOrCreatePlayer(store, params.playerId);
 
-  let netSC = 0;
-  let netCC = 0;
-  for (const bid of settledBids) {
-    const delta = (bid.payout ?? 0) - bid.amount;
-    if (bid.coin === 'SC') netSC += delta;
-    else netCC += delta;
+  const playerEntries: LeaderboardEntry[] = [];
+  let currentUserEntry: LeaderboardEntry | null = null;
+
+  for (const record of Object.values(store.players)) {
+    const settledBids = record.bids.filter((b) => b.settled);
+    const wins = settledBids.filter((b) => b.won).length;
+    const losses = settledBids.filter((b) => !b.won).length;
+    let netSC = 0;
+    let netCC = 0;
+    for (const bid of settledBids) {
+      const delta = (bid.payout ?? 0) - bid.amount;
+      if (bid.coin === 'SC') netSC += delta;
+      else netCC += delta;
+    }
+
+    const totalSettled = wins + losses;
+    const winRatePct =
+      totalSettled > 0 ? Math.round((wins / totalSettled) * 100) : 50;
+
+    const isCurrent =
+      record.playerId === player.playerId ||
+      (params.handle &&
+        record.session?.handle.toLowerCase() === params.handle.toLowerCase());
+
+    if (!record.session && !isCurrent) continue;
+
+    const entry: LeaderboardEntry = {
+      id: `lb-${record.playerId}`,
+      handle:
+        (isCurrent ? params.handle : undefined) ||
+        record.session?.handle ||
+        '@you.810',
+      provider:
+        (isCurrent ? params.provider : undefined) ||
+        record.session?.provider ||
+        'TikTok',
+      superfanTag: `${wins}W - ${losses}L · Active Fan`,
+      netSC: Number(netSC.toFixed(2)),
+      netCC: Math.round(netCC),
+      winRatePct,
+      streak: wins - losses,
+      isCurrentUser: Boolean(isCurrent),
+    };
+
+    if (isCurrent) {
+      currentUserEntry = entry;
+    } else if (totalSettled > 0) {
+      playerEntries.push(entry);
+    }
   }
 
-  const totalSettled = wins + losses;
-  const winRatePct =
-    totalSettled > 0 ? Math.round((wins / totalSettled) * 100) : 50;
+  if (!currentUserEntry) {
+    currentUserEntry = {
+      id: 'lb-you',
+      handle: params.handle || '@you.810',
+      provider: params.provider || 'TikTok',
+      superfanTag: '0W - 0L · Active Fan',
+      netSC: 0,
+      netCC: 0,
+      winRatePct: 50,
+      streak: 0,
+      isCurrentUser: true,
+    };
+  }
 
-  const userEntry: LeaderboardEntry = {
-    id: 'lb-you',
-    handle: params.handle || '@you.810',
-    provider: params.provider || 'TikTok',
-    superfanTag: `${wins}W - ${losses}L · Active Fan`,
-    netSC: Number(netSC.toFixed(2)),
-    netCC: Math.round(netCC),
-    winRatePct,
-    streak: wins - losses,
-    isCurrentUser: true,
-  };
+  const combined = [...BASE_LEADERBOARD, ...BASE_LOSERBOARD, ...playerEntries, currentUserEntry];
 
-  const leaderboard = [...BASE_LEADERBOARD, ...(netSC >= 0 ? [userEntry] : [])].sort(
-    (a, b) => b.netSC - a.netSC
-  );
+  const leaderboard = combined
+    .filter((e) => e.netSC >= 0)
+    .sort((a, b) => b.netSC - a.netSC);
 
-  const loserboard = [...BASE_LOSERBOARD, ...(netSC < 0 ? [userEntry] : [])].sort(
-    (a, b) => a.netSC - b.netSC
-  );
+  const loserboard = combined
+    .filter((e) => e.netSC < 0)
+    .sort((a, b) => a.netSC - b.netSC);
 
   return {
     leaderboard,
     loserboard,
-    userSummary: userEntry,
+    userSummary: currentUserEntry,
   };
 }
 
@@ -359,6 +590,7 @@ export function findMarketByIdOrToken(
 }
 
 export function placeServerBid(params: {
+  playerId?: string;
   marketId: string;
   side: BidSide;
   amount: number;
@@ -366,20 +598,22 @@ export function placeServerBid(params: {
   handle: string;
 }) {
   const store = getStore();
+  const player = getOrCreatePlayer(store, params.playerId);
   const market = store.markets.find((m) => m.id === params.marketId);
+
   if (!market) {
     return {ok: false as const, error: 'Market not found.'};
   }
   if (market.status === 'SETTLED') {
     return {ok: false as const, error: 'This market has already settled.'};
   }
-  if (params.amount <= 0) {
-    return {ok: false as const, error: 'Enter a bid amount above zero.'};
+  if (!Number.isFinite(params.amount) || params.amount <= 0) {
+    return {ok: false as const, error: 'Enter an amount above zero.'};
   }
-  if (params.coin === 'SC' && params.amount > store.account.scBalance) {
+  if (params.coin === 'SC' && params.amount > player.account.scBalance) {
     return {ok: false as const, error: 'Insufficient Sweeps Cash (SC).'};
   }
-  if (params.coin === 'CC' && params.amount > store.account.ccBalance) {
+  if (params.coin === 'CC' && params.amount > player.account.ccBalance) {
     return {ok: false as const, error: 'Insufficient Clout Coins (CC).'};
   }
 
@@ -392,15 +626,15 @@ export function placeServerBid(params: {
   );
 
   if (params.coin === 'SC') {
-    store.account.scBalance = Number(
-      (store.account.scBalance - params.amount).toFixed(2)
+    player.account.scBalance = Number(
+      (player.account.scBalance - params.amount).toFixed(2)
     );
     market.creatorPool.scAmount = Number(
       (market.creatorPool.scAmount + params.amount * 0.05).toFixed(2)
     );
   } else {
-    store.account.ccBalance = Math.round(
-      store.account.ccBalance - params.amount
+    player.account.ccBalance = Math.round(
+      player.account.ccBalance - params.amount
     );
     market.creatorPool.ccAmount = Math.round(
       market.creatorPool.ccAmount + params.amount * 0.05
@@ -413,10 +647,13 @@ export function placeServerBid(params: {
     market.pools[params.coin].no += params.amount;
   }
 
+  const displayHandle =
+    player.session?.handle || params.handle || '@player.810';
+
   market.recentActivity = [
     {
-      id: `bid-act-${Date.now()}`,
-      handle: params.handle,
+      id: `lockin-act-${Date.now()}`,
+      handle: displayHandle,
       side: params.side,
       amount: params.amount,
       coin: params.coin,
@@ -426,7 +663,7 @@ export function placeServerBid(params: {
   ];
 
   const newBid: UserBid = {
-    id: `bid-${Date.now()}`,
+    id: `lockin-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     marketId: market.id,
     marketQuestion: market.question,
     creatorHandle: market.handle,
@@ -438,7 +675,8 @@ export function placeServerBid(params: {
     settled: false,
   };
 
-  store.bids = [newBid, ...store.bids];
+  player.bids = [newBid, ...player.bids];
+  persistToDisk(store);
   broadcast({type: 'market_update', market});
 
   return {
@@ -446,7 +684,7 @@ export function placeServerBid(params: {
     bid: newBid,
     quote,
     market,
-    account: store.account,
+    account: player.account,
   };
 }
 
@@ -462,12 +700,15 @@ export function addServerComment(params: {
     return {ok: false as const, error: 'Market not found.'};
   }
   const cleanText = params.text.trim();
-  if (!cleanText) {
-    return {ok: false as const, error: 'Comment cannot be empty.'};
+  if (!cleanText || cleanText.length > 280) {
+    return {
+      ok: false as const,
+      error: 'Comment must be between 1 and 280 characters.',
+    };
   }
 
   const comment: MarketComment = {
-    id: `cmt-${Date.now()}`,
+    id: `cmt-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
     handle: params.handle,
     text: cleanText,
     stance: params.stance,
@@ -475,6 +716,7 @@ export function addServerComment(params: {
   };
 
   market.comments = [comment, ...market.comments];
+  persistToDisk(store);
   broadcast({type: 'new_comment', marketId: market.id, comment});
 
   return {ok: true as const, comment, market};
@@ -493,15 +735,26 @@ export function syncServerSocialMetric(params: {
   }
 
   if (params.action === 'like') {
-    market.likesCount += params.likesDelta ?? 1;
+    const delta = params.likesDelta ?? 1;
+    market.likesCount = Math.max(0, market.likesCount + delta);
     if (market.metricLabel === 'Likes') {
-      market.currentMetricValue += params.likesDelta ?? 1;
+      market.currentMetricValue = Math.max(
+        0,
+        market.currentMetricValue + delta
+      );
     }
   } else if (params.action === 'ingest') {
-    market.currentMetricValue += params.metricDelta ?? 5000;
-    market.likesCount += params.likesDelta ?? 250;
+    market.currentMetricValue = Math.max(
+      0,
+      market.currentMetricValue + (params.metricDelta ?? 5000)
+    );
+    market.likesCount = Math.max(
+      0,
+      market.likesCount + (params.likesDelta ?? 250)
+    );
   }
 
+  persistToDisk(store);
   broadcast({
     type: 'social_sync',
     marketId: market.id,
@@ -512,7 +765,12 @@ export function syncServerSocialMetric(params: {
   return {ok: true as const, market};
 }
 
-export function settleServerMarket(marketId: string, winningSide: BidSide) {
+export function settleServerMarket(
+  marketId: string,
+  winningSide: BidSide,
+  playerId?: string,
+  actor = 'system'
+) {
   const store = getStore();
   const market = store.markets.find((m) => m.id === marketId);
   if (!market) {
@@ -528,39 +786,48 @@ export function settleServerMarket(marketId: string, winningSide: BidSide) {
     1,
     winningSide === 'YES' ? market.pools.SC.yes : market.pools.SC.no
   );
-  const scMult = (scTotal * (1 - takeout)) / scWinPool;
+  const scMult = Math.max(1.01, (scTotal * (1 - takeout)) / scWinPool);
 
   const ccTotal = market.pools.CC.yes + market.pools.CC.no;
   const ccWinPool = Math.max(
     1,
     winningSide === 'YES' ? market.pools.CC.yes : market.pools.CC.no
   );
-  const ccMult = (ccTotal * (1 - takeout)) / ccWinPool;
+  const ccMult = Math.max(1.01, (ccTotal * (1 - takeout)) / ccWinPool);
 
-  let scWonTotal = 0;
-  let ccWonTotal = 0;
+  let totalScPaidAllPlayers = 0;
+  let totalCcPaidAllPlayers = 0;
 
-  store.bids = store.bids.map((bid) => {
-    if (bid.marketId !== marketId || bid.settled) return bid;
-    const won = bid.side === winningSide;
-    const mult = bid.coin === 'SC' ? scMult : ccMult;
-    const payout = won ? Number((bid.amount * mult).toFixed(2)) : 0;
+  for (const player of Object.values(store.players)) {
+    let scWonPlayer = 0;
+    let ccWonPlayer = 0;
 
-    if (won) {
-      if (bid.coin === 'SC') scWonTotal += payout;
-      else ccWonTotal += Math.round(payout);
+    player.bids = player.bids.map((bid) => {
+      if (bid.marketId !== marketId || bid.settled) return bid;
+      const won = bid.side === winningSide;
+      const mult = bid.coin === 'SC' ? scMult : ccMult;
+      const payout = won ? Number((bid.amount * mult).toFixed(2)) : 0;
+
+      if (won) {
+        if (bid.coin === 'SC') scWonPlayer += payout;
+        else ccWonPlayer += Math.round(payout);
+      }
+
+      return {...bid, settled: true, won, payout};
+    });
+
+    if (scWonPlayer > 0) {
+      player.account.scBalance = Number(
+        (player.account.scBalance + scWonPlayer).toFixed(2)
+      );
+      totalScPaidAllPlayers += scWonPlayer;
     }
-
-    return {...bid, settled: true, won, payout};
-  });
-
-  if (scWonTotal > 0) {
-    store.account.scBalance = Number(
-      (store.account.scBalance + scWonTotal).toFixed(2)
-    );
-  }
-  if (ccWonTotal > 0) {
-    store.account.ccBalance = Math.round(store.account.ccBalance + ccWonTotal);
+    if (ccWonPlayer > 0) {
+      player.account.ccBalance = Math.round(
+        player.account.ccBalance + ccWonPlayer
+      );
+      totalCcPaidAllPlayers += ccWonPlayer;
+    }
   }
 
   market.status = 'SETTLED';
@@ -571,53 +838,74 @@ export function settleServerMarket(marketId: string, winningSide: BidSide) {
     id: `aud-${Date.now()}`,
     action: 'SETTLE_MARKET',
     targetId: market.id,
-    actor: 'system',
+    actor,
     timestamp: new Date().toISOString(),
-    details: `Settled ${winningSide} | SC paid: ${scWonTotal}, CC paid: ${ccWonTotal}`,
+    details: `Settled ${winningSide} | SC paid: ${totalScPaidAllPlayers.toFixed(2)}, CC paid: ${totalCcPaidAllPlayers}`,
   });
 
+  persistToDisk(store);
   broadcast({type: 'market_update', market});
+
+  const activePlayer = getOrCreatePlayer(store, playerId);
 
   return {
     ok: true as const,
     market,
-    bids: store.bids,
-    account: store.account,
-    scWonTotal,
-    ccWonTotal,
+    bids: activePlayer.bids,
+    account: activePlayer.account,
+    scWonTotal: Number(totalScPaidAllPlayers.toFixed(2)),
+    ccWonTotal: totalCcPaidAllPlayers,
   };
 }
 
 export function processServerAmoe(params: {
+  playerId?: string;
   type: 'daily' | 'digital' | 'pack';
   emailOrHandle?: string;
   ccGain?: number;
   scBonus?: number;
 }) {
   const store = getStore();
+  const player = getOrCreatePlayer(store, params.playerId);
+
   if (params.type === 'daily') {
-    if (store.account.dailyClaimed) {
+    if (player.account.dailyClaimed) {
       return {ok: false as const, error: 'Daily drop already claimed today.'};
     }
-    store.account.dailyClaimed = true;
-    store.account.scBalance = Number((store.account.scBalance + 5).toFixed(2));
-    store.account.ccBalance += 500;
-    return {ok: true as const, account: store.account};
+    player.account.dailyClaimed = true;
+    player.lastDailyClaimDate = todayUtcKey();
+    player.account.scBalance = Number(
+      (player.account.scBalance + 5).toFixed(2)
+    );
+    player.account.ccBalance += 500;
+    persistToDisk(store);
+    return {ok: true as const, account: player.account};
   }
 
   if (params.type === 'digital') {
+    const cleanEntry = (params.emailOrHandle || '').trim();
+    if (cleanEntry.length < 3) {
+      return {
+        ok: false as const,
+        error: 'Enter a valid social handle or email for AMOE entry.',
+      };
+    }
     const code = `AMOE-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-    store.account.scBalance = Number((store.account.scBalance + 10).toFixed(2));
-    return {ok: true as const, code, account: store.account};
+    player.account.scBalance = Number(
+      (player.account.scBalance + 10).toFixed(2)
+    );
+    persistToDisk(store);
+    return {ok: true as const, code, account: player.account};
   }
 
-  const ccGain = params.ccGain ?? 2500;
-  const scBonus = params.scBonus ?? 15;
-  store.account.ccBalance += ccGain;
-  store.account.scBalance = Number(
-    (store.account.scBalance + scBonus).toFixed(2)
+  const ccGain = Math.min(100_000, Math.max(100, params.ccGain ?? 2500));
+  const scBonus = Math.min(500, Math.max(0, params.scBonus ?? 15));
+  player.account.ccBalance += ccGain;
+  player.account.scBalance = Number(
+    (player.account.scBalance + scBonus).toFixed(2)
   );
-  return {ok: true as const, account: store.account};
+  persistToDisk(store);
+  return {ok: true as const, account: player.account};
 }
 
 export function processCreatorClaimAction(params: {
@@ -626,6 +914,7 @@ export function processCreatorClaimAction(params: {
   recipientHandle?: string;
   donatedCause?: string;
 }) {
+  const store = getStore();
   const market = findMarketByIdOrToken(params.marketId);
   if (!market) {
     return {ok: false as const, error: 'Creator pool not found.'};
@@ -633,6 +922,7 @@ export function processCreatorClaimAction(params: {
 
   if (params.action === 'notify') {
     market.creatorPool.notified = true;
+    persistToDisk(store);
     broadcast({type: 'creator_claim_update', market});
     return {ok: true as const, market};
   }
@@ -655,6 +945,7 @@ export function processCreatorClaimAction(params: {
       params.donatedCause ?? 'NIL Youth Sports & Wellness Fund';
   }
 
+  persistToDisk(store);
   broadcast({type: 'creator_claim_update', market});
   return {ok: true as const, market};
 }
@@ -681,6 +972,7 @@ export function adminManageMarkets(params: {
       timestamp: new Date().toISOString(),
       details: `Created market ${params.market.handle}`,
     });
+    persistToDisk(store);
     broadcast({type: 'market_update', market: params.market});
     return {ok: true as const, market: params.market};
   }
@@ -702,6 +994,7 @@ export function adminManageMarkets(params: {
       timestamp: new Date().toISOString(),
       details: `Updated metric=${target.currentMetricValue}, closesIn=${target.closesInSeconds}`,
     });
+    persistToDisk(store);
     broadcast({type: 'market_update', market: target});
     return {ok: true as const, market: target};
   }

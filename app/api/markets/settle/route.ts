@@ -1,10 +1,13 @@
 import {NextRequest, NextResponse} from 'next/server';
 import type {BidSide} from '@/lib/parimutuel';
-import {settleServerMarket} from '@/lib/server-store';
+import {SESSION_COOKIE_NAME, settleServerMarket} from '@/lib/server-store';
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const playerId =
+      req.cookies.get(SESSION_COOKIE_NAME)?.value ||
+      (typeof body.playerId === 'string' ? body.playerId : undefined);
     const marketId = String(body.marketId || '');
     const winningSide = body.winningSide as BidSide;
 
@@ -15,7 +18,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = settleServerMarket(marketId, winningSide);
+    const result = settleServerMarket(marketId, winningSide, playerId);
     if (!result.ok) {
       return NextResponse.json(result, {status: 400});
     }

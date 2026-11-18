@@ -72,7 +72,7 @@ export default function CommentDrawer({
               <div className="min-w-0">
                 <div className="flex items-center gap-2 text-xs font-semibold text-zinc-400">
                   <MessageCircle
-                    className="h-3.5 w-3.5 text-[#B4F53C]"
+                    className="h-3.5 w-3.5 text-[#CCFF00]"
                     aria-hidden="true"
                   />
                   <span>Live Comments · {market.comments.length}</span>
@@ -113,8 +113,8 @@ export default function CommentDrawer({
                           <span
                             className={`font-mono font-bold ${
                               comment.stance === 'YES'
-                                ? 'text-[#B4F53C]'
-                                : 'text-[#FF4D6D]'
+                                ? 'text-[#CCFF00]'
+                                : 'text-[#EF4444]'
                             }`}
                           >
                             {comment.stance}
@@ -149,7 +149,7 @@ export default function CommentDrawer({
                     }
                     className={`min-h-[28px] rounded-lg px-2.5 text-[11px] font-bold cursor-pointer ${
                       stance === 'YES'
-                        ? 'bg-[#B4F53C] text-zinc-950'
+                        ? 'bg-[#CCFF00] text-zinc-950'
                         : 'bg-zinc-900 text-zinc-400 border border-white/10'
                     }`}
                   >
@@ -160,7 +160,7 @@ export default function CommentDrawer({
                     onClick={() => setStance(stance === 'NO' ? undefined : 'NO')}
                     className={`min-h-[28px] rounded-lg px-2.5 text-[11px] font-bold cursor-pointer ${
                       stance === 'NO'
-                        ? 'bg-[#FF4D6D] text-zinc-950'
+                        ? 'bg-[#EF4444] text-zinc-950'
                         : 'bg-zinc-900 text-zinc-400 border border-white/10'
                     }`}
                   >
@@ -175,13 +175,13 @@ export default function CommentDrawer({
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
                   placeholder="Drop a live take..."
-                  className="min-h-[44px] flex-1 rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#B4F53C] focus:outline-none"
+                  className="min-h-[44px] flex-1 rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={!commentText.trim() || sending}
                   aria-label="Send comment"
-                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-[#B4F53C] text-zinc-950 hover:bg-[#c5fa5c] disabled:opacity-40 cursor-pointer"
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-[#CCFF00] text-zinc-950 hover:bg-[#D9FF33] disabled:opacity-40 cursor-pointer"
                 >
                   <Send className="h-4 w-4" aria-hidden="true" />
                 </button>

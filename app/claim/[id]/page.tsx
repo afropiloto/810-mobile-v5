@@ -23,7 +23,7 @@ export default async function CreatorClaimPage({
         </p>
         <Link
           href="/"
-          className="mt-5 inline-flex min-h-[44px] items-center rounded-xl bg-[#B4F53C] px-5 text-xs font-bold text-zinc-950"
+          className="mt-5 inline-flex min-h-[44px] items-center rounded-xl bg-[#CCFF00] px-5 text-xs font-bold text-zinc-950"
         >
           Back to 810
         </Link>
