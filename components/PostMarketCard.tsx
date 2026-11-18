@@ -222,7 +222,7 @@ export default function PostMarketCard({
       {/* Live Attention Market Status Bar (Host Logo + Metric Progress + Countdown) */}
       <div className="relative z-10 px-3 sm:px-4 pt-2.5 sm:pt-3.5">
         <div className="rounded-xl border border-white/10 bg-zinc-950/75 backdrop-blur-md px-2.5 py-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+          <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums">
             <div className="flex min-w-0 items-center gap-1.5 font-semibold text-zinc-100">
               <HostSourceLogo source={market.socialSource} />
               <span className="truncate">
@@ -273,7 +273,7 @@ export default function PostMarketCard({
             }`}
             aria-hidden="true"
           />
-          <span className="mt-0.5 text-[11px] font-mono tabular-nums">
+          <span className="mt-0.5 text-xs font-mono tabular-nums">
             {formatCompactCount(market.likesCount)}
           </span>
         </button>
@@ -292,7 +292,7 @@ export default function PostMarketCard({
           }`}
         >
           <MessageCircle className="h-5 w-5" aria-hidden="true" />
-          <span className="mt-0.5 text-[11px] font-mono tabular-nums">
+          <span className="mt-0.5 text-xs font-mono tabular-nums">
             {market.comments.length}
           </span>
         </button>
@@ -306,7 +306,7 @@ export default function PostMarketCard({
           className="flex min-h-[44px] min-w-[44px] flex-col items-center justify-center rounded-xl bg-zinc-950/60 backdrop-blur-sm px-1.5 py-1.5 text-zinc-100 hover:bg-zinc-950/85 active:scale-95 transition-transform cursor-pointer"
         >
           <Gift className="h-5 w-5 text-[#CCFF00]" aria-hidden="true" />
-          <span className="mt-0.5 text-[10px] font-medium text-[#CCFF00]">
+          <span className="mt-0.5 text-[11px] font-medium text-[#CCFF00]">
             Claim
           </span>
         </button>
@@ -322,7 +322,7 @@ export default function PostMarketCard({
           ) : (
             <Share2 className="h-5 w-5" aria-hidden="true" />
           )}
-          <span className="mt-0.5 text-[10px] font-medium">
+          <span className="mt-0.5 text-[11px] font-medium">
             {copied ? 'Copied' : 'Share'}
           </span>
         </button>

@@ -54,13 +54,13 @@ export default function CommentDrawer({
         >
           {/* Compact Twitch/Kick Stream Chat Header */}
           <div className="flex items-center justify-between gap-2 border-b border-white/10 px-3 py-1.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-zinc-100">
+            <div className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-zinc-100">
               <span
                 aria-hidden="true"
                 className="h-2 w-2 rounded-full bg-[#CCFF00] animate-pulse"
               />
               <span>LIVE CHAT</span>
-              <span className="font-mono text-[10px] font-semibold text-zinc-400">
+              <span className="font-mono text-[11px] font-semibold text-zinc-400">
                 ({market.comments.length})
               </span>
             </div>
@@ -76,9 +76,9 @@ export default function CommentDrawer({
           </div>
 
           {/* Floating Scrollable Live Chat Stream (Newest pinned at bottom) */}
-          <div className="flex max-h-[136px] flex-col-reverse gap-1.5 overflow-y-auto px-2.5 py-2 text-xs no-scrollbar">
+          <div className="flex max-h-[150px] flex-col-reverse gap-1.5 overflow-y-auto px-2.5 py-2 text-sm no-scrollbar">
             {market.comments.length === 0 ? (
-              <p className="py-4 text-center text-[11px] text-zinc-400">
+              <p className="py-4 text-center text-xs text-zinc-400">
                 No chat yet — drop a live take as {userHandle}.
               </p>
             ) : (
@@ -89,7 +89,7 @@ export default function CommentDrawer({
                 >
                   {comment.stance && (
                     <span
-                      className={`mr-1.5 inline-block rounded px-1 py-0.5 font-mono text-[9px] font-bold leading-none align-middle ${
+                      className={`mr-1.5 inline-block rounded px-1 py-0.5 font-mono text-[10px] font-bold leading-none align-middle ${
                         comment.stance === 'YES'
                           ? 'bg-[#CCFF00]/20 text-[#CCFF00]'
                           : 'bg-[#FF2E93]/20 text-[#FF2E93]'
@@ -125,7 +125,7 @@ export default function CommentDrawer({
               <button
                 type="button"
                 onClick={() => setStance(stance === 'NO' ? undefined : 'NO')}
-                className={`h-8 rounded-lg px-2 text-[10px] font-bold transition-colors cursor-pointer ${
+                className={`h-9 rounded-lg px-2.5 text-[11px] font-bold transition-colors cursor-pointer ${
                   stance === 'NO'
                     ? 'bg-[#FF2E93] text-zinc-950'
                     : 'bg-zinc-900 text-zinc-400 border border-white/10'
@@ -138,7 +138,7 @@ export default function CommentDrawer({
                 onClick={() =>
                   setStance(stance === 'YES' ? undefined : 'YES')
                 }
-                className={`h-8 rounded-lg px-2 text-[10px] font-bold transition-colors cursor-pointer ${
+                className={`h-9 rounded-lg px-2.5 text-[11px] font-bold transition-colors cursor-pointer ${
                   stance === 'YES'
                     ? 'bg-[#CCFF00] text-zinc-950'
                     : 'bg-zinc-900 text-zinc-400 border border-white/10'
@@ -153,14 +153,14 @@ export default function CommentDrawer({
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
               placeholder="Send a live chat..."
-              className="h-8 min-w-0 flex-1 rounded-lg border border-white/10 bg-zinc-900/90 px-2.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
+              className="h-9 min-w-0 flex-1 rounded-lg border border-white/10 bg-zinc-900/90 px-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
             />
 
             <button
               type="submit"
               disabled={!commentText.trim() || sending}
               aria-label="Send live chat message"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#CCFF00] text-zinc-950 hover:bg-[#D9FF33] disabled:opacity-40 cursor-pointer"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#CCFF00] text-zinc-950 hover:bg-[#D9FF33] disabled:opacity-40 cursor-pointer"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
             </button>

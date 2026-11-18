@@ -569,7 +569,7 @@ export default function AttentionMarketsApp() {
                     feedContainerRef.current.scrollTop = 0;
                   }
                 }}
-                className={`min-h-[30px] rounded-xl px-3 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`min-h-[34px] rounded-xl px-3 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   selectedCategory === cat
                     ? 'bg-[#CCFF00] text-zinc-950'
                     : 'bg-zinc-900 text-zinc-400 border border-white/10'

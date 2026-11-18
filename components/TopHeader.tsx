@@ -46,7 +46,7 @@ export default function TopHeader({
             height={274}
             priority
             referrerPolicy="no-referrer"
-            className="h-5 w-auto object-contain mix-blend-lighten"
+            className="h-6 w-auto object-contain mix-blend-lighten"
           />
         </button>
 
