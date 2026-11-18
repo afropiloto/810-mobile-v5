@@ -448,11 +448,18 @@ export function subscribeToCreatorSocket(
   };
 }
 
+// Fixed feed order so cards never reshuffle under the viewer's finger:
+// curated markets in their original order, then YouTube markets (newest first).
+const CURATED_ORDER = new Map(INITIAL_MARKETS.map((m, i) => [m.id, i]));
 function sortLiveMarkets(markets: AttentionMarket[]): AttentionMarket[] {
-  const opened = (m: AttentionMarket) => Date.parse(m.opensAt ?? '') || 0;
+  const rank = (m: AttentionMarket) => {
+    const curated = CURATED_ORDER.get(m.id.replace(/-r\d+$/, ''));
+    if (curated !== undefined) return curated;
+    return 1000 + (4e12 - (Date.parse(m.opensAt ?? '') || 0)) / 1e9;
+  };
   return [...markets].sort((a, b) => {
     if (a.status !== b.status) return a.status === 'LIVE' ? -1 : 1;
-    return opened(b) - opened(a);
+    return rank(a) - rank(b);
   });
 }
 

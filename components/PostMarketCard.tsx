@@ -94,6 +94,15 @@ export default function PostMarketCard({
     setTimeout(() => setCopied(false), 1800);
   };
 
+  const articleRef = useRef<HTMLElement>(null);
+
+  // While a card is being swiped sideways, freeze the vertical feed so a diagonal
+  // finger movement can't also scroll the card up or down.
+  const setFeedScrollLocked = (locked: boolean) => {
+    const feed = articleRef.current?.closest<HTMLElement>('[data-feed-scroll]');
+    if (feed) feed.style.overflowY = locked ? 'hidden' : '';
+  };
+
   const handleDragStart = () => {
     isDraggingRef.current = true;
   };
@@ -105,6 +114,7 @@ export default function PostMarketCard({
     setTimeout(() => {
       isDraggingRef.current = false;
     }, 140);
+    setFeedScrollLocked(false);
 
     if (market.status === 'SETTLED') return;
 
@@ -124,7 +134,9 @@ export default function PostMarketCard({
     <motion.article
       aria-label={`Market by ${market.handle}`}
       drag={market.status === 'LIVE' ? 'x' : false}
+      ref={articleRef}
       dragDirectionLock
+      onDirectionLock={(axis) => setFeedScrollLocked(axis === 'x')}
       dragConstraints={{left: 0, right: 0}}
       dragElastic={0.48}
       onDragStart={handleDragStart}

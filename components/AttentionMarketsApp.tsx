@@ -189,6 +189,7 @@ export default function AttentionMarketsApp() {
 
   const filteredMarkets = useMemo(() => {
     return markets.filter((m) => {
+      if (m.status !== 'LIVE') return false;
       if (selectedCategory === 'All') return true;
       if (selectedCategory === 'Off The Clock') {
         return m.category === 'Off The Clock' || m.isOffTheClock;
@@ -644,6 +645,7 @@ export default function AttentionMarketsApp() {
                 <div className="relative h-full">
                   <div
                     ref={feedContainerRef}
+                    data-feed-scroll
                     onScroll={handleFeedScroll}
                     className="h-full w-full overflow-y-scroll snap-y snap-mandatory no-scrollbar"
                   >

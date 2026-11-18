@@ -261,8 +261,13 @@ function runSampleMarkets(nowMs: number, result: TickResult) {
         result.resolved.push({id: m.id, outcome: res.market.voided ? 'VOID' : outcome});
         const template = templates.get(baseIdOf(m.id))!;
         const round = (m.round ?? 1) + 1;
-        const created = adminManageMarkets({action: 'create', market: freshRound(template, round, nowMs)});
-        if (created.ok && created.market) result.opened.push(created.market.id);
+        const next = freshRound(template, round, nowMs);
+        const list = getMarketsRaw();
+        const at = list.indexOf(m);
+        if (at >= 0) list[at] = next; // settled bids keep their own record in My 810s
+        else list.push(next);
+        markDirty();
+        result.opened.push(next.id);
       }
     }
   }
