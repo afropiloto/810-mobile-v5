@@ -35,22 +35,22 @@ export const metadata: Metadata = {
   manifest: '/manifest.webmanifest',
   appleWebApp: {capable: true, title: '810', statusBarStyle: 'black-translucent'},
   icons: {apple: '/icons/180'},
-  title: '810 — Social Attention Markets',
+  title: '810 - Culture Attention Markets',
   description:
-    'Gen-Z TikTok-style mobile attention markets with dynamic parimutuel binary bids across trending culture, athletes, NIL, creators, events, and brands.',
+    'Social attention markets for the creator economy and AI.',
   openGraph: {
-    title: '810 — Social Attention Markets',
+    title: '810 - Culture Attention Markets',
     description:
-      'Gen-Z TikTok-style mobile attention markets with dynamic parimutuel binary bids across trending culture, athletes, NIL, creators, events, and brands.',
+      'Social attention markets for the creator economy and AI.',
     type: 'website',
     images: [{url: '/og.jpg', width: 1200, height: 630, alt: '810 — The Attention Markets'}],
   },
   twitter: {
     card: 'summary_large_image',
     images: ['/og.jpg'],
-    title: '810 — Social Attention Markets',
+    title: '810 - Culture Attention Markets',
     description:
-      'Gen-Z TikTok-style mobile attention markets with dynamic parimutuel binary bids across trending culture, athletes, NIL, creators, events, and brands.',
+      'Social attention markets for the creator economy and AI.',
   },
 };
 

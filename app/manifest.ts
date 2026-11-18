@@ -2,9 +2,9 @@ import type {MetadataRoute} from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: '810 — Social Attention Markets',
+    name: '810 — Culture Attention Markets',
     short_name: '810',
-    description: 'Mobile attention markets with swipe-to-bid.',
+    description: 'Swipe to bid on what's trending in culture.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
