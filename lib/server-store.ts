@@ -670,10 +670,10 @@ export function placeServerBid(params: {
     return {ok: false as const, error: 'Stake must be between 1 and 1,000,000.'};
   }
   if (params.coin === 'SC' && params.amount > player.account.scBalance) {
-    return {ok: false as const, error: 'Insufficient Sweeps Cash (SC).'};
+    return {ok: false as const, error: 'Insufficient ATTN Coin.'};
   }
   if (params.coin === 'CC' && params.amount > player.account.ccBalance) {
-    return {ok: false as const, error: 'Insufficient Clout Coins (CC).'};
+    return {ok: false as const, error: 'Insufficient Aura.'};
   }
 
   const pool = market.pools[params.coin];

@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 function isAuthorized(req: NextRequest): boolean {
   const configuredKey = process.env.ADMIN_API_KEY;
-  if (!configuredKey) return true;
+  if (!configuredKey) return false; // no key configured = locked
   const provided = req.headers.get('x-admin-key');
   return provided === configuredKey;
 }

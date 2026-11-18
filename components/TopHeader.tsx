@@ -20,7 +20,6 @@ interface TopHeaderProps {
 }
 
 export default function TopHeader({
-  activeView,
   onChangeView,
   activeCoin,
   onToggleCoin,

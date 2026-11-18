@@ -1,6 +1,5 @@
 import {
   DEFAULT_FEE_RATES,
-  MICRO,
   impliedProbabilityBps,
   prizePool as enginePrizePool,
   quoteStake,
@@ -259,8 +258,6 @@ export function calculateParimutuelQuote(
     poolSharePct: q ? Number(q.poolShareBps) / 100 : 0,
   };
 }
-
-export const MICRO_PER_COIN = MICRO;
 
 export function formatCoinAmount(amount: number, coin: CoinType): string {
   if (coin === 'SC') {

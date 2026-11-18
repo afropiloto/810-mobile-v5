@@ -171,7 +171,7 @@ export default function AttentionMarketsApp() {
     return () => {
       es.close();
     };
-  }, []);
+  }, [applySnapshot]);
 
   // Local 1-second smooth countdown display tick
   useEffect(() => {
@@ -423,40 +423,6 @@ export default function AttentionMarketsApp() {
     }
   };
 
-  const handleSettleMarket = async (marketId: string, winningSide: BidSide) => {
-    try {
-      const res = await fetch('/api/markets/settle', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({marketId, winningSide}),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        showToast(data.error || 'Could not settle market.');
-        return;
-      }
-
-      setMarkets((prev) =>
-        prev.map((m) => (m.id === marketId ? data.market : m))
-      );
-      setUserBids(data.bids);
-      setScBalance(data.account.scBalance);
-      setCcBalance(data.account.ccBalance);
-
-      if (data.scWonTotal > 0 || data.ccWonTotal > 0) {
-        showToast(
-          `Settled ${winningSide} — Won ${
-            data.scWonTotal > 0 ? formatCoinAmount(data.scWonTotal, 'SC') : ''
-          } ${data.ccWonTotal > 0 ? formatCoinAmount(data.ccWonTotal, 'CC') : ''}`
-        );
-      } else {
-        showToast(`${data.market.handle} settled ${winningSide}.`);
-      }
-    } catch {
-      showToast('Network error settling market.');
-    }
-  };
-
   const handleClaimDailyDrop = async () => {
     if (dailyClaimed) return;
     try {
@@ -533,11 +499,6 @@ export default function AttentionMarketsApp() {
       }
     }, 60);
   };
-
-  const currentFeedIndex = Math.max(
-    0,
-    filteredMarkets.findIndex((m) => m.id === activeMarket?.id)
-  );
 
   return (
     <div
