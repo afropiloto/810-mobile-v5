@@ -1,3 +1,4 @@
+import {withLive} from '@/lib/live/route';
 import {NextRequest, NextResponse} from 'next/server';
 import type {SocialProvider} from '@/lib/parimutuel';
 import {
@@ -7,7 +8,7 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(req: NextRequest) {
+async function GETHandler(req: NextRequest) {
   const playerId = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const handle = req.nextUrl.searchParams.get('handle') || undefined;
   const provider =
@@ -17,3 +18,5 @@ export async function GET(req: NextRequest) {
     getLeaderboardSnapshot({playerId, handle, provider})
   );
 }
+
+export const GET = withLive(GETHandler);

@@ -1,9 +1,10 @@
+import {withLive} from '@/lib/live/route';
 import {NextRequest, NextResponse} from 'next/server';
 import {getStateSnapshot, syncServerSocialMetric} from '@/lib/server-store';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(req: NextRequest) {
+async function GETHandler(req: NextRequest) {
   const marketId = req.nextUrl.searchParams.get('marketId');
   const {markets} = getStateSnapshot();
 
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest) {
   });
 }
 
-export async function POST(req: NextRequest) {
+async function POSTHandler(req: NextRequest) {
   try {
     const body = await req.json();
     const marketId = String(body.marketId || '');
@@ -72,3 +73,6 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const GET = withLive(GETHandler);
+export const POST = withLive(POSTHandler);

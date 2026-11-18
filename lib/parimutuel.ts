@@ -79,6 +79,14 @@ export interface AttentionMarket {
   currentMetricValue: number;
   targetMetricValue: number;
   closesInSeconds: number;
+  /** Live markets: absolute open/close times (ISO) so countdowns survive serverless restarts. */
+  opensAt?: string;
+  closesAt?: string;
+  /** Live markets: real source media (e.g. YouTube video thumbnail + embeddable video). */
+  youtubeVideoId?: string;
+  mediaUrl?: string;
+  sourceUrl?: string;
+  startMetricValue?: number;
   status: MarketStatus;
   outcome?: BidSide;
   likesCount: number;

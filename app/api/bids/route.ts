@@ -1,8 +1,9 @@
+import {withLive} from '@/lib/live/route';
 import {NextRequest, NextResponse} from 'next/server';
 import type {BidSide, CoinType} from '@/lib/parimutuel';
 import {placeServerBid, SESSION_COOKIE_NAME} from '@/lib/server-store';
 
-export async function POST(req: NextRequest) {
+async function POSTHandler(req: NextRequest) {
   try {
     const body = await req.json();
     const playerId =
@@ -45,3 +46,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withLive(POSTHandler);

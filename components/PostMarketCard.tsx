@@ -1,6 +1,6 @@
 'use client';
 
-import {useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import Image from 'next/image';
 import {
   Activity,
@@ -53,6 +53,8 @@ export default function PostMarketCard({
   onOpenCreatorClaim,
 }: PostMarketCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [remoteImgFailed, setRemoteImgFailed] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
   const [copied, setCopied] = useState(false);
   const isDraggingRef = useRef(false);
 
@@ -66,6 +68,18 @@ export default function PostMarketCard({
   const pool = market.pools[activeCoin];
   const quote = calculateParimutuelQuote(pool.yes, pool.no, 'YES', 0);
   const mediaSrc = MARKET_MEDIA[market.mediaKey];
+  const remoteSrc = market.mediaUrl;
+  const playVideo = Boolean(market.youtubeVideoId) && isActive;
+
+  // Fade the video in only once it has started, and stop it when the card leaves view.
+  useEffect(() => {
+    if (!playVideo) {
+      setVideoReady(false);
+      return;
+    }
+    const t = setTimeout(() => setVideoReady(true), 2200);
+    return () => clearTimeout(t);
+  }, [playVideo]);
 
   const metricPct = Math.min(
     100,
@@ -128,6 +142,38 @@ export default function PostMarketCard({
       >
         <TrendingUp className="h-10 w-10 text-zinc-700" aria-hidden="true" />
       </div>
+
+      {/* Live markets: the real source image (video thumbnail) */}
+      {remoteSrc && !remoteImgFailed && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={remoteSrc}
+          alt={market.question}
+          referrerPolicy="no-referrer"
+          draggable={false}
+          onError={() => setRemoteImgFailed(true)}
+          className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none"
+        />
+      )}
+
+      {/* Live markets: the real video, muted + looping, only on the card in view */}
+      {playVideo && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-700 ${
+            videoReady ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          <iframe
+            title={`Video for ${market.question}`}
+            src={`https://www.youtube-nocookie.com/embed/${market.youtubeVideoId}?autoplay=1&mute=1&controls=0&loop=1&playlist=${market.youtubeVideoId}&playsinline=1&modestbranding=1&rel=0&disablekb=1&iv_load_policy=3&fs=0`}
+            allow="autoplay; encrypted-media"
+            tabIndex={-1}
+            className="absolute left-1/2 top-1/2 h-full -translate-x-1/2 -translate-y-1/2 border-0"
+            style={{aspectRatio: '16 / 9'}}
+          />
+        </div>
+      )}
 
       {/* Full-bleed 9:16 Social Post Visual */}
       {mediaSrc && !imgFailed && (

@@ -16,6 +16,7 @@ import type {
   UserBid,
 } from './parimutuel';
 import {calculateParimutuelQuote} from './parimutuel';
+import {isLiveStoreMode} from './live/config';
 
 export interface AccountBalanceSnapshot {
   scBalance: number;
@@ -60,11 +61,27 @@ export type CreatorSocketEvent =
 
 type SocketListener = (event: CreatorSocketEvent) => void;
 
-interface PersistedStorePayload {
+export interface StoreMeta {
+  lastTickAt: number;
+  openedSlots: string[];
+  usedVideoIds: string[];
+  seeded: boolean;
+}
+
+export interface PersistedStorePayload {
   markets: AttentionMarket[];
   players: Record<string, PlayerRecord>;
   auditLog: AdminAuditEntry[];
+  meta?: StoreMeta;
 }
+
+function emptyMeta(): StoreMeta {
+  return {lastTickAt: 0, openedSlots: [], usedVideoIds: [], seeded: false};
+}
+
+// Live (database-backed) mode: set whenever state changes so the request wrapper
+// knows it must be written back to the database.
+let liveDirty = false;
 
 interface ServerStoreState extends PersistedStorePayload {
   listeners: Set<SocketListener>;
@@ -221,7 +238,7 @@ function createGuestPlayer(): PlayerRecord {
       ccBalance: 2500,
       dailyClaimed: false,
     },
-    bids: INITIAL_USER_BIDS.map((b) => ({...b})),
+    bids: isLiveStoreMode() ? [] : INITIAL_USER_BIDS.map((b) => ({...b})),
   };
 }
 
@@ -244,6 +261,10 @@ function loadFromDisk(): PersistedStorePayload | null {
 }
 
 function persistToDisk(store: ServerStoreState) {
+  if (isLiveStoreMode()) {
+    liveDirty = true;
+    return;
+  }
   try {
     const dir = path.dirname(STATE_FILE_PATH);
     if (!fs.existsSync(dir)) {
@@ -297,19 +318,23 @@ function getOrCreatePlayer(
 
 function getStore(): ServerStoreState {
   if (!globalThis.__810ServerStore) {
-    const restored = loadFromDisk();
+    const live = isLiveStoreMode();
+    const restored = live ? null : loadFromDisk();
     globalThis.__810ServerStore = {
-      markets: restored?.markets ?? createInitialMarketsCopy(),
+      markets: restored?.markets ?? (live ? [] : createInitialMarketsCopy()),
       players: restored?.players ?? {guest: createGuestPlayer()},
       auditLog: restored?.auditLog ?? [],
       listeners: new Set<SocketListener>(),
+      meta: emptyMeta(),
       backgroundTickerStarted: false,
     };
   }
 
   const store = globalThis.__810ServerStore;
 
-  if (!store.backgroundTickerStarted) {
+  // Live mode derives everything from real data on demand; the simulated
+  // clock/crowd ticker is only for the offline demo.
+  if (!isLiveStoreMode() && !store.backgroundTickerStarted) {
     store.backgroundTickerStarted = true;
     setInterval(() => {
       const liveMarkets = store.markets.filter((m) => m.status === 'LIVE');
@@ -415,11 +440,20 @@ export function subscribeToCreatorSocket(
   };
 }
 
+function sortLiveMarkets(markets: AttentionMarket[]): AttentionMarket[] {
+  const opened = (m: AttentionMarket) => Date.parse(m.opensAt ?? '') || 0;
+  return [...markets].sort((a, b) => {
+    if (a.status !== b.status) return a.status === 'LIVE' ? -1 : 1;
+    return opened(b) - opened(a);
+  });
+}
+
 export function getStateSnapshot(playerId?: string) {
   const store = getStore();
   const player = getOrCreatePlayer(store, playerId);
   return {
-    markets: store.markets,
+    live: isLiveStoreMode(),
+    markets: isLiveStoreMode() ? sortLiveMarkets(store.markets) : store.markets,
     bids: player.bids,
     account: player.account,
     session: player.session,
@@ -606,6 +640,12 @@ export function placeServerBid(params: {
   }
   if (market.status === 'SETTLED') {
     return {ok: false as const, error: 'This market has already settled.'};
+  }
+  if (market.closesAt && Date.parse(market.closesAt) <= Date.now()) {
+    return {
+      ok: false as const,
+      error: 'This market is closed and awaiting resolution.',
+    };
   }
   if (!Number.isFinite(params.amount) || params.amount <= 0) {
     return {ok: false as const, error: 'Enter an amount above zero.'};
@@ -1000,4 +1040,74 @@ export function adminManageMarkets(params: {
   }
 
   return {ok: false as const, error: 'Invalid admin operation.'};
+}
+
+
+// ---------------------------------------------------------------------------
+// Live-mode support (database-backed state)
+// ---------------------------------------------------------------------------
+
+export function exportStorePayload(): PersistedStorePayload {
+  const store = getStore();
+  return {
+    markets: store.markets,
+    players: store.players,
+    auditLog: store.auditLog.slice(0, 100),
+    meta: store.meta ?? emptyMeta(),
+  };
+}
+
+export function importStorePayload(payload: PersistedStorePayload | null) {
+  const store = getStore();
+  store.markets = payload?.markets ?? [];
+  store.players = payload?.players ?? {guest: createGuestPlayer()};
+  if (!store.players.guest) store.players.guest = createGuestPlayer();
+  store.auditLog = payload?.auditLog ?? [];
+  store.meta = {...emptyMeta(), ...(payload?.meta ?? {})};
+  liveDirty = false;
+}
+
+/** Returns true (once) if state changed since the last import/consume. */
+export function consumeDirty(): boolean {
+  const was = liveDirty;
+  liveDirty = false;
+  return was;
+}
+
+export function markDirty() {
+  liveDirty = true;
+}
+
+export function getStoreMeta(): StoreMeta {
+  const store = getStore();
+  if (!store.meta) store.meta = emptyMeta();
+  return store.meta;
+}
+
+export function getMarketsRaw(): AttentionMarket[] {
+  return getStore().markets;
+}
+
+export function refreshMarketClocks(nowMs: number) {
+  for (const m of getStore().markets) {
+    if (m.status === 'LIVE' && m.closesAt) {
+      m.closesInSeconds = Math.max(
+        0,
+        Math.floor((Date.parse(m.closesAt) - nowMs) / 1000)
+      );
+    }
+  }
+}
+
+export function removeMarkets(predicate: (m: AttentionMarket) => boolean) {
+  const store = getStore();
+  const before = store.markets.length;
+  store.markets = store.markets.filter((m) => !predicate(m));
+  if (store.markets.length !== before) persistToDisk(store);
+}
+
+export function seedOfflineMarkets() {
+  const store = getStore();
+  store.markets = createInitialMarketsCopy();
+  persistToDisk(store);
 }

@@ -8,7 +8,6 @@ import {
   Trophy,
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
-import {INITIAL_MARKETS, INITIAL_USER_BIDS} from '@/lib/initial-markets';
 import type {
   AttentionMarket,
   BidSide,
@@ -42,7 +41,8 @@ const FEED_CATEGORIES: MarketCategory[] = [
 ];
 
 export default function AttentionMarketsApp() {
-  const [markets, setMarkets] = useState<AttentionMarket[]>(INITIAL_MARKETS);
+  const [markets, setMarkets] = useState<AttentionMarket[]>([]);
+  const [loaded, setLoaded] = useState<boolean>(false);
   const [activeView, setActiveView] = useState<AppView>('feed');
   const [selectedCategory, setSelectedCategory] =
     useState<MarketCategory>('All');
@@ -55,12 +55,10 @@ export default function AttentionMarketsApp() {
   const [privySession, setPrivySession] = useState<PrivySession | null>(null);
   const [privyModalOpen, setPrivyModalOpen] = useState<boolean>(false);
 
-  const [activeMarketId, setActiveMarketId] = useState<string>(
-    INITIAL_MARKETS[0].id
-  );
+  const [activeMarketId, setActiveMarketId] = useState<string>('');
   const [selectedSide, setSelectedSide] = useState<BidSide>('YES');
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
-  const [userBids, setUserBids] = useState<UserBid[]>(INITIAL_USER_BIDS);
+  const [userBids, setUserBids] = useState<UserBid[]>([]);
 
   const [mobileSheetOpen, setMobileSheetOpen] = useState<boolean>(false);
   const [commentMarketId, setCommentMarketId] = useState<string | null>(null);
@@ -88,7 +86,48 @@ export default function AttentionMarketsApp() {
     return () => clearTimeout(t);
   }, [toastText]);
 
-  // Connect to Creator Socket SSE stream + initial backend state
+  const applySnapshot = useCallback(
+    (data: {
+      markets: AttentionMarket[];
+      bids: UserBid[];
+      session?: PrivySession | null;
+      account?: {scBalance: number; ccBalance: number; dailyClaimed: boolean};
+    }) => {
+      setMarkets(data.markets);
+      setUserBids(data.bids);
+      if (data.session) setPrivySession(data.session);
+      if (data.account) {
+        setScBalance(data.account.scBalance);
+        setCcBalance(data.account.ccBalance);
+        setDailyClaimed(data.account.dailyClaimed);
+      }
+      setLoaded(true);
+    },
+    []
+  );
+
+  // Live markets: load on mount, then poll so new/resolved markets and payouts appear.
+  useEffect(() => {
+    let stopped = false;
+    const load = async () => {
+      try {
+        const res = await fetch('/api/markets', {cache: 'no-store'});
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!stopped && Array.isArray(data.markets)) applySnapshot(data);
+      } catch {
+        // keep showing the last known state
+      }
+    };
+    load();
+    const timer = setInterval(load, 10000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [applySnapshot]);
+
+  // Offline demo only: Creator Socket SSE stream (live mode answers 204 and uses polling).
   useEffect(() => {
     const es = new EventSource('/api/creator-socket');
 
@@ -96,16 +135,7 @@ export default function AttentionMarketsApp() {
       try {
         const data = JSON.parse(event.data);
         if (data.type === 'snapshot') {
-          setMarkets(data.markets);
-          setUserBids(data.bids);
-          if (data.session) {
-            setPrivySession(data.session);
-          }
-          if (data.account) {
-            setScBalance(data.account.scBalance);
-            setCcBalance(data.account.ccBalance);
-            setDailyClaimed(data.account.dailyClaimed);
-          }
+          applySnapshot(data);
         } else if (
           data.type === 'market_update' ||
           data.type === 'creator_claim_update'
@@ -590,7 +620,13 @@ export default function AttentionMarketsApp() {
           <div>
             {/* Center Stage: TikTok 9:16 Vertical Snap-Scroll Feed */}
             <div className="relative w-full">
-              {filteredMarkets.length === 0 ? (
+              {!loaded ? (
+                <div className="flex h-[calc(100dvh-160px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col items-center justify-center rounded-3xl border border-white/10 bg-zinc-900/50 p-8 text-center">
+                  <p className="font-display text-lg font-bold text-zinc-200">
+                    Loading live markets…
+                  </p>
+                </div>
+              ) : filteredMarkets.length === 0 ? (
                 <div className="flex h-[calc(100dvh-160px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col items-center justify-center rounded-3xl border border-white/10 bg-zinc-900/50 p-8 text-center">
                   <p className="font-display text-lg font-bold text-zinc-200">
                     No posts in {selectedCategory}

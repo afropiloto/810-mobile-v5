@@ -1,3 +1,4 @@
+import {withLive} from '@/lib/live/route';
 import {NextRequest, NextResponse} from 'next/server';
 import type {AttentionMarket, BidSide} from '@/lib/parimutuel';
 import {adminManageMarkets, settleServerMarket} from '@/lib/server-store';
@@ -11,7 +12,7 @@ function isAuthorized(req: NextRequest): boolean {
   return provided === configuredKey;
 }
 
-export async function GET(req: NextRequest) {
+async function GETHandler(req: NextRequest) {
   if (!isAuthorized(req)) {
     return NextResponse.json({ok: false, error: 'Unauthorized'}, {status: 401});
   }
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(result);
 }
 
-export async function POST(req: NextRequest) {
+async function POSTHandler(req: NextRequest) {
   if (!isAuthorized(req)) {
     return NextResponse.json({ok: false, error: 'Unauthorized'}, {status: 401});
   }
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function PATCH(req: NextRequest) {
+async function PATCHHandler(req: NextRequest) {
   if (!isAuthorized(req)) {
     return NextResponse.json({ok: false, error: 'Unauthorized'}, {status: 401});
   }
@@ -78,3 +79,7 @@ export async function PATCH(req: NextRequest) {
     );
   }
 }
+
+export const GET = withLive(GETHandler);
+export const POST = withLive(POSTHandler);
+export const PATCH = withLive(PATCHHandler);

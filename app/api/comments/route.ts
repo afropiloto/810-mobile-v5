@@ -1,8 +1,9 @@
+import {withLive} from '@/lib/live/route';
 import {NextRequest, NextResponse} from 'next/server';
 import type {BidSide} from '@/lib/parimutuel';
 import {addServerComment} from '@/lib/server-store';
 
-export async function POST(req: NextRequest) {
+async function POSTHandler(req: NextRequest) {
   try {
     const body = await req.json();
     const marketId = String(body.marketId || '');
@@ -25,3 +26,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withLive(POSTHandler);

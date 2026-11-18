@@ -1,3 +1,4 @@
+import {withLive} from '@/lib/live/route';
 import {NextRequest, NextResponse} from 'next/server';
 import type {SocialProvider} from '@/lib/parimutuel';
 import {
@@ -16,13 +17,13 @@ const VALID_PROVIDERS: SocialProvider[] = [
   'TikTok',
 ];
 
-export async function GET(req: NextRequest) {
+async function GETHandler(req: NextRequest) {
   const playerId = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const state = getPlayerSessionState(playerId);
   return NextResponse.json({ok: true, ...state});
 }
 
-export async function POST(req: NextRequest) {
+async function POSTHandler(req: NextRequest) {
   try {
     const body = await req.json();
     const provider = body.provider as SocialProvider;
@@ -66,7 +67,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function DELETE() {
+async function DELETEHandler() {
   const response = NextResponse.json({
     ok: true,
     ...getPlayerSessionState(undefined),
@@ -79,3 +80,7 @@ export async function DELETE() {
   });
   return response;
 }
+
+export const GET = withLive(GETHandler);
+export const POST = withLive(POSTHandler);
+export const DELETE = withLive(DELETEHandler);
