@@ -3,40 +3,34 @@
 import {useState} from 'react';
 import {MessageCircle, Send, X} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
-import type {AttentionMarket, BidSide} from '@/lib/parimutuel';
+import {formatTimeAgo} from '@/lib/view/format';
+import type {CommentView, MarketView, MeView, Side} from '@/lib/view/types';
+import {useNow} from './useNow';
 
 interface CommentDrawerProps {
-  market: AttentionMarket | null;
+  market: MarketView | null;
+  comments: CommentView[];
   isOpen: boolean;
   onClose: () => void;
-  userHandle: string;
-  onAddComment: (
-    marketId: string,
-    text: string,
-    stance?: BidSide
-  ) => Promise<void>;
+  me: MeView;
+  onSignIn: () => void;
+  onAddComment: (marketId: string, text: string, stance: Side | null) => Promise<boolean>;
 }
 
-export default function CommentDrawer({
-  market,
-  isOpen,
-  onClose,
-  userHandle,
-  onAddComment,
-}: CommentDrawerProps) {
-  const [commentText, setCommentText] = useState('');
-  const [stance, setStance] = useState<BidSide | undefined>('YES');
+/** Slide-up comments for one market. Only shown when the data source supports comments. */
+export default function CommentDrawer({market, comments, isOpen, onClose, me, onSignIn, onAddComment}: CommentDrawerProps) {
+  const now = useNow(30_000);
+  const [text, setText] = useState('');
+  const [stance, setStance] = useState<Side | null>(null);
   const [sending, setSending] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!market) return;
-    const trimmed = commentText.trim();
-    if (!trimmed || sending) return;
+    if (!market || !text.trim() || sending) return;
     setSending(true);
-    await onAddComment(market.id, trimmed, stance);
-    setCommentText('');
+    const ok = await onAddComment(market.id, text.trim(), stance);
     setSending(false);
+    if (ok) setText('');
   };
 
   return (
@@ -49,7 +43,7 @@ export default function CommentDrawer({
           transition={{duration: 0.16}}
           role="dialog"
           aria-modal="true"
-          aria-label={`Live comments for ${market.handle}`}
+          aria-label={`Comments on ${market.creatorHandle}`}
           onClick={onClose}
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm"
         >
@@ -61,132 +55,103 @@ export default function CommentDrawer({
             onClick={(e) => e.stopPropagation()}
             className="flex w-full max-w-lg h-[72dvh] flex-col rounded-t-3xl border-t border-x border-white/15 bg-zinc-950 shadow-2xl overflow-hidden"
           >
-            {/* Slide-up grab handle */}
-            <div
-              aria-hidden="true"
-              className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-zinc-700 shrink-0"
-            />
-
-            {/* Drawer Header */}
+            <div aria-hidden="true" className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-zinc-700 shrink-0" />
             <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3.5">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 text-xs font-semibold text-zinc-400">
-                  <MessageCircle
-                    className="h-3.5 w-3.5 text-[#CCFF00]"
-                    aria-hidden="true"
-                  />
-                  <span>Live Comments · {market.comments.length}</span>
+                  <MessageCircle className="h-3.5 w-3.5 text-[#CCFF00]" aria-hidden="true" />
+                  <span>Comments · {comments.length}</span>
                 </div>
-                <h2 className="mt-0.5 truncate font-display text-sm font-bold text-zinc-100">
-                  {market.handle} — {market.question}
-                </h2>
+                <h2 className="mt-0.5 truncate font-display text-sm font-bold text-zinc-100">{market.question}</h2>
               </div>
-
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close comment drawer"
+                aria-label="Close comments"
                 className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:text-white cursor-pointer"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
-            {/* Live Comments Stream */}
             <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-              {market.comments.length === 0 ? (
-                <p className="py-12 text-center text-sm text-zinc-500">
-                  No comments yet. Drop the first take below.
-                </p>
+              {comments.length === 0 ? (
+                <p className="py-12 text-center text-sm text-zinc-500">No comments yet. Drop the first take.</p>
               ) : (
-                market.comments.map((comment) => (
-                  <div
-                    key={comment.id}
-                    className="border-b border-white/5 pb-3.5 last:border-none"
-                  >
+                comments.map((c) => (
+                  <div key={c.id} className="border-b border-white/5 pb-3.5 last:border-none">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-zinc-100">
-                          {comment.handle}
-                        </span>
-                        {comment.stance && (
-                          <span
-                            className={`font-mono font-bold ${
-                              comment.stance === 'YES'
-                                ? 'text-[#CCFF00]'
-                                : 'text-[#EF4444]'
-                            }`}
-                          >
-                            {comment.stance}
+                        <span className="font-semibold text-zinc-100">{c.handle}</span>
+                        {c.stance && (
+                          <span className={`font-mono font-bold ${c.stance === 'YES' ? 'text-[#CCFF00]' : 'text-[#EF4444]'}`}>
+                            {c.stance}
                           </span>
                         )}
                       </div>
-                      <span className="text-zinc-500">{comment.timeAgo}</span>
+                      <span className="text-zinc-500">{formatTimeAgo(c.createdAt, now)}</span>
                     </div>
-                    <p className="mt-1.5 text-sm leading-relaxed text-zinc-200">
-                      {comment.text}
-                    </p>
+                    <p className="mt-1.5 text-sm leading-relaxed text-zinc-200">{c.text}</p>
                   </div>
                 ))
               )}
             </div>
 
-            {/* Live Comment Composer */}
-            <form
-              onSubmit={handleSubmit}
-              className="border-t border-white/10 bg-zinc-950 p-4 space-y-2.5"
-            >
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-zinc-400">
-                  Commenting as{' '}
-                  <strong className="text-zinc-200">{userHandle}</strong>
-                </span>
-                <div className="flex items-center gap-1">
+            {me.signedIn ? (
+              <form onSubmit={submit} className="border-t border-white/10 bg-zinc-950 p-4 space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-zinc-400">
+                    Commenting as <strong className="text-zinc-200">{me.handle}</strong>
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {(['YES', 'NO'] as const).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setStance(stance === s ? null : s)}
+                        className={`min-h-[28px] rounded-lg px-2.5 text-[11px] font-bold cursor-pointer ${
+                          stance === s
+                            ? s === 'YES'
+                              ? 'bg-[#CCFF00] text-zinc-950'
+                              : 'bg-[#EF4444] text-zinc-950'
+                            : 'bg-zinc-900 text-zinc-400 border border-white/10'
+                        }`}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    maxLength={280}
+                    placeholder="Drop a take..."
+                    className="min-h-[44px] flex-1 rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
+                  />
                   <button
-                    type="button"
-                    onClick={() =>
-                      setStance(stance === 'YES' ? undefined : 'YES')
-                    }
-                    className={`min-h-[28px] rounded-lg px-2.5 text-[11px] font-bold cursor-pointer ${
-                      stance === 'YES'
-                        ? 'bg-[#CCFF00] text-zinc-950'
-                        : 'bg-zinc-900 text-zinc-400 border border-white/10'
-                    }`}
+                    type="submit"
+                    disabled={!text.trim() || sending}
+                    aria-label="Send comment"
+                    className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-[#CCFF00] text-zinc-950 hover:bg-[#D9FF33] disabled:opacity-40 cursor-pointer"
                   >
-                    YES
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStance(stance === 'NO' ? undefined : 'NO')}
-                    className={`min-h-[28px] rounded-lg px-2.5 text-[11px] font-bold cursor-pointer ${
-                      stance === 'NO'
-                        ? 'bg-[#EF4444] text-zinc-950'
-                        : 'bg-zinc-900 text-zinc-400 border border-white/10'
-                    }`}
-                  >
-                    NO
+                    <Send className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
-              </div>
-
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
-                  placeholder="Drop a live take..."
-                  className="min-h-[44px] flex-1 rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
-                />
+              </form>
+            ) : (
+              <div className="border-t border-white/10 p-4">
                 <button
-                  type="submit"
-                  disabled={!commentText.trim() || sending}
-                  aria-label="Send comment"
-                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-[#CCFF00] text-zinc-950 hover:bg-[#D9FF33] disabled:opacity-40 cursor-pointer"
+                  type="button"
+                  onClick={onSignIn}
+                  className="min-h-[44px] w-full rounded-xl bg-[#CCFF00] text-sm font-bold text-zinc-950 cursor-pointer"
                 >
-                  <Send className="h-4 w-4" aria-hidden="true" />
+                  Sign in to comment
                 </button>
               </div>
-            </form>
+            )}
           </motion.div>
         </motion.div>
       )}

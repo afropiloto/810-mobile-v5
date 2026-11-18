@@ -1,542 +1,236 @@
 'use client';
 
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {
-  ChevronDown,
-  ChevronUp,
-  Coins,
-  Crown,
-  Flame,
-  LayoutGrid,
-  Sparkles,
-  Trophy,
-} from 'lucide-react';
+import {ChevronDown, ChevronUp, Crown, Flame, Gem, LayoutGrid, Trophy} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
-import {INITIAL_MARKETS, INITIAL_USER_BIDS} from '@/lib/initial-markets';
-import type {
-  AttentionMarket,
-  BidSide,
-  CoinType,
-  MarketCategory,
-  PrivySession,
-  UserBid,
-} from '@/lib/parimutuel';
-import {formatCoinAmount} from '@/lib/parimutuel';
+import {useDataSource} from '@/lib/view/source';
+import type {CommentView, LeaderboardView, MarketView, MeView, PositionView, Side} from '@/lib/view/types';
 import BidSlipPanel from './BidSlipPanel';
 import CommentDrawer from './CommentDrawer';
-import CreatorClaimModal from './CreatorClaimModal';
 import LeaderboardDrawer, {type LeaderboardTab} from './LeaderboardDrawer';
 import MarketsDirectoryView from './MarketsDirectoryView';
 import My810sView from './My810sView';
 import PostMarketCard from './PostMarketCard';
-import PrivyLoginModal from './PrivyLoginModal';
 import QuickLockInDrawer from './QuickLockInDrawer';
 import TopHeader, {type AppView} from './TopHeader';
 
-const FEED_CATEGORIES: MarketCategory[] = [
-  'All',
-  'Trending Culture',
-  'Off The Clock',
-  'Wellness',
-  'Flag Football',
-  'Athletes',
-  'NIL',
-  'Creators',
-  'Events',
-  'Brands',
-];
+const GUEST: MeView = {
+  signedIn: false,
+  handle: null,
+  gemsDisplay: '0',
+  gemsMicro: '0',
+  daily: {available: false, streak: 0, nextAmountDisplay: '0'},
+};
 
+/**
+ * App shell: owns state and talks to the data source. Every screen it renders is
+ * presentational, so the same screens work with any DataSource.
+ */
 export default function AttentionMarketsApp() {
-  const [markets, setMarkets] = useState<AttentionMarket[]>(INITIAL_MARKETS);
+  const source = useDataSource();
+
+  const [markets, setMarkets] = useState<MarketView[]>([]);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [me, setMe] = useState<MeView>(GUEST);
+  const [positions, setPositions] = useState<PositionView[]>([]);
+  const [board, setBoard] = useState<LeaderboardView>({top: [], bottom: []});
+
   const [activeView, setActiveView] = useState<AppView>('feed');
-  const [selectedCategory, setSelectedCategory] =
-    useState<MarketCategory>('All');
-  const [activeCoin, setActiveCoin] = useState<CoinType>('SC');
+  const [category, setCategory] = useState('All');
+  const [activeMarketId, setActiveMarketId] = useState<string | null>(null);
+  const [selectedSide, setSelectedSide] = useState<Side>('YES');
 
-  const [scBalance, setScBalance] = useState<number>(25);
-  const [ccBalance, setCcBalance] = useState<number>(2500);
-  const [dailyClaimed, setDailyClaimed] = useState<boolean>(false);
-
-  const [privySession, setPrivySession] = useState<PrivySession | null>(null);
-  const [privyModalOpen, setPrivyModalOpen] = useState<boolean>(false);
-
-  const [activeMarketId, setActiveMarketId] = useState<string>(
-    INITIAL_MARKETS[0].id
-  );
-  const [selectedSide, setSelectedSide] = useState<BidSide>('YES');
-  const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
-  const [userBids, setUserBids] = useState<UserBid[]>(INITIAL_USER_BIDS);
-
-  const [mobileSheetOpen, setMobileSheetOpen] = useState<boolean>(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [commentMarketId, setCommentMarketId] = useState<string | null>(null);
-  const [claimMarketId, setClaimMarketId] = useState<string | null>(null);
-  const [leaderboardOpen, setLeaderboardOpen] = useState<boolean>(false);
-  const [leaderboardTab, setLeaderboardTab] =
-    useState<LeaderboardTab>('leaderboard');
-  const [toastText, setToastText] = useState<string | null>(null);
+  const [comments, setComments] = useState<CommentView[]>([]);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [leaderboardTab, setLeaderboardTab] = useState<LeaderboardTab>('leaderboard');
+  const [toast, setToast] = useState<string | null>(null);
 
-  const feedContainerRef = useRef<HTMLDivElement | null>(null);
+  const feedRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
-  const showToast = useCallback((msg: string) => {
-    setToastText(msg);
-  }, []);
+  // ---------- data ----------
 
-  const openLeaderboardWithTab = (tab: LeaderboardTab) => {
+  const refreshMarkets = useCallback(async () => {
+    try {
+      setMarkets(await source.listMarkets());
+      setLoadState('ready');
+    } catch {
+      setLoadState((s) => (s === 'ready' ? s : 'error'));
+    }
+  }, [source]);
+
+  const refreshMe = useCallback(async () => {
+    const [nextMe, nextPositions] = await Promise.all([
+      source.getMe().catch(() => GUEST),
+      source.listPositions().catch(() => [] as PositionView[]),
+    ]);
+    setMe(nextMe);
+    setPositions(nextPositions);
+  }, [source]);
+
+  useEffect(() => {
+    // Initial load plus polling; the first refresh runs on the next tick, not during render.
+    const first = setTimeout(() => {
+      refreshMarkets();
+      refreshMe();
+    }, 0);
+    const t = setInterval(refreshMarkets, source.refreshMs);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+    };
+  }, [refreshMarkets, refreshMe, source.refreshMs]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3200);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // ---------- derived ----------
+
+  const categories = useMemo(() => {
+    const set = new Set(markets.map((m) => m.category).filter((c): c is string => !!c));
+    return ['All', ...[...set].sort()];
+  }, [markets]);
+
+  const feed = useMemo(
+    () => markets.filter((m) => category === 'All' || m.category === category),
+    [markets, category]
+  );
+
+  const activeMarket = feed.find((m) => m.id === activeMarketId) ?? feed[0] ?? null;
+  const feedIndex = Math.max(0, feed.findIndex((m) => m.id === activeMarket?.id));
+  const commentMarket = markets.find((m) => m.id === commentMarketId) ?? null;
+
+  // ---------- actions ----------
+
+  const signIn = async () => {
+    const res = await source.signIn();
+    setToast(res.message);
+    if (res.ok) {
+      setMe(res.data);
+      refreshMe();
+    }
+  };
+
+  const placeStake = async (side: Side, amount: string) => {
+    if (!activeMarket) return {ok: false, message: 'No market selected.'};
+    const res = await source.placeStake({marketId: activeMarket.id, side, amount});
+    if (res.ok) {
+      setMe(res.data.me);
+      setMarkets((prev) => prev.map((m) => (m.id === res.data.market.id ? res.data.market : m)));
+      setToast(res.message);
+      source.listPositions().then(setPositions).catch(() => {});
+    }
+    return res;
+  };
+
+  const claimDaily = async () => {
+    const res = await source.claimDaily();
+    setToast(res.message);
+    if (res.ok) setMe(res.data);
+  };
+
+  const openLeaderboard = (tab: LeaderboardTab) => {
     setLeaderboardTab(tab);
     setLeaderboardOpen(true);
+    source.getLeaderboard().then(setBoard).catch(() => {});
   };
 
-  useEffect(() => {
-    if (!toastText) return;
-    const t = setTimeout(() => setToastText(null), 3200);
-    return () => clearTimeout(t);
-  }, [toastText]);
-
-  // Connect to Creator Socket SSE stream + initial backend state
-  useEffect(() => {
-    const es = new EventSource('/api/creator-socket');
-
-    es.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.type === 'snapshot') {
-          setMarkets(data.markets);
-          setUserBids(data.bids);
-          if (data.session) {
-            setPrivySession(data.session);
-          }
-          if (data.account) {
-            setScBalance(data.account.scBalance);
-            setCcBalance(data.account.ccBalance);
-            setDailyClaimed(data.account.dailyClaimed);
-          }
-        } else if (
-          data.type === 'market_update' ||
-          data.type === 'creator_claim_update'
-        ) {
-          setMarkets((prev) =>
-            prev.map((m) => (m.id === data.market.id ? data.market : m))
-          );
-        } else if (data.type === 'new_comment') {
-          setMarkets((prev) =>
-            prev.map((m) => {
-              if (m.id !== data.marketId) return m;
-              if (m.comments.some((c) => c.id === data.comment.id)) return m;
-              return {...m, comments: [data.comment, ...m.comments]};
-            })
-          );
-        } else if (data.type === 'social_sync') {
-          setMarkets((prev) =>
-            prev.map((m) =>
-              m.id === data.marketId
-                ? {
-                    ...m,
-                    currentMetricValue: data.currentMetricValue,
-                    likesCount: data.likesCount,
-                  }
-                : m
-            )
-          );
-        }
-      } catch {
-        // Ignore malformed socket frames
+  const openComments = source.comments
+    ? (marketId: string) => {
+        setCommentMarketId(marketId);
+        setComments([]);
+        source.comments!.list(marketId).then(setComments).catch(() => {});
       }
-    };
+    : undefined;
 
-    return () => {
-      es.close();
-    };
-  }, []);
-
-  // Local 1-second smooth countdown display tick
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setMarkets((prev) =>
-        prev.map((m) =>
-          m.status === 'LIVE' && m.closesInSeconds > 0
-            ? {...m, closesInSeconds: m.closesInSeconds - 1}
-            : m
-        )
-      );
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const filteredMarkets = useMemo(() => {
-    return markets.filter((m) => {
-      if (selectedCategory === 'All') return true;
-      if (selectedCategory === 'Off The Clock') {
-        return m.category === 'Off The Clock' || m.isOffTheClock;
-      }
-      return (
-        m.category === selectedCategory || m.subCategory === selectedCategory
-      );
-    });
-  }, [markets, selectedCategory]);
-
-  const activeMarket = useMemo(() => {
-    return (
-      filteredMarkets.find((m) => m.id === activeMarketId) ??
-      filteredMarkets[0] ??
-      markets[0]
-    );
-  }, [filteredMarkets, activeMarketId, markets]);
-
-  const commentDrawerMarket = useMemo(() => {
-    if (!commentMarketId) return null;
-    return markets.find((m) => m.id === commentMarketId) ?? null;
-  }, [markets, commentMarketId]);
-
-  const claimDrawerMarket = useMemo(() => {
-    if (!claimMarketId) return null;
-    return markets.find((m) => m.id === claimMarketId) ?? null;
-  }, [markets, claimMarketId]);
-
-  const handleFeedScroll = useCallback(() => {
-    const container = feedContainerRef.current;
-    if (!container) return;
-    const scrollTop = container.scrollTop;
-    const height = container.clientHeight;
-    if (height <= 0) return;
-
-    const index = Math.round(scrollTop / height);
-    const target = filteredMarkets[index];
-    if (target && target.id !== activeMarketId) {
-      setActiveMarketId(target.id);
+  const addComment = async (marketId: string, text: string, stance: Side | null) => {
+    if (!source.comments) return false;
+    const res = await source.comments.add(marketId, text, stance);
+    if (!res.ok) {
+      setToast(res.message);
+      return false;
     }
-  }, [filteredMarkets, activeMarketId]);
-
-  const scrollToMarketIndex = useCallback(
-    (index: number) => {
-      const target = filteredMarkets[index];
-      if (!target) return;
-      setActiveMarketId(target.id);
-      const el = cardRefs.current[target.id];
-      if (el) {
-        el.scrollIntoView({behavior: 'smooth', block: 'start'});
-      }
-    },
-    [filteredMarkets]
-  );
-
-  // Keyboard Up/Down support on desktop feed
-  useEffect(() => {
-    if (
-      activeView !== 'feed' ||
-      leaderboardOpen ||
-      privyModalOpen ||
-      commentMarketId !== null ||
-      claimMarketId !== null ||
-      mobileSheetOpen
-    ) {
-      return;
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      const currentIdx = filteredMarkets.findIndex(
-        (m) => m.id === activeMarket?.id
-      );
-      if (e.key === 'ArrowDown' && currentIdx < filteredMarkets.length - 1) {
-        e.preventDefault();
-        scrollToMarketIndex(currentIdx + 1);
-      } else if (e.key === 'ArrowUp' && currentIdx > 0) {
-        e.preventDefault();
-        scrollToMarketIndex(currentIdx - 1);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    activeView,
-    leaderboardOpen,
-    privyModalOpen,
-    commentMarketId,
-    claimMarketId,
-    mobileSheetOpen,
-    filteredMarkets,
-    activeMarket,
-    scrollToMarketIndex,
-  ]);
-
-  const handleToggleLike = async (marketId: string) => {
-    const nextLiked = !likedIds[marketId];
-    setLikedIds((prev) => ({...prev, [marketId]: nextLiked}));
-
-    try {
-      const res = await fetch('/api/social/metrics', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          marketId,
-          action: 'like',
-          likesDelta: nextLiked ? 1 : -1,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.market) {
-        setMarkets((prev) =>
-          prev.map((m) => (m.id === marketId ? data.market : m))
-        );
-      }
-    } catch {
-      // Non-fatal UI sync fallback
-    }
+    setComments((prev) => [res.data, ...prev]);
+    return true;
   };
 
-  const handleSelectBidFromCard = (
-    marketId: string,
-    side: BidSide,
-    source: 'tap' | 'swipe' = 'tap'
-  ) => {
+  const selectSide = (marketId: string, side: Side, how: 'tap' | 'swipe') => {
     setActiveMarketId(marketId);
     setSelectedSide(side);
-    if (source === 'swipe') {
-      showToast(
-        side === 'YES'
-          ? 'Swiped left · lockIn YES selected'
-          : 'Swiped right · lockIn NO selected'
-      );
-    }
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      setMobileSheetOpen(true);
-    }
+    if (how === 'swipe') setToast(`Swiped · lockIn ${side} selected`);
+    if (window.innerWidth < 1024) setSheetOpen(true);
   };
 
-  const handleOpenComments = (marketId: string) => {
-    setActiveMarketId(marketId);
-    setCommentMarketId(marketId);
+  const scrollToIndex = useCallback(
+    (i: number) => {
+      const target = feed[i];
+      if (!target) return;
+      setActiveMarketId(target.id);
+      cardRefs.current[target.id]?.scrollIntoView({behavior: 'smooth', block: 'start'});
+    },
+    [feed]
+  );
+
+  const onFeedScroll = () => {
+    const el = feedRef.current;
+    if (!el || el.clientHeight <= 0) return;
+    const target = feed[Math.round(el.scrollTop / el.clientHeight)];
+    if (target && target.id !== activeMarketId) setActiveMarketId(target.id);
   };
 
-  const handleOpenCreatorClaim = (marketId: string) => {
-    setActiveMarketId(marketId);
-    setClaimMarketId(marketId);
-  };
-
-  const handleNotifyCreator = async (marketId: string) => {
-    try {
-      const res = await fetch('/api/creator-claim', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({marketId, action: 'notify'}),
-      });
-      const data = await res.json();
-      if (res.ok && data.market) {
-        setMarkets((prev) =>
-          prev.map((m) => (m.id === marketId ? data.market : m))
-        );
-        showToast(`Sent claim link notification to ${data.market.handle}`);
-      }
-    } catch {
-      showToast('Failed to notify creator.');
-    }
-  };
-
-  const handleAddComment = async (
-    marketId: string,
-    text: string,
-    stance?: BidSide
-  ) => {
-    const handle = privySession?.handle ?? '@guest.810';
-    try {
-      const res = await fetch('/api/comments', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({marketId, handle, text, stance}),
-      });
-      const data = await res.json();
-      if (res.ok && data.market) {
-        setMarkets((prev) =>
-          prev.map((m) => (m.id === marketId ? data.market : m))
-        );
-      }
-    } catch {
-      showToast('Could not post comment.');
-    }
-  };
-
-  const handlePlaceBid = async (
-    marketId: string,
-    side: BidSide,
-    amount: number,
-    coin: CoinType
-  ): Promise<{ok: boolean; message: string}> => {
-    if (!privySession) {
-      setPrivyModalOpen(true);
-      return {ok: false, message: 'Sign in with Privy to lockIn.'};
-    }
-
-    try {
-      const res = await fetch('/api/bids', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          marketId,
-          side,
-          amount,
-          coin,
-          handle: privySession.handle,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        return {ok: false, message: data.error || 'lockIn rejected.'};
-      }
-
-      setScBalance(data.account.scBalance);
-      setCcBalance(data.account.ccBalance);
-      setMarkets((prev) =>
-        prev.map((m) => (m.id === marketId ? data.market : m))
-      );
-      setUserBids((prev) => [data.bid, ...prev]);
-
-      showToast(
-        `lockIn confirmed: ${formatCoinAmount(amount, coin)} on ${side} (${data.quote.projectedMult.toFixed(2)}x)`
-      );
-
-      return {
-        ok: true,
-        message: `lockIn confirmed: ${formatCoinAmount(amount, coin)} on ${side}. Est. payout ${formatCoinAmount(data.quote.projectedPayout, coin)}.`,
-      };
-    } catch {
-      return {ok: false, message: 'Network error submitting lockIn.'};
-    }
-  };
-
-  const handleSettleMarket = async (marketId: string, winningSide: BidSide) => {
-    try {
-      const res = await fetch('/api/markets/settle', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({marketId, winningSide}),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        showToast(data.error || 'Could not settle market.');
-        return;
-      }
-
-      setMarkets((prev) =>
-        prev.map((m) => (m.id === marketId ? data.market : m))
-      );
-      setUserBids(data.bids);
-      setScBalance(data.account.scBalance);
-      setCcBalance(data.account.ccBalance);
-
-      if (data.scWonTotal > 0 || data.ccWonTotal > 0) {
-        showToast(
-          `Settled ${winningSide} — Won ${
-            data.scWonTotal > 0 ? formatCoinAmount(data.scWonTotal, 'SC') : ''
-          } ${data.ccWonTotal > 0 ? formatCoinAmount(data.ccWonTotal, 'CC') : ''}`
-        );
-      } else {
-        showToast(`${data.market.handle} settled ${winningSide}.`);
-      }
-    } catch {
-      showToast('Network error settling market.');
-    }
-  };
-
-  const handleClaimDailyDrop = async () => {
-    if (dailyClaimed) return;
-    try {
-      const res = await fetch('/api/amoe', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({type: 'daily'}),
-      });
-      const data = await res.json();
-      if (res.ok && data.ok) {
-        setDailyClaimed(true);
-        setScBalance(data.account.scBalance);
-        setCcBalance(data.account.ccBalance);
-        showToast('Daily AMOE Drop claimed: +5.00 SC & +500 CC');
-      }
-    } catch {
-      showToast('Failed to claim daily AMOE.');
-    }
-  };
-
-  const handleSubmitDigitalAmoe = async (
-    emailOrHandle: string
-  ): Promise<{ok: boolean; code: string}> => {
-    try {
-      const res = await fetch('/api/amoe', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({type: 'digital', emailOrHandle}),
-      });
-      const data = await res.json();
-      if (res.ok && data.ok) {
-        setScBalance(data.account.scBalance);
-        showToast(`Credited +10.00 SC via AMOE (${emailOrHandle})`);
-        return {ok: true, code: data.code};
-      }
-    } catch {
-      // fallthrough
-    }
-    return {ok: false, code: ''};
-  };
-
-  const handleClaimCreatorPack = async (
-    packName: string,
-    ccGain: number,
-    scBonus: number
-  ) => {
-    try {
-      const res = await fetch('/api/amoe', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({type: 'pack', ccGain, scBonus}),
-      });
-      const data = await res.json();
-      if (res.ok && data.ok) {
-        setScBalance(data.account.scBalance);
-        setCcBalance(data.account.ccBalance);
-        showToast(
-          `${packName}: +${ccGain.toLocaleString()} CC & +${scBonus} Free SC`
-        );
-      }
-    } catch {
-      showToast('Failed to apply creator pack.');
-    }
-  };
-
-  const handleJumpToMarket = (marketId: string) => {
-    setSelectedCategory('All');
+  const jumpToMarket = (marketId: string) => {
+    setCategory('All');
     setActiveMarketId(marketId);
     setActiveView('feed');
-    setTimeout(() => {
-      const el = cardRefs.current[marketId];
-      if (el) {
-        el.scrollIntoView({behavior: 'smooth', block: 'start'});
-      }
-    }, 60);
+    setTimeout(() => cardRefs.current[marketId]?.scrollIntoView({behavior: 'smooth', block: 'start'}), 60);
   };
 
-  const currentFeedIndex = Math.max(
-    0,
-    filteredMarkets.findIndex((m) => m.id === activeMarket?.id)
-  );
+  const pickCategory = (cat: string) => {
+    setCategory(cat);
+    if (feedRef.current) feedRef.current.scrollTop = 0;
+  };
+
+  const overlayOpen = leaderboardOpen || commentMarketId !== null || sheetOpen;
+  useEffect(() => {
+    if (activeView !== 'feed' || overlayOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowDown' && feedIndex < feed.length - 1) {
+        e.preventDefault();
+        scrollToIndex(feedIndex + 1);
+      } else if (e.key === 'ArrowUp' && feedIndex > 0) {
+        e.preventDefault();
+        scrollToIndex(feedIndex - 1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeView, overlayOpen, feedIndex, feed.length, scrollToIndex]);
+
+  // ---------- render ----------
+
+  const tabButton = (active: boolean) =>
+    `flex min-h-[44px] flex-col items-center justify-center gap-0.5 ${active ? 'text-[#CCFF00]' : 'text-zinc-400'}`;
 
   return (
     <div className="min-h-dvh bg-zinc-950 text-zinc-50 flex flex-col">
       <TopHeader
         activeView={activeView}
         onChangeView={setActiveView}
-        activeCoin={activeCoin}
-        onToggleCoin={setActiveCoin}
-        scBalance={scBalance}
-        ccBalance={ccBalance}
-        privySession={privySession}
-        onOpenLeaderboard={() => openLeaderboardWithTab('leaderboard')}
-        onOpenPrivyLogin={() => setPrivyModalOpen(true)}
+        me={me}
+        onOpenLeaderboard={() => openLeaderboard('leaderboard')}
+        onOpenWallet={() => openLeaderboard('daily')}
+        onSignIn={signIn}
       />
 
-      {/* Live Inline Toast */}
       <AnimatePresence>
-        {toastText && (
+        {toast && (
           <motion.div
             initial={{opacity: 0, y: -12}}
             animate={{opacity: 1, y: 0}}
@@ -545,187 +239,135 @@ export default function AttentionMarketsApp() {
             role="status"
             className="fixed top-14 lg:top-20 left-1/2 -translate-x-1/2 z-50 rounded-xl border border-[#CCFF00]/40 bg-zinc-900/95 backdrop-blur-md px-4 py-2.5 text-xs font-semibold text-[#CCFF00] shadow-xl whitespace-nowrap"
           >
-            {toastText}
+            {toast}
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Main Content */}
       {activeView === 'markets' && (
         <MarketsDirectoryView
           markets={markets}
-          activeCoin={activeCoin}
-          selectedCategory={selectedCategory}
-          onSelectCategory={setSelectedCategory}
-          onOpenInFeed={handleJumpToMarket}
+          categories={categories}
+          selectedCategory={category}
+          onSelectCategory={setCategory}
+          onOpenInFeed={jumpToMarket}
         />
       )}
 
       {activeView === 'my810s' && (
-        <My810sView
-          bids={userBids}
-          markets={markets}
-          onJumpToMarket={handleJumpToMarket}
-        />
+        <My810sView positions={positions} signedIn={me.signedIn} onSignIn={signIn} onJumpToMarket={jumpToMarket} />
       )}
 
       {activeView === 'feed' && (
         <main className="mx-auto w-full max-w-[1440px] flex-1 px-2 sm:px-4 lg:px-6 lg:py-5">
-          {/* Mobile Horizontal Category Strip */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2 px-1 lg:hidden">
-            {FEED_CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => {
-                  setSelectedCategory(cat);
-                  if (feedContainerRef.current) {
-                    feedContainerRef.current.scrollTop = 0;
-                  }
-                }}
-                className={`min-h-[34px] rounded-xl px-3 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  selectedCategory === cat
-                    ? 'bg-[#CCFF00] text-zinc-950'
-                    : 'bg-zinc-900 text-zinc-400 border border-white/10'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
+          {categories.length > 1 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2 px-1 lg:hidden">
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => pickCategory(cat)}
+                  className={`min-h-[34px] rounded-xl px-3 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    category === cat ? 'bg-[#CCFF00] text-zinc-950' : 'bg-zinc-900 text-zinc-400 border border-white/10'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          )}
 
-          {/* Desktop 3-Column Command Layout | Mobile Full-Bleed Vertical Reel */}
           <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_380px] lg:gap-8 items-start">
-            {/* Desktop Left Rail */}
             <aside className="hidden lg:flex flex-col gap-6 sticky top-20">
               <div className="space-y-3">
                 <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-zinc-50 [text-wrap:balance]">
                   Social attention, priced live.
                 </h1>
                 <p className="text-sm leading-relaxed text-zinc-400">
-                  Swipe trending culture, Wellness, Flag Football, Off The Clock
-                  athletes, NIL drops, and brands. Climb the Superfan
-                  Leaderboard.
+                  Will the post hit the number? Swipe, call YES or NO with free Gems, and climb the leaderboard.
                 </p>
               </div>
 
-              <div className="border-t border-white/10 pt-5 space-y-2">
-                <span className="block text-xs font-semibold text-zinc-400 mb-2">
-                  Channels
-                </span>
-                <div className="flex flex-col gap-1">
-                  {FEED_CATEGORIES.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => {
-                        setSelectedCategory(cat);
-                        if (feedContainerRef.current) {
-                          feedContainerRef.current.scrollTop = 0;
-                        }
-                      }}
-                      className={`flex min-h-[36px] items-center justify-between rounded-xl px-3.5 text-sm font-medium text-left transition-colors cursor-pointer ${
-                        selectedCategory === cat
-                          ? 'bg-zinc-900 text-[#CCFF00] border border-white/10 font-semibold'
-                          : 'text-zinc-400 hover:bg-zinc-900/50 hover:text-zinc-100'
-                      }`}
-                    >
-                      <span>{cat}</span>
-                      {(cat === 'Off The Clock' ||
-                        cat === 'Trending Culture') && (
-                        <Flame
-                          className="h-3.5 w-3.5 text-amber-400"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
-                  ))}
+              {categories.length > 1 && (
+                <div className="border-t border-white/10 pt-5 space-y-2">
+                  <span className="block text-xs font-semibold text-zinc-400 mb-2">Channels</span>
+                  <div className="flex flex-col gap-1">
+                    {categories.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => pickCategory(cat)}
+                        className={`flex min-h-[36px] items-center rounded-xl px-3.5 text-sm font-medium text-left transition-colors cursor-pointer ${
+                          category === cat
+                            ? 'bg-zinc-900 text-[#CCFF00] border border-white/10 font-semibold'
+                            : 'text-zinc-400 hover:bg-zinc-900/50 hover:text-zinc-100'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="rounded-2xl border border-white/10 bg-zinc-900/60 p-4 space-y-3">
                 <div className="flex items-center justify-between text-xs">
                   <button
                     type="button"
-                    onClick={() => openLeaderboardWithTab('leaderboard')}
+                    onClick={() => openLeaderboard('leaderboard')}
                     className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 hover:text-[#CCFF00] cursor-pointer"
                   >
-                    <Crown
-                      className="h-3.5 w-3.5 text-[#CCFF00]"
-                      aria-hidden="true"
-                    />
+                    <Crown className="h-3.5 w-3.5 text-[#CCFF00]" aria-hidden="true" />
                     <span>Leaderboard</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => openLeaderboardWithTab('amoe')}
+                    onClick={() => openLeaderboard('daily')}
                     className="font-semibold text-[#CCFF00] hover:underline cursor-pointer"
                   >
-                    Free AMOE
+                    {me.daily.available ? 'Claim daily Gems' : 'Daily Gems'}
                   </button>
                 </div>
-
-                <div className="space-y-2 text-xs font-mono tabular-nums">
-                  <button
-                    type="button"
-                    onClick={() => setActiveCoin('SC')}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 border transition-colors cursor-pointer ${
-                      activeCoin === 'SC'
-                        ? 'border-[#CCFF00]/50 bg-[#CCFF00]/10 text-[#CCFF00]'
-                        : 'border-white/5 bg-zinc-950/60 text-zinc-300'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1.5 font-sans font-semibold">
-                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                      Sweeps (SC)
-                    </span>
-                    <span className="font-bold">{scBalance.toFixed(2)}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveCoin('CC')}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 border transition-colors cursor-pointer ${
-                      activeCoin === 'CC'
-                        ? 'border-amber-400/50 bg-amber-400/10 text-amber-300'
-                        : 'border-white/5 bg-zinc-950/60 text-zinc-300'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1.5 font-sans font-semibold">
-                      <Coins className="h-3.5 w-3.5" aria-hidden="true" />
-                      Clout (CC)
-                    </span>
-                    <span className="font-bold">
-                      {Math.round(ccBalance).toLocaleString()}
-                    </span>
-                  </button>
+                <div className="flex items-center justify-between rounded-xl border border-[#CCFF00]/40 bg-[#CCFF00]/10 px-3 py-2 text-xs font-mono tabular-nums text-[#CCFF00]">
+                  <span className="inline-flex items-center gap-1.5 font-sans font-semibold">
+                    <Gem className="h-3.5 w-3.5" aria-hidden="true" />
+                    Gems
+                  </span>
+                  <span className="font-bold">{me.gemsDisplay}</span>
                 </div>
               </div>
             </aside>
 
-            {/* Center Stage: TikTok 9:16 Vertical Snap-Scroll Feed */}
             <div className="relative mx-auto w-full max-w-[440px]">
-              {filteredMarkets.length === 0 ? (
+              {feed.length === 0 ? (
                 <div className="flex h-[calc(100dvh-160px)] flex-col items-center justify-center rounded-3xl border border-white/10 bg-zinc-900/50 p-8 text-center">
                   <p className="font-display text-lg font-bold text-zinc-200">
-                    No posts in {selectedCategory}
+                    {loadState === 'loading'
+                      ? 'Loading markets...'
+                      : loadState === 'error'
+                        ? 'Markets are unavailable right now.'
+                        : markets.length === 0
+                          ? 'No markets are live yet.'
+                          : `No posts in ${category}`}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCategory('All')}
-                    className="mt-4 min-h-[44px] rounded-xl bg-[#CCFF00] px-4 text-xs font-bold text-zinc-950 cursor-pointer"
-                  >
-                    Show All Markets
-                  </button>
+                  {loadState === 'ready' && markets.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setCategory('All')}
+                      className="mt-4 min-h-[44px] rounded-xl bg-[#CCFF00] px-4 text-xs font-bold text-zinc-950 cursor-pointer"
+                    >
+                      Show all markets
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="relative">
                   <div
-                    ref={feedContainerRef}
-                    onScroll={handleFeedScroll}
+                    ref={feedRef}
+                    onScroll={onFeedScroll}
                     className="h-[calc(100dvh-164px)] lg:h-[calc(100dvh-112px)] max-h-[820px] w-full overflow-y-scroll snap-y snap-mandatory no-scrollbar rounded-2xl lg:rounded-3xl"
                   >
-                    {filteredMarkets.map((market) => (
+                    {feed.map((market) => (
                       <div
                         key={market.id}
                         ref={(el) => {
@@ -735,42 +377,31 @@ export default function AttentionMarketsApp() {
                       >
                         <PostMarketCard
                           market={market}
-                          activeCoin={activeCoin}
                           isActive={market.id === activeMarket?.id}
-                          isLiked={Boolean(likedIds[market.id])}
-                          onToggleLike={handleToggleLike}
-                          onSelectBid={handleSelectBidFromCard}
-                          onOpenComments={handleOpenComments}
-                          onOpenCreatorClaim={handleOpenCreatorClaim}
+                          onSelectSide={selectSide}
+                          onOpenComments={openComments}
                         />
                       </div>
                     ))}
                   </div>
 
-                  {/* Desktop Quick Up/Down Reel Steppers */}
                   <div className="hidden lg:flex flex-col gap-2 absolute -right-14 top-1/2 -translate-y-1/2">
                     <button
                       type="button"
-                      onClick={() =>
-                        scrollToMarketIndex(Math.max(0, currentFeedIndex - 1))
-                      }
-                      disabled={currentFeedIndex === 0}
+                      onClick={() => scrollToIndex(feedIndex - 1)}
+                      disabled={feedIndex === 0}
                       aria-label="Previous post"
                       className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-200 hover:border-white/30 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
                     >
                       <ChevronUp className="h-5 w-5" aria-hidden="true" />
                     </button>
                     <span className="text-center font-mono text-[11px] tabular-nums text-zinc-500">
-                      {currentFeedIndex + 1}/{filteredMarkets.length}
+                      {feedIndex + 1}/{feed.length}
                     </span>
                     <button
                       type="button"
-                      onClick={() =>
-                        scrollToMarketIndex(
-                          Math.min(filteredMarkets.length - 1, currentFeedIndex + 1)
-                        )
-                      }
-                      disabled={currentFeedIndex >= filteredMarkets.length - 1}
+                      onClick={() => scrollToIndex(feedIndex + 1)}
+                      disabled={feedIndex >= feed.length - 1}
                       aria-label="Next post"
                       className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-200 hover:border-white/30 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
                     >
@@ -781,182 +412,78 @@ export default function AttentionMarketsApp() {
               )}
             </div>
 
-            {/* Desktop Right Rail: Live Dynamic Parimutuel Bid Slip */}
             <aside className="hidden lg:block sticky top-20 rounded-3xl border border-white/10 bg-zinc-900/60 p-5">
-              {activeMarket && (
+              {activeMarket ? (
                 <BidSlipPanel
                   market={activeMarket}
                   selectedSide={selectedSide}
                   onChangeSide={setSelectedSide}
-                  activeCoin={activeCoin}
-                  onChangeCoin={setActiveCoin}
-                  scBalance={scBalance}
-                  ccBalance={ccBalance}
-                  privySession={privySession}
-                  onOpenPrivyLogin={() => setPrivyModalOpen(true)}
-                  onPlaceBid={handlePlaceBid}
-                  onSettleMarket={handleSettleMarket}
-                  onOpenWallet={() => openLeaderboardWithTab('amoe')}
+                  me={me}
+                  onSignIn={signIn}
+                  onPlaceStake={placeStake}
                 />
+              ) : (
+                <p className="text-sm text-zinc-400">Pick a market to lock in.</p>
               )}
             </aside>
           </div>
         </main>
       )}
 
-      {/* Mobile Bottom Tab Navigation (56px height, inside 15% sticky cap) */}
       <nav
         aria-label="Mobile navigation"
         className="fixed bottom-0 left-0 right-0 z-40 grid h-14 grid-cols-4 items-center border-t border-white/10 bg-zinc-950/90 backdrop-blur-md lg:hidden"
       >
-        <button
-          type="button"
-          onClick={() => setActiveView('feed')}
-          className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 ${
-            activeView === 'feed' ? 'text-[#CCFF00]' : 'text-zinc-400'
-          }`}
-        >
+        <button type="button" onClick={() => setActiveView('feed')} className={tabButton(activeView === 'feed')}>
           <Flame className="h-5 w-5" aria-hidden="true" />
           <span className="text-[10px] font-medium tracking-tight">For You</span>
         </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveView('markets')}
-          className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 ${
-            activeView === 'markets' ? 'text-[#CCFF00]' : 'text-zinc-400'
-          }`}
-        >
+        <button type="button" onClick={() => setActiveView('markets')} className={tabButton(activeView === 'markets')}>
           <LayoutGrid className="h-5 w-5" aria-hidden="true" />
           <span className="text-[10px] font-medium tracking-tight">Markets</span>
         </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveView('my810s')}
-          className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 ${
-            activeView === 'my810s' ? 'text-[#CCFF00]' : 'text-zinc-400'
-          }`}
-        >
+        <button type="button" onClick={() => setActiveView('my810s')} className={tabButton(activeView === 'my810s')}>
           <Trophy className="h-5 w-5" aria-hidden="true" />
-          <span className="text-[10px] font-medium tracking-tight">
-            My 810s
-          </span>
+          <span className="text-[10px] font-medium tracking-tight">My 810s</span>
         </button>
-
-        <button
-          type="button"
-          onClick={() => openLeaderboardWithTab('leaderboard')}
-          className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-[#CCFF00]"
-        >
+        <button type="button" onClick={() => openLeaderboard('leaderboard')} className={tabButton(false)}>
           <Crown className="h-5 w-5" aria-hidden="true" />
-          <span className="text-[10px] font-medium tracking-tight">
-            Leaderboard
-          </span>
+          <span className="text-[10px] font-medium tracking-tight">Leaderboard</span>
         </button>
       </nav>
 
-      {/* Compact Slide-Up Amount Drawer for Quick lockIn */}
       <QuickLockInDrawer
-        isOpen={mobileSheetOpen}
-        onClose={() => setMobileSheetOpen(false)}
-        market={activeMarket ?? null}
+        isOpen={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        market={activeMarket}
         selectedSide={selectedSide}
         onChangeSide={setSelectedSide}
-        activeCoin={activeCoin}
-        onChangeCoin={setActiveCoin}
-        scBalance={scBalance}
-        ccBalance={ccBalance}
-        privySession={privySession}
-        onOpenPrivyLogin={() => setPrivyModalOpen(true)}
-        onPlaceBid={handlePlaceBid}
-        onOpenFreeAmoe={() => openLeaderboardWithTab('amoe')}
+        me={me}
+        onSignIn={signIn}
+        onPlaceStake={placeStake}
       />
 
-      {/* Live Slide-Up Comment Drawer (Stays on Main Page) */}
-      <CommentDrawer
-        market={commentDrawerMarket}
-        isOpen={commentDrawerMarket !== null}
-        onClose={() => setCommentMarketId(null)}
-        userHandle={privySession?.handle ?? '@guest.810'}
-        onAddComment={handleAddComment}
-      />
+      {source.comments && (
+        <CommentDrawer
+          market={commentMarket}
+          comments={comments}
+          isOpen={commentMarket !== null}
+          onClose={() => setCommentMarketId(null)}
+          me={me}
+          onSignIn={signIn}
+          onAddComment={addComment}
+        />
+      )}
 
-      {/* Creator Pool Claim Link Modal */}
-      <CreatorClaimModal
-        market={claimDrawerMarket}
-        isOpen={claimDrawerMarket !== null}
-        onClose={() => setClaimMarketId(null)}
-        onNotifyCreator={handleNotifyCreator}
-      />
-
-      {/* Privy Social Login Modal */}
-      <PrivyLoginModal
-        isOpen={privyModalOpen}
-        onClose={() => setPrivyModalOpen(false)}
-        session={privySession}
-        onLoginSuccess={async (session) => {
-          try {
-            const res = await fetch('/api/auth/session', {
-              method: 'POST',
-              headers: {'Content-Type': 'application/json'},
-              body: JSON.stringify({
-                handle: session.handle,
-                provider: session.provider,
-                displayName: session.displayName,
-              }),
-            });
-            const data = await res.json();
-            if (res.ok && data.ok) {
-              setPrivySession(data.session);
-              setScBalance(data.account.scBalance);
-              setCcBalance(data.account.ccBalance);
-              setDailyClaimed(data.account.dailyClaimed);
-              setUserBids(data.bids);
-              showToast(
-                `Signed in via ${data.session.provider} as ${data.session.handle}`
-              );
-              return;
-            }
-          } catch {
-            // fallback
-          }
-          setPrivySession(session);
-          showToast(`Signed in via ${session.provider} as ${session.handle}`);
-        }}
-        onLogout={async () => {
-          try {
-            const res = await fetch('/api/auth/session', {method: 'DELETE'});
-            const data = await res.json();
-            if (res.ok && data.ok) {
-              setScBalance(data.account.scBalance);
-              setCcBalance(data.account.ccBalance);
-              setDailyClaimed(data.account.dailyClaimed);
-              setUserBids(data.bids);
-            }
-          } catch {
-            // ignore
-          }
-          setPrivySession(null);
-          showToast('Signed out.');
-        }}
-      />
-
-      {/* Gamified Superfan Leaderboard, Loserboard & Free AMOE Drawer */}
       <LeaderboardDrawer
         isOpen={leaderboardOpen}
         activeTab={leaderboardTab}
         onChangeTab={setLeaderboardTab}
         onClose={() => setLeaderboardOpen(false)}
-        scBalance={scBalance}
-        ccBalance={ccBalance}
-        dailyClaimed={dailyClaimed}
-        privySession={privySession}
-        onOpenPrivyLogin={() => setPrivyModalOpen(true)}
-        onClaimDailyDrop={handleClaimDailyDrop}
-        onSubmitDigitalAmoe={handleSubmitDigitalAmoe}
-        onClaimCreatorPack={handleClaimCreatorPack}
-        onSwitchActiveCoin={setActiveCoin}
+        board={board}
+        me={me}
+        onSignIn={signIn}
+        onClaimDaily={claimDaily}
       />
     </div>
   );

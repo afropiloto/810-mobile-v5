@@ -23,18 +23,18 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: '810 — Social Attention Markets',
   description:
-    'Gen-Z TikTok-style mobile attention markets with dynamic parimutuel binary bids across trending culture, athletes, NIL, creators, events, and brands.',
+    'Call YES or NO on whether a creator’s post hits the number. Play-money Gems, live parimutuel pools.',
   openGraph: {
     title: '810 — Social Attention Markets',
     description:
-      'Gen-Z TikTok-style mobile attention markets with dynamic parimutuel binary bids across trending culture, athletes, NIL, creators, events, and brands.',
+      'Call YES or NO on whether a creator’s post hits the number. Play-money Gems, live parimutuel pools.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
     title: '810 — Social Attention Markets',
     description:
-      'Gen-Z TikTok-style mobile attention markets with dynamic parimutuel binary bids across trending culture, athletes, NIL, creators, events, and brands.',
+      'Call YES or NO on whether a creator’s post hits the number. Play-money Gems, live parimutuel pools.',
   },
 };
 

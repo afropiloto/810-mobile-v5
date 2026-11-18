@@ -7,6 +7,10 @@ Two tracks run in parallel:
 | Investor demo | `demo` (frozen at `b719aa8`) | `810-mobile-v5.vercel.app` | Mock markets |
 | Real beta | `beta` → `main` | Separate Vercel project | Supabase Postgres, no mock data |
 
+Both builds render the **same screens** (`components/`), fed through one contract (`lib/view/types.ts`)
+by a `DataSource` (`lib/view/source.tsx`). The beta uses `lib/sources/api.ts`; the demo will use its own
+sample-data source on the `demo` branch. Design changes from AI Studio follow `docs/DESIGN_HANDOFF.md`.
+
 ## Rules that do not bend
 - `lib/engine/` is the **only** code that computes odds, quotes, fees, payouts and refunds.
   - Amounts are `bigint` micro-units (1 Gem = 1,000,000). Lint bans floats in the engine.
@@ -23,8 +27,8 @@ Two tracks run in parallel:
 1. Pool engine + property tests ✅
 2. Supabase schema and migrations ✅ (applied to `lee@810`, schema `lockin`; v3 tables in `public` untouched, cleanup review due Dec 9)
 3. Privy auth (bearer tokens, server-verified)
-4. API routes rewritten on DB + engine
-5. UI off mock data, CC → Gems
+4. API routes rewritten on DB + engine (remaining: `/api/me`, `/api/me/positions`, `/api/me/daily-claim`, `/api/stakes`, `/api/leaderboard`, all in the `lib/view` shapes)
+5. UI off mock data, CC → Gems ✅ (screens on the view contract; mock store, fake login and SC/CC removed; `GET /api/markets` live on DB)
 6. Admin: create / close / resolve / void, fee settings, audit log
 7. Cron close, daily Gems claim with streak
 8. Public `/api/v1` read API + MCP server (read tools first)

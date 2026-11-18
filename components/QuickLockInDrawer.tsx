@@ -1,121 +1,36 @@
 'use client';
 
-import {useState} from 'react';
-import {ArrowUpRight, LogIn, X} from 'lucide-react';
+import {X} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
-import type {
-  AttentionMarket,
-  BidSide,
-  CoinType,
-  PrivySession,
-} from '@/lib/parimutuel';
-import {calculateParimutuelQuote, formatCoinAmount} from '@/lib/parimutuel';
+import type {MarketView, MeView, Side} from '@/lib/view/types';
+import {multiplierLabel} from './MarketBits';
+import StakeForm, {type PlaceStake} from './StakeForm';
 
 interface QuickLockInDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  market: AttentionMarket | null;
-  selectedSide: BidSide;
-  onChangeSide: (side: BidSide) => void;
-  activeCoin: CoinType;
-  onChangeCoin: (coin: CoinType) => void;
-  scBalance: number;
-  ccBalance: number;
-  privySession: PrivySession | null;
-  onOpenPrivyLogin: () => void;
-  onPlaceBid: (
-    marketId: string,
-    side: BidSide,
-    amount: number,
-    coin: CoinType
-  ) => Promise<{ok: boolean; message: string}>;
-  onOpenFreeAmoe: () => void;
+  market: MarketView | null;
+  selectedSide: Side;
+  onChangeSide: (side: Side) => void;
+  me: MeView;
+  onSignIn: () => void;
+  onPlaceStake: PlaceStake;
 }
 
-const QUICK_AMOUNTS: Record<CoinType, number[]> = {
-  SC: [5, 25, 50, 100],
-  CC: [250, 1000, 2500, 5000],
-};
-
+/** Mobile slide-up sheet for entering a stake amount. */
 export default function QuickLockInDrawer({
   isOpen,
   onClose,
   market,
   selectedSide,
   onChangeSide,
-  activeCoin,
-  onChangeCoin,
-  scBalance,
-  ccBalance,
-  privySession,
-  onOpenPrivyLogin,
-  onPlaceBid,
-  onOpenFreeAmoe,
+  me,
+  onSignIn,
+  onPlaceStake,
 }: QuickLockInDrawerProps) {
-  const [stakeInput, setStakeInput] = useState<string>(
-    activeCoin === 'SC' ? '25' : '1000'
-  );
-  const [submitting, setSubmitting] = useState(false);
-  const [errorText, setErrorText] = useState<string | null>(null);
-
-  if (!market) return null;
-
-  const parsedStake = Math.max(0, Number(stakeInput) || 0);
-  const availableBalance = activeCoin === 'SC' ? scBalance : ccBalance;
-  const pool = market.pools[activeCoin];
-  const quote = calculateParimutuelQuote(
-    pool.yes,
-    pool.no,
-    selectedSide,
-    parsedStake
-  );
-
-  const handleCoinSwitch = (coin: CoinType) => {
-    onChangeCoin(coin);
-    setStakeInput(coin === 'SC' ? '25' : '1000');
-    setErrorText(null);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!privySession) {
-      onClose();
-      onOpenPrivyLogin();
-      return;
-    }
-    if (market.status === 'SETTLED') {
-      setErrorText('This market is already settled.');
-      return;
-    }
-    if (parsedStake <= 0) {
-      setErrorText('Enter an amount above zero.');
-      return;
-    }
-    if (parsedStake > availableBalance) {
-      setErrorText(`Not enough ${activeCoin}.`);
-      return;
-    }
-
-    setSubmitting(true);
-    setErrorText(null);
-    const res = await onPlaceBid(
-      market.id,
-      selectedSide,
-      parsedStake,
-      activeCoin
-    );
-    setSubmitting(false);
-
-    if (res.ok) {
-      onClose();
-    } else {
-      setErrorText(res.message);
-    }
-  };
-
   return (
     <AnimatePresence>
-      {isOpen && (
+      {isOpen && market && (
         <motion.div
           initial={{opacity: 0}}
           animate={{opacity: 1}}
@@ -135,173 +50,53 @@ export default function QuickLockInDrawer({
             aria-label="Quick lockIn amount"
             className="w-full max-w-[440px] rounded-t-3xl border-t border-x border-white/15 bg-zinc-950 px-4 pb-6 pt-2.5 shadow-2xl"
           >
-            <div
-              aria-hidden="true"
-              className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-700"
-            />
+            <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-700" />
 
-            {/* Top Strip: Side Toggle + Coin Toggle + Close */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1 rounded-xl bg-zinc-900 p-0.5 border border-white/10">
-                <button
-                  type="button"
-                  onClick={() => onChangeSide('YES')}
-                  className={`min-h-[34px] rounded-lg px-3 text-xs font-bold transition-colors cursor-pointer ${
-                    selectedSide === 'YES'
-                      ? 'bg-[#CCFF00] text-zinc-950'
-                      : 'text-zinc-400 hover:text-zinc-100'
-                  }`}
-                >
-                  YES {quote.currentYesMult.toFixed(2)}x
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeSide('NO')}
-                  className={`min-h-[34px] rounded-lg px-3 text-xs font-bold transition-colors cursor-pointer ${
-                    selectedSide === 'NO'
-                      ? 'bg-[#EF4444] text-zinc-950'
-                      : 'text-zinc-400 hover:text-zinc-100'
-                  }`}
-                >
-                  NO {quote.currentNoMult.toFixed(2)}x
-                </button>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <div className="flex items-center rounded-xl bg-zinc-900 p-0.5 border border-white/10">
+                {(['YES', 'NO'] as const).map((s) => (
                   <button
+                    key={s}
                     type="button"
-                    onClick={() => handleCoinSwitch('SC')}
-                    className={`min-h-[34px] rounded-lg px-2.5 text-xs font-mono font-bold transition-colors cursor-pointer ${
-                      activeCoin === 'SC'
-                        ? 'bg-[#CCFF00] text-zinc-950'
-                        : 'text-zinc-400'
+                    onClick={() => onChangeSide(s)}
+                    className={`min-h-[34px] rounded-lg px-3 text-xs font-bold transition-colors cursor-pointer ${
+                      selectedSide === s
+                        ? s === 'YES'
+                          ? 'bg-[#CCFF00] text-zinc-950'
+                          : 'bg-[#EF4444] text-zinc-950'
+                        : 'text-zinc-400 hover:text-zinc-100'
                     }`}
                   >
-                    SC
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleCoinSwitch('CC')}
-                    className={`min-h-[34px] rounded-lg px-2.5 text-xs font-mono font-bold transition-colors cursor-pointer ${
-                      activeCoin === 'CC'
-                        ? 'bg-amber-400 text-zinc-950'
-                        : 'text-zinc-400'
-                    }`}
-                  >
-                    CC
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Close amount drawer"
-                  className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-300"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-
-            <form onSubmit={handleSubmit} className="mt-3.5 space-y-3">
-              {/* Amount Presets + Custom Input */}
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <input
-                    type="number"
-                    min="1"
-                    step={activeCoin === 'SC' ? '1' : '50'}
-                    value={stakeInput}
-                    onChange={(e) => {
-                      setStakeInput(e.target.value);
-                      setErrorText(null);
-                    }}
-                    aria-label={`Amount in ${activeCoin}`}
-                    className="w-full min-h-[44px] rounded-xl border border-white/15 bg-zinc-900 px-3.5 pr-12 font-mono text-base font-bold tabular-nums text-zinc-50 focus:border-[#CCFF00] focus:outline-none"
-                  />
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-zinc-400">
-                    {activeCoin}
-                  </span>
-                </div>
-
-                <div className="text-right font-mono text-xs tabular-nums shrink-0">
-                  <div className="text-zinc-400">
-                    Bal {formatCoinAmount(availableBalance, activeCoin)}
-                  </div>
-                  <div className="font-bold text-[#CCFF00]">
-                    Est. {formatCoinAmount(quote.projectedPayout, activeCoin)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-4 gap-1.5">
-                {QUICK_AMOUNTS[activeCoin].map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => {
-                      setStakeInput(String(preset));
-                      setErrorText(null);
-                    }}
-                    className={`min-h-[36px] rounded-lg border text-xs font-mono font-bold tabular-nums transition-colors cursor-pointer ${
-                      parsedStake === preset
-                        ? 'border-[#CCFF00]/60 bg-[#CCFF00]/15 text-[#CCFF00]'
-                        : 'border-white/10 bg-zinc-900 text-zinc-300 hover:border-white/25'
-                    }`}
-                  >
-                    +{preset >= 1000 ? `${preset / 1000}K` : preset}
+                    {s} {multiplierLabel(s === 'YES' ? market.pool.yesMultiplier : market.pool.noMultiplier)}
                   </button>
                 ))}
               </div>
 
-              {errorText && (
-                <div className="flex items-center justify-between text-xs font-medium text-[#EF4444]">
-                  <span>{errorText}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenFreeAmoe();
-                    }}
-                    className="font-bold text-[#CCFF00] underline cursor-pointer"
-                  >
-                    Free AMOE
-                  </button>
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close amount drawer"
+                className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-300"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
 
-              {!privySession ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenPrivyLogin();
-                  }}
-                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#CCFF00] px-4 text-sm font-bold text-zinc-950 active:scale-[0.98] transition-all cursor-pointer"
-                >
-                  <LogIn className="h-4 w-4" aria-hidden="true" />
-                  <span>Sign in with Privy to lockIn</span>
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  disabled={market.status === 'SETTLED' || submitting}
-                  className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-all cursor-pointer disabled:opacity-45 active:scale-[0.98] ${
-                    selectedSide === 'YES'
-                      ? 'bg-[#CCFF00] text-zinc-950 hover:bg-[#D9FF33]'
-                      : 'bg-[#EF4444] text-zinc-950 hover:bg-[#F87171]'
-                  }`}
-                >
-                  <span>
-                    {submitting
-                      ? 'Locking in...'
-                      : `lockIn ${parsedStake || 0} ${activeCoin} on ${selectedSide}`}
-                  </span>
-                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
-            </form>
+            <div className="mt-3.5">
+              <StakeForm
+                key={`${market.id}-${selectedSide}`}
+                market={market}
+                side={selectedSide}
+                me={me}
+                onSignIn={() => {
+                  onClose();
+                  onSignIn();
+                }}
+                onPlaceStake={onPlaceStake}
+                onPlaced={onClose}
+                variant="sheet"
+              />
+            </div>
           </motion.div>
         </motion.div>
       )}

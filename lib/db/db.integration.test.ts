@@ -13,6 +13,7 @@ import {
   createMarket,
   createSql,
   getWallet,
+  listMarketViews,
   placeStake,
   postLedger,
   resolveMarket,
@@ -257,5 +258,31 @@ describe.skipIf(!url)('db integration', () => {
     await expect(createMarket(sql, draft({threshold: 5n, baselineValue: 10n}), null)).rejects.toMatchObject({
       code: 'VALIDATION',
     });
+  });
+
+  it('lists published markets in the screen contract shape', async () => {
+    const a = await fundedUser('va');
+    const b = await fundedUser('vb');
+    const {marketId, poolId} = await createMarket(sql, draft({category: 'Creators'}), null, {publish: true});
+    await createMarket(sql, draft({sourceUrl: 'https://www.tiktok.com/@creator/video/2'}), null); // draft: hidden
+    await placeStake(sql, {userId: a.id, poolId, side: 'YES', amount: coins(300n), idempotencyKey: 'v1'});
+    await placeStake(sql, {userId: b.id, poolId, side: 'NO', amount: coins(100n), idempotencyKey: 'v2'});
+    await sql`insert into metric_snapshots (market_id, value, source) values (${marketId}, 250000, 'test')`;
+
+    const views = await listMarketViews(sql);
+    expect(views).toHaveLength(1);
+    const [v] = views;
+    expect(JSON.parse(JSON.stringify(v))).toEqual(v); // plain JSON, no bigint
+    expect(v).toMatchObject({
+      id: marketId,
+      phase: 'OPEN',
+      category: 'Creators',
+      platformLabel: 'TikTok',
+      metric: {label: 'views', currentDisplay: '250K', targetDisplay: '1M', progressPct: 25},
+      pool: {totalDisplay: '400', yesPct: 75, noPct: 25, yesMultiplier: '1.33', noMultiplier: '4.00', stakeCount: 2},
+    });
+
+    await expireMarket(marketId);
+    expect((await listMarketViews(sql))[0].phase).toBe('LOCKED');
   });
 });
