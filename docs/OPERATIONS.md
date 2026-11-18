@@ -37,7 +37,7 @@ The console is at `/admin`.
    The question and resolution text are generated; there is no free-text title.
 2. **Publish** (or tick "publish immediately").
 3. **Record readings** while it runs, so cards show live progress.
-4. **Close** happens on its own at the close time. Stakes are refused from that second; the cron job tidies status every 5 minutes.
+4. **Close** happens on its own at the close time. Stakes are refused from that second; the daily cron job (and resolving) updates the stored status; nothing depends on it running often.
 5. **Resolve** after close: enter the final count and an https evidence link (screenshot or archive).
    The outcome is computed from the number. Pools with no bets, or bets on only one side, void and refund automatically.
 6. **Void** at any time if the post is removed, made private, or manipulated. Everyone is refunded, including any seed.
