@@ -77,12 +77,12 @@ export async function createMarket(
     const [m] = await tx<{id: string}[]>`
       insert into markets (status, platform, source_url, creator_handle, metric_key, threshold, baseline_value,
         question, criteria_text, category, media_url, opens_at, close_at, resolve_by,
-        market_creator_account, post_creator_account, created_by)
+        market_creator_account, post_creator_account, created_by, draft_notes)
       values (${opts.publish ? 'published' : 'draft'}, ${draft.platform}, ${draft.sourceUrl}, ${draft.creatorHandle},
         ${draft.metricKey}, ${draft.threshold}, ${draft.baselineValue},
         ${buildQuestion(draft, opts.timeZone)}, ${buildCriteria(draft, opts.timeZone)},
         ${draft.category ?? null}, ${draft.mediaUrl ?? null}, ${draft.opensAt}, ${draft.closeAt}, ${draft.resolveBy},
-        ${draft.marketCreatorAccount ?? null}, ${draft.postCreatorAccount ?? null}, ${actorId})
+        ${draft.marketCreatorAccount ?? null}, ${draft.postCreatorAccount ?? null}, ${actorId}, ${draft.notes ?? null})
       returning id`;
     const [p] = await tx<{id: string}[]>`
       insert into pools (market_id, currency, type, status, close_at, seed, seed_sponsor)

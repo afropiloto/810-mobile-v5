@@ -7,7 +7,15 @@ import {PLATFORM_METRICS, buildQuestion, validateMarketDraft, type MarketDraft, 
 import type {AdminMarketRow, AuditRow} from '@/lib/db/admin';
 import {useNow} from '../useNow';
 
-type Tab = 'markets' | 'create' | 'fees' | 'audit';
+type Tab = 'agent' | 'markets' | 'create' | 'fees' | 'audit';
+
+const TAB_LABEL: Record<Tab, string> = {
+  agent: 'AI drafts',
+  markets: 'Markets',
+  create: 'New market',
+  fees: 'Fees',
+  audit: 'Audit',
+};
 type Gate = 'loading' | 'signed-out' | 'forbidden' | 'ok';
 
 const input =
@@ -21,7 +29,7 @@ function errorText(e: unknown) {
 /** Operator console: create, publish, record metrics, resolve, void, fees, audit log. */
 export default function AdminConsole() {
   const [gate, setGate] = useState<Gate>('loading');
-  const [tab, setTab] = useState<Tab>('markets');
+  const [tab, setTab] = useState<Tab>('agent');
   const [markets, setMarkets] = useState<AdminMarketRow[]>([]);
   const [notice, setNotice] = useState<{ok: boolean; text: string} | null>(null);
 
@@ -82,14 +90,14 @@ export default function AdminConsole() {
   return (
     <Shell>
       <nav className="flex gap-1 rounded-xl border border-white/10 bg-zinc-900 p-1 w-fit">
-        {(['markets', 'create', 'fees', 'audit'] as const).map((t) => (
+        {(['agent', 'markets', 'create', 'fees', 'audit'] as const).map((t) => (
           <button
             key={t}
             type="button"
             onClick={() => setTab(t)}
             className={`${button} capitalize ${tab === t ? 'bg-zinc-100 text-zinc-950' : 'text-zinc-400 hover:text-zinc-100'}`}
           >
-            {t === 'create' ? 'New market' : t}
+            {TAB_LABEL[t]}
           </button>
         ))}
       </nav>
@@ -107,6 +115,7 @@ export default function AdminConsole() {
 
       <div className="mt-5">
         {tab === 'markets' && <MarketsTable markets={markets} act={act} />}
+        {tab === 'agent' && <AgentDrafts onReview={() => setTab('markets')} reload={load} />}
         {tab === 'create' && <CreateMarket act={act} onDone={() => setTab('markets')} />}
         {tab === 'fees' && <Fees act={act} />}
         {tab === 'audit' && <Audit />}
@@ -176,6 +185,7 @@ function MarketActions({m, act}: {m: AdminMarketRow; act: Act}) {
           {new Date(m.resolveBy).toLocaleString()}
         </p>
         {m.finalValue && <p>Final value {m.finalValue} · evidence {m.evidenceUrl}</p>}
+        {m.notes && <p className="rounded-lg border border-white/10 bg-zinc-950/60 p-2 text-zinc-300">{m.notes}</p>}
       </div>
 
       {m.status === 'draft' && (
@@ -265,6 +275,83 @@ function MarketActions({m, act}: {m: AdminMarketRow; act: Act}) {
           <input className={input} placeholder="Note (required for the audit log)" value={note} onChange={(e) => setNote(e.target.value)} />
           <button type="submit" disabled={!note.trim()} className={`${button} bg-[#EF4444] text-zinc-950`}>Void</button>
         </form>
+      )}
+    </div>
+  );
+}
+
+// ---------- AI drafts ----------
+
+const EXAMPLES = [
+  "MrBeast's newest video: views by tomorrow 8pm ET",
+  'https://www.youtube.com/watch?v=... likes in 24 hours',
+  '3 markets on trending gaming videos from the last 24 hours',
+];
+
+function AgentDrafts({onReview, reload}: {onReview: () => void; reload: () => Promise<void>}) {
+  const [prompt, setPrompt] = useState('');
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState<{summary: string; drafts: {marketId: string; question: string}[]} | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRunning(true);
+    setError(null);
+    setResult(null);
+    try {
+      setResult(await api('/api/admin/agent', {method: 'POST', body: {prompt}}));
+      await reload();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  return (
+    <div className="max-w-3xl space-y-4">
+      <p className="text-xs text-zinc-400">
+        Describe the market you want. The agent finds the post, reads its live count, picks a fair line and timing, and saves
+        drafts. Nothing goes live until you publish it under Markets.
+      </p>
+      <form onSubmit={run} className="space-y-2">
+        <textarea
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          rows={3}
+          maxLength={2000}
+          placeholder={EXAMPLES[0]}
+          className="w-full rounded-lg border border-white/15 bg-zinc-900 p-3 text-sm text-zinc-100 focus:border-[#CCFF00] focus:outline-none"
+        />
+        <div className="flex flex-wrap gap-1.5">
+          {EXAMPLES.map((ex) => (
+            <button key={ex} type="button" onClick={() => setPrompt(ex)} className="rounded-md border border-white/10 px-2 py-1 text-[11px] text-zinc-400 hover:text-zinc-100 cursor-pointer">
+              {ex}
+            </button>
+          ))}
+        </div>
+        <button type="submit" disabled={running || prompt.trim().length < 3} className={`${button} bg-[#CCFF00] text-zinc-950 min-h-[44px] px-5`}>
+          {running ? 'Working... (up to a minute)' : 'Draft markets'}
+        </button>
+      </form>
+
+      {error && <p role="status" className="rounded-lg border border-[#EF4444]/40 px-3 py-2 text-xs font-semibold text-[#EF4444]">{error}</p>}
+
+      {result && (
+        <div className="space-y-3 rounded-xl border border-white/10 bg-zinc-900/60 p-4 text-sm">
+          <p className="whitespace-pre-wrap text-zinc-200">{result.summary}</p>
+          {result.drafts.length > 0 && (
+            <>
+              <ul className="list-disc space-y-1 pl-5 text-zinc-300">
+                {result.drafts.map((d) => <li key={d.marketId}>{d.question}</li>)}
+              </ul>
+              <button type="button" onClick={onReview} className={`${button} bg-zinc-100 text-zinc-950`}>
+                Review and publish ({result.drafts.length})
+              </button>
+            </>
+          )}
+        </div>
       )}
     </div>
   );

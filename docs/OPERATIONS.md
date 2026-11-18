@@ -18,6 +18,7 @@ project `810-mobile-v5`, which builds `demo` only.
 | `NEXT_PUBLIC_PRIVY_APP_ID` | No | Privy app ID. Public: it ships in the app's JavaScript. |
 | `PRIVY_VERIFICATION_KEY` | No | Optional. Privy dashboard → App settings → "Verify with key instead". Saves a network call per request. |
 | `CRON_SECRET` | Yes | Long random string. Vercel Cron sends it to `/api/cron/close`. |
+| `ANTHROPIC_API_KEY` | Yes | Claude API key for the market agent (`/admin` → AI drafts). Without it the agent tab reports "not configured". |
 | `YOUTUBE_API_KEY` | Yes | YouTube Data API v3 key (restrict it to that API). Enables automatic readings for YouTube markets. |
 | `NEXT_PUBLIC_API_BASE_URL` | No | Leave empty on the web. Set to the deployed origin for the native app build. |
 
@@ -44,7 +45,8 @@ The console is at `/admin`.
 
 ## A market's life
 
-1. **Create** in `/admin` → New market: platform, post URL, metric, line, the count right now, close and resolve-by times.
+1. **Create** in `/admin` → AI drafts: describe the market in plain words (or paste a post link); the agent finds the post,
+   reads the live count, picks the line and timing, and saves drafts with its reasoning. Or create one by hand in New market: platform, post URL, metric, line, the count right now, close and resolve-by times.
    The question and resolution text are generated; there is no free-text title.
 2. **Publish** (or tick "publish immediately").
 3. **Record readings** while it runs, so cards show live progress. YouTube markets read themselves: "Fetch from YouTube" in `/admin`, plus a daily refresh. Other platforms: enter the count by hand.

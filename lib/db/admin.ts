@@ -23,6 +23,7 @@ export interface AdminMarketRow {
   voidReason: string | null;
   finalValue: string | null;
   evidenceUrl: string | null;
+  notes: string | null;
 }
 
 /** Every market with the fields admins need to run it. Newest first. */
@@ -48,10 +49,11 @@ export async function listAdminMarkets(sql: Sql, limit = 200): Promise<AdminMark
       void_reason: string | null;
       final_value: bigint | null;
       evidence_url: string | null;
+      draft_notes: string | null;
     }[]
   >`
     select m.id, m.status, p.status as pool_status, m.question, m.platform, m.source_url, m.metric_key,
-           m.threshold, p.close_at, m.resolve_by, m.outcome, m.void_reason, m.final_value, m.evidence_url,
+           m.threshold, p.close_at, m.resolve_by, m.outcome, m.void_reason, m.final_value, m.evidence_url, m.draft_notes,
            p.yes_stakes, p.no_stakes, p.seed,
            (select count(*) from contributions c where c.pool_id = p.id and c.kind = 'STAKE') as stake_count,
            (select s.value from metric_snapshots s where s.market_id = m.id order by s.captured_at desc limit 1) as latest_value
@@ -78,6 +80,7 @@ export async function listAdminMarkets(sql: Sql, limit = 200): Promise<AdminMark
     voidReason: r.void_reason,
     finalValue: r.final_value?.toString() ?? null,
     evidenceUrl: r.evidence_url,
+    notes: r.draft_notes,
   }));
 }
 

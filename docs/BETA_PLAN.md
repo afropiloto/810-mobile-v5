@@ -46,6 +46,7 @@ sample-data source on the `demo` branch. Design changes from AI Studio follow `d
 - Verify each point against the current store guidelines before submission; they change.
 
 ## Open items (queue)
+- [ ] Add `ANTHROPIC_API_KEY` (Sensitive) to Vercel `810-lockin-beta` to turn on the market agent (AI drafts).
 - [ ] Rotate the YouTube API key (it was shared in chat): new key restricted to YouTube Data API v3, replace `YOUTUBE_API_KEY` in Vercel `810-lockin-beta`, delete the old key.
 - [ ] Vercel `810-lockin-beta`: set Production Branch to `beta`.
 - [ ] Privy dashboard: add the beta URL as an allowed origin; enable Email (fallback) and Sign in with Apple (required before iOS). Google, X, LinkedIn, Twitch, TikTok are on.

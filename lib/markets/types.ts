@@ -24,4 +24,6 @@ export interface MarketDraft {
   postCreatorAccount?: string;
   category?: string;
   mediaUrl?: string;
+  /** Admin-only notes, e.g. the market agent's reasoning. */
+  notes?: string;
 }
