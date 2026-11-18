@@ -17,7 +17,6 @@ import type {
   UserBid,
 } from '@/lib/parimutuel';
 import {formatCoinAmount} from '@/lib/parimutuel';
-import CommentDrawer from './CommentDrawer';
 import CreatorClaimModal from './CreatorClaimModal';
 import LeaderboardDrawer, {type LeaderboardTab} from './LeaderboardDrawer';
 import MarketsDirectoryView from './MarketsDirectoryView';
@@ -208,11 +207,6 @@ export default function AttentionMarketsApp() {
     );
   }, [filteredMarkets, activeMarketId, markets]);
 
-  const commentDrawerMarket = useMemo(() => {
-    if (!commentMarketId) return null;
-    return markets.find((m) => m.id === commentMarketId) ?? null;
-  }, [markets, commentMarketId]);
-
   const claimDrawerMarket = useMemo(() => {
     if (!claimMarketId) return null;
     return markets.find((m) => m.id === claimMarketId) ?? null;
@@ -229,6 +223,7 @@ export default function AttentionMarketsApp() {
     const target = filteredMarkets[index];
     if (target && target.id !== activeMarketId) {
       setActiveMarketId(target.id);
+      setCommentMarketId(null);
     }
   }, [filteredMarkets, activeMarketId]);
 
@@ -320,8 +315,8 @@ export default function AttentionMarketsApp() {
     if (source === 'swipe') {
       showToast(
         side === 'YES'
-          ? 'Swiped left · lockIn YES selected'
-          : 'Swiped right · lockIn NO selected'
+          ? 'Swiped right · lockIn YES selected'
+          : 'Swiped left · lockIn NO selected'
       );
     }
     setMobileSheetOpen(true);
@@ -329,7 +324,7 @@ export default function AttentionMarketsApp() {
 
   const handleOpenComments = (marketId: string) => {
     setActiveMarketId(marketId);
-    setCommentMarketId(marketId);
+    setCommentMarketId((prev) => (prev === marketId ? null : marketId));
   };
 
   const handleOpenCreatorClaim = (marketId: string) => {
@@ -544,7 +539,13 @@ export default function AttentionMarketsApp() {
   );
 
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-[480px] bg-zinc-950 text-zinc-50 flex flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
+    <div
+      className={`mx-auto w-full max-w-[480px] bg-zinc-950 text-zinc-50 flex flex-col ${
+        activeView === 'feed'
+          ? 'h-dvh overflow-hidden'
+          : 'min-h-dvh pb-[calc(52px+env(safe-area-inset-bottom))]'
+      }`}
+    >
       <TopHeader
         activeView={activeView}
         onChangeView={setActiveView}
@@ -593,9 +594,9 @@ export default function AttentionMarketsApp() {
       )}
 
       {activeView === 'feed' && (
-        <main className="w-full flex-1 px-2">
-          {/* Mobile Horizontal Category Strip */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2 px-1">
+        <main className="w-full flex-1 min-h-0 flex flex-col px-0 pb-[calc(52px+env(safe-area-inset-bottom))]">
+          {/* Horizontal Category Strip */}
+          <div className="shrink-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1.5 px-2">
             {FEED_CATEGORIES.map((cat) => (
               <button
                 key={cat}
@@ -606,7 +607,7 @@ export default function AttentionMarketsApp() {
                     feedContainerRef.current.scrollTop = 0;
                   }
                 }}
-                className={`min-h-[34px] rounded-xl px-3 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`min-h-[30px] rounded-xl px-3 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   selectedCategory === cat
                     ? 'bg-[#CCFF00] text-zinc-950'
                     : 'bg-zinc-900 text-zinc-400 border border-white/10'
@@ -617,17 +618,17 @@ export default function AttentionMarketsApp() {
             ))}
           </div>
 
-          <div>
-            {/* Center Stage: TikTok 9:16 Vertical Snap-Scroll Feed */}
-            <div className="relative w-full">
+          <div className="flex-1 min-h-0 flex flex-col">
+            {/* Center Stage: TikTok 9:16 Vertical Snap-Scroll Feed (full-bleed) */}
+            <div className="relative w-full flex-1 min-h-0">
               {!loaded ? (
-                <div className="flex h-[calc(100dvh-160px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col items-center justify-center rounded-3xl border border-white/10 bg-zinc-900/50 p-8 text-center">
+                <div className="flex h-full flex-col items-center justify-center border border-white/10 bg-zinc-900/50 p-8 text-center">
                   <p className="font-display text-lg font-bold text-zinc-200">
                     Loading live markets…
                   </p>
                 </div>
               ) : filteredMarkets.length === 0 ? (
-                <div className="flex h-[calc(100dvh-160px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col items-center justify-center rounded-3xl border border-white/10 bg-zinc-900/50 p-8 text-center">
+                <div className="flex h-full flex-col items-center justify-center border border-white/10 bg-zinc-900/50 p-8 text-center">
                   <p className="font-display text-lg font-bold text-zinc-200">
                     No posts in {selectedCategory}
                   </p>
@@ -640,11 +641,11 @@ export default function AttentionMarketsApp() {
                   </button>
                 </div>
               ) : (
-                <div className="relative">
+                <div className="relative h-full">
                   <div
                     ref={feedContainerRef}
                     onScroll={handleFeedScroll}
-                    className="h-[calc(100dvh-164px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full overflow-y-scroll snap-y snap-mandatory no-scrollbar rounded-2xl"
+                    className="h-full w-full overflow-y-scroll snap-y snap-mandatory no-scrollbar"
                   >
                     {filteredMarkets.map((market) => (
                       <div
@@ -652,16 +653,19 @@ export default function AttentionMarketsApp() {
                         ref={(el) => {
                           cardRefs.current[market.id] = el;
                         }}
-                        className="h-full w-full snap-start shrink-0 pb-1"
+                        className="h-full w-full snap-start shrink-0"
                       >
                         <PostMarketCard
                           market={market}
                           activeCoin={activeCoin}
                           isActive={market.id === activeMarket?.id}
                           isLiked={Boolean(likedIds[market.id])}
+                          isCommentsOpen={commentMarketId === market.id}
+                          userHandle={privySession?.handle ?? '@guest.810'}
                           onToggleLike={handleToggleLike}
                           onSelectBid={handleSelectBidFromCard}
                           onOpenComments={handleOpenComments}
+                          onAddComment={handleAddComment}
                           onOpenCreatorClaim={handleOpenCreatorClaim}
                         />
                       </div>
@@ -674,10 +678,10 @@ export default function AttentionMarketsApp() {
         </main>
       )}
 
-      {/* Mobile Bottom Tab Navigation (56px height, inside 15% sticky cap) */}
+      {/* Mobile Bottom Tab Navigation (52px height, inside 15% sticky cap) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 left-1/2 z-40 grid h-[calc(3.5rem+env(safe-area-inset-bottom))] w-full max-w-[480px] -translate-x-1/2 grid-cols-4 items-start border-t border-white/10 bg-zinc-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
+        className="fixed bottom-0 left-1/2 z-40 grid h-[calc(52px+env(safe-area-inset-bottom))] w-full max-w-[480px] -translate-x-1/2 grid-cols-4 items-center border-t border-white/10 bg-zinc-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
       >
         <button
           type="button"
@@ -741,15 +745,6 @@ export default function AttentionMarketsApp() {
         onOpenPrivyLogin={() => setPrivyModalOpen(true)}
         onPlaceBid={handlePlaceBid}
         onOpenFreeAmoe={() => openLeaderboardWithTab('amoe')}
-      />
-
-      {/* Live Slide-Up Comment Drawer (Stays on Main Page) */}
-      <CommentDrawer
-        market={commentDrawerMarket}
-        isOpen={commentDrawerMarket !== null}
-        onClose={() => setCommentMarketId(null)}
-        userHandle={privySession?.handle ?? '@guest.810'}
-        onAddComment={handleAddComment}
       />
 
       {/* Creator Pool Claim Link Modal */}

@@ -145,6 +145,17 @@ export default function QuickLockInDrawer({
               <div className="flex items-center gap-1 rounded-xl bg-zinc-900 p-0.5 border border-white/10">
                 <button
                   type="button"
+                  onClick={() => onChangeSide('NO')}
+                  className={`min-h-[34px] rounded-lg px-3 text-xs font-bold transition-colors cursor-pointer ${
+                    selectedSide === 'NO'
+                      ? 'bg-[#FF2E93] text-zinc-950'
+                      : 'text-zinc-400 hover:text-zinc-100'
+                  }`}
+                >
+                  NO {quote.currentNoMult.toFixed(2)}x
+                </button>
+                <button
+                  type="button"
                   onClick={() => onChangeSide('YES')}
                   className={`min-h-[34px] rounded-lg px-3 text-xs font-bold transition-colors cursor-pointer ${
                     selectedSide === 'YES'
@@ -153,17 +164,6 @@ export default function QuickLockInDrawer({
                   }`}
                 >
                   YES {quote.currentYesMult.toFixed(2)}x
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeSide('NO')}
-                  className={`min-h-[34px] rounded-lg px-3 text-xs font-bold transition-colors cursor-pointer ${
-                    selectedSide === 'NO'
-                      ? 'bg-[#EF4444] text-zinc-950'
-                      : 'text-zinc-400 hover:text-zinc-100'
-                  }`}
-                >
-                  NO {quote.currentNoMult.toFixed(2)}x
                 </button>
               </div>
 
@@ -290,7 +290,7 @@ export default function QuickLockInDrawer({
                   className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-all cursor-pointer disabled:opacity-45 active:scale-[0.98] ${
                     selectedSide === 'YES'
                       ? 'bg-[#CCFF00] text-zinc-950 hover:bg-[#D9FF33]'
-                      : 'bg-[#EF4444] text-zinc-950 hover:bg-[#F87171]'
+                      : 'bg-[#FF2E93] text-zinc-950 hover:bg-[#FF5CA8]'
                   }`}
                 >
                   <span>

@@ -142,7 +142,7 @@ export default function My810sView({
                       className={
                         bid.side === 'YES'
                           ? 'font-bold text-[#CCFF00]'
-                          : 'font-bold text-[#EF4444]'
+                          : 'font-bold text-[#FF2E93]'
                       }
                     >
                       {bid.side}

@@ -3,7 +3,6 @@
 import {useEffect, useRef, useState} from 'react';
 import Image from 'next/image';
 import {
-  Activity,
   Check,
   Clock,
   Gift,
@@ -26,12 +25,16 @@ import {
   formatCompactCount,
   formatCountdown,
 } from '@/lib/parimutuel';
+import CommentDrawer from './CommentDrawer';
+import {HostSourceLogo} from './SocialBrandLogo';
 
 interface PostMarketCardProps {
   market: AttentionMarket;
   activeCoin: CoinType;
   isActive: boolean;
   isLiked: boolean;
+  isCommentsOpen: boolean;
+  userHandle: string;
   onToggleLike: (marketId: string) => void;
   onSelectBid: (
     marketId: string,
@@ -39,6 +42,11 @@ interface PostMarketCardProps {
     source?: 'tap' | 'swipe'
   ) => void;
   onOpenComments: (marketId: string) => void;
+  onAddComment: (
+    marketId: string,
+    text: string,
+    stance?: BidSide
+  ) => Promise<void>;
   onOpenCreatorClaim: (marketId: string) => void;
 }
 
@@ -47,9 +55,12 @@ export default function PostMarketCard({
   activeCoin,
   isActive,
   isLiked,
+  isCommentsOpen,
+  userHandle,
   onToggleLike,
   onSelectBid,
   onOpenComments,
+  onAddComment,
   onOpenCreatorClaim,
 }: PostMarketCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -60,10 +71,10 @@ export default function PostMarketCard({
 
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-220, 0, 220], [-9, 0, 9]);
-  const yesStampOpacity = useTransform(x, [-110, -24, 0], [1, 0.25, 0]);
-  const noStampOpacity = useTransform(x, [0, 24, 110], [0, 0.25, 1]);
-  const yesGlowOpacity = useTransform(x, [-140, 0], [0.35, 0]);
-  const noGlowOpacity = useTransform(x, [0, 140], [0, 0.35]);
+  const noStampOpacity = useTransform(x, [-110, -24, 0], [1, 0.25, 0]);
+  const yesStampOpacity = useTransform(x, [0, 24, 110], [0, 0.25, 1]);
+  const noGlowOpacity = useTransform(x, [-140, 0], [0.35, 0]);
+  const yesGlowOpacity = useTransform(x, [0, 140], [0, 0.35]);
 
   const pool = market.pools[activeCoin];
   const quote = calculateParimutuelQuote(pool.yes, pool.no, 'YES', 0);
@@ -110,15 +121,15 @@ export default function PostMarketCard({
 
     if (market.status === 'SETTLED') return;
 
-    // Swipe LEFT -> lockIn YES (green left)
+    // Swipe LEFT -> lockIn NO (neon pink left)
     if (info.offset.x <= -85 || info.velocity.x <= -420) {
-      onSelectBid(market.id, 'YES', 'swipe');
+      onSelectBid(market.id, 'NO', 'swipe');
       return;
     }
 
-    // Swipe RIGHT -> lockIn NO (red right)
+    // Swipe RIGHT -> lockIn YES (neon lime right)
     if (info.offset.x >= 85 || info.velocity.x >= 420) {
-      onSelectBid(market.id, 'NO', 'swipe');
+      onSelectBid(market.id, 'YES', 'swipe');
     }
   };
 
@@ -132,7 +143,7 @@ export default function PostMarketCard({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       style={{x, rotate, touchAction: 'pan-y'}}
-      className={`relative h-full w-full overflow-hidden rounded-2xl bg-zinc-900 select-none transition-opacity duration-200 cursor-grab active:cursor-grabbing ${
+      className={`relative h-full w-full overflow-hidden rounded-none bg-zinc-900 select-none transition-opacity duration-200 cursor-grab active:cursor-grabbing ${
         isActive ? 'opacity-100' : 'opacity-80'
       }`}
     >
@@ -193,23 +204,23 @@ export default function PostMarketCard({
       {/* Measured Contrast Scrims */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-zinc-950/90 via-zinc-950/50 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-zinc-950/85 via-zinc-950/35 to-transparent"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-t from-zinc-950 via-zinc-950/85 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[50%] bg-gradient-to-t from-zinc-950 via-zinc-950/85 to-transparent"
       />
 
-      {/* Tinder Swipe Edge Glows & Stamps (Left = YES green, Right = NO red) */}
-      <motion.div
-        aria-hidden="true"
-        style={{opacity: yesGlowOpacity}}
-        className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-r from-[#CCFF00]/35 via-transparent to-transparent ring-2 ring-inset ring-[#CCFF00]"
-      />
+      {/* Tinder Swipe Edge Glows & Stamps (Left = NO neon pink, Right = YES neon lime) */}
       <motion.div
         aria-hidden="true"
         style={{opacity: noGlowOpacity}}
-        className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-l from-[#EF4444]/35 via-transparent to-transparent ring-2 ring-inset ring-[#EF4444]"
+        className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-r from-[#FF2E93]/35 via-transparent to-transparent ring-2 ring-inset ring-[#FF2E93]"
+      />
+      <motion.div
+        aria-hidden="true"
+        style={{opacity: yesGlowOpacity}}
+        className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-l from-[#CCFF00]/35 via-transparent to-transparent ring-2 ring-inset ring-[#CCFF00]"
       />
 
       <motion.div
@@ -223,48 +234,40 @@ export default function PostMarketCard({
       <motion.div
         aria-hidden="true"
         style={{opacity: noStampOpacity}}
-        className="pointer-events-none absolute right-5 top-28 z-30 rotate-12 rounded-2xl border-4 border-[#EF4444] bg-zinc-950/85 px-4 py-2 font-display text-xl font-extrabold tracking-tight text-[#EF4444] shadow-2xl"
+        className="pointer-events-none absolute right-5 top-28 z-30 rotate-12 rounded-2xl border-4 border-[#FF2E93] bg-zinc-950/85 px-4 py-2 font-display text-xl font-extrabold tracking-tight text-[#FF2E93] shadow-2xl"
       >
         lockIn NO
       </motion.div>
 
-      {/* Top Metadata + Live Attention Market Status Bar */}
-      <div className="relative z-10 space-y-2 px-4 pt-3.5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-zinc-200">
-            <span>{market.category}</span>
-            <span aria-hidden="true" className="text-zinc-500">
-              ·
-            </span>
-            <span className="text-zinc-300">{market.socialSource}</span>
-          </div>
-
-          <div className="flex items-center gap-1.5 text-xs font-mono font-semibold tabular-nums text-zinc-100 whitespace-nowrap shrink-0">
-            <Clock className="h-3.5 w-3.5 text-zinc-300" aria-hidden="true" />
-            <span>
-              {market.status === 'SETTLED'
-                ? `Settled ${market.outcome}`
-                : formatCountdown(market.closesInSeconds)}
-            </span>
-          </div>
-        </div>
-
-        {/* Market Status Bar (Live Attention Metric Progress) */}
-        <div className="rounded-xl border border-white/10 bg-zinc-950/70 backdrop-blur-md px-3 py-2">
+      {/* Live Attention Market Status Bar (Host Logo + Metric Progress + Countdown) */}
+      <div className="relative z-10 px-3 sm:px-4 pt-2.5 sm:pt-3.5">
+        <div className="rounded-xl border border-white/10 bg-zinc-950/75 backdrop-blur-md px-2.5 py-2">
           <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-200">
-              <Activity className="h-3.5 w-3.5 text-[#CCFF00]" aria-hidden="true" />
-              <span>
-                {market.status === 'SETTLED' ? 'FINAL' : 'LIVE'} ·{' '}
+            <div className="flex min-w-0 items-center gap-1.5 font-semibold text-zinc-100">
+              <HostSourceLogo source={market.socialSource} />
+              <span className="truncate">
+                {market.status === 'SETTLED' ? 'FINAL · ' : ''}
                 {formatCompactCount(market.currentMetricValue)} /{' '}
                 {formatCompactCount(market.targetMetricValue)}{' '}
                 {market.metricLabel}
               </span>
-            </span>
-            <span className="font-bold text-[#CCFF00]">
-              {metricPct.toFixed(0)}%
-            </span>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="inline-flex items-center gap-1 text-zinc-300">
+                <Clock className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+                <span>
+                  {market.status === 'SETTLED'
+                    ? `Settled ${market.outcome}`
+                    : formatCountdown(market.closesInSeconds)}
+                </span>
+              </span>
+              <span className="font-bold text-[#CCFF00]">
+                {metricPct.toFixed(0)}%
+              </span>
+            </div>
           </div>
+
           <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
             <div
               style={{width: `${metricPct}%`}}
@@ -275,7 +278,7 @@ export default function PostMarketCard({
       </div>
 
       {/* Right-Side TikTok Social, Live Comments & Creator Claim Rail */}
-      <div className="absolute right-2.5 bottom-44 z-20 flex flex-col items-center gap-2.5">
+      <div className="absolute right-2.5 bottom-28 sm:bottom-32 z-20 flex flex-col items-center gap-2">
         <button
           type="button"
           onClick={() => {
@@ -300,8 +303,13 @@ export default function PostMarketCard({
           onClick={() => {
             if (!isDraggingRef.current) onOpenComments(market.id);
           }}
-          aria-label="Open live comment drawer"
-          className="flex min-h-[44px] min-w-[44px] flex-col items-center justify-center rounded-xl bg-zinc-950/60 backdrop-blur-sm px-1.5 py-1.5 text-zinc-100 hover:bg-zinc-950/85 active:scale-95 transition-transform cursor-pointer"
+          aria-label={isCommentsOpen ? 'Close live chat' : 'Open live chat'}
+          aria-pressed={isCommentsOpen}
+          className={`flex min-h-[44px] min-w-[44px] flex-col items-center justify-center rounded-xl backdrop-blur-sm px-1.5 py-1.5 active:scale-95 transition-all cursor-pointer ${
+            isCommentsOpen
+              ? 'border border-[#CCFF00]/70 bg-zinc-950/90 text-[#CCFF00]'
+              : 'bg-zinc-950/60 text-zinc-100 hover:bg-zinc-950/85'
+          }`}
         >
           <MessageCircle className="h-5 w-5" aria-hidden="true" />
           <span className="mt-0.5 text-[11px] font-mono tabular-nums">
@@ -340,60 +348,58 @@ export default function PostMarketCard({
         </button>
       </div>
 
-      {/* Bottom Post Question & Sentiment % Status Bar */}
-      <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-3 px-4 pb-4">
+      {/* Bottom Live Chat Pop-up, Post Question & Sentiment % Status Bar */}
+      <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2 sm:gap-2.5 px-3.5 sm:px-4 pb-2.5 sm:pb-3.5">
+        <CommentDrawer
+          market={market}
+          isOpen={isCommentsOpen}
+          onClose={() => onOpenComments(market.id)}
+          userHandle={userHandle}
+          onAddComment={onAddComment}
+        />
+
         <div className="pr-14">
           <div className="flex items-center gap-2 text-xs font-medium text-zinc-300">
             <span className="font-semibold text-white">{market.handle}</span>
-            {market.creatorName && (
-              <>
-                <span aria-hidden="true" className="text-zinc-500">
-                  ·
-                </span>
-                <span className="truncate text-zinc-300">
-                  {market.creatorName}
-                </span>
-              </>
-            )}
           </div>
 
-          <h2 className="mt-1.5 font-display text-lg sm:text-xl font-bold leading-snug text-white [text-wrap:balance]">
+          <h2 className="mt-1 font-display text-lg sm:text-xl font-bold leading-snug text-white [text-wrap:balance]">
             {market.question}
           </h2>
         </div>
 
-        {/* Sentiment % Status Bar (YES Left Green / NO Right Red) */}
-        <div className="space-y-1.5">
+        {/* Sentiment % Status Bar (NO Left Neon Pink / YES Right Lime) */}
+        <div className="space-y-1">
           <div className="flex items-center justify-between text-xs font-mono tabular-nums">
-            <span className="font-bold text-[#CCFF00]">
-              YES {quote.currentYesPct.toFixed(0)}%
+            <span className="font-bold text-[#FF2E93]">
+              NO {quote.currentNoPct.toFixed(0)}%
             </span>
             <span className="text-zinc-300">
               Pool {formatCoinAmount(quote.currentTotalPool, activeCoin)}
             </span>
-            <span className="font-bold text-[#EF4444]">
-              NO {quote.currentNoPct.toFixed(0)}%
+            <span className="font-bold text-[#CCFF00]">
+              YES {quote.currentYesPct.toFixed(0)}%
             </span>
           </div>
 
           <div
-            aria-label={`Sentiment split: YES ${quote.currentYesPct.toFixed(
+            aria-label={`Sentiment split: NO ${quote.currentNoPct.toFixed(
               0
-            )} percent, NO ${quote.currentNoPct.toFixed(0)} percent`}
+            )} percent, YES ${quote.currentYesPct.toFixed(0)} percent`}
             className="flex h-2 w-full overflow-hidden rounded-full bg-zinc-800"
           >
+            <div
+              style={{width: `${quote.currentNoPct}%`}}
+              className="h-full bg-[#FF2E93] transition-all duration-300"
+            />
             <div
               style={{width: `${quote.currentYesPct}%`}}
               className="h-full bg-[#CCFF00] transition-all duration-300"
             />
-            <div
-              style={{width: `${quote.currentNoPct}%`}}
-              className="h-full bg-[#EF4444] transition-all duration-300"
-            />
           </div>
         </div>
 
-        {/* Binary Action Buttons (YES Left Green / NO Right Red) */}
+        {/* Binary Action Buttons (NO Left Neon Pink / YES Right Lime) */}
         {market.status === 'SETTLED' ? (
           <div className="flex min-h-[48px] items-center justify-between rounded-xl border border-white/15 bg-zinc-900/90 px-4 py-2.5 text-sm">
             <span className="font-semibold text-zinc-200">
@@ -408,6 +414,21 @@ export default function PostMarketCard({
             <button
               type="button"
               onClick={() => {
+                if (!isDraggingRef.current) onSelectBid(market.id, 'NO', 'tap');
+              }}
+              className="flex min-h-[48px] items-center justify-between rounded-xl bg-[#FF2E93] px-3.5 py-2.5 text-zinc-950 hover:bg-[#FF5CA8] active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <span className="text-sm font-bold tracking-tight whitespace-nowrap">
+                lockIn NO
+              </span>
+              <span className="font-mono text-sm font-bold tabular-nums">
+                {quote.currentNoMult.toFixed(2)}x
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 if (!isDraggingRef.current) onSelectBid(market.id, 'YES', 'tap');
               }}
               className="flex min-h-[48px] items-center justify-between rounded-xl bg-[#CCFF00] px-3.5 py-2.5 text-zinc-950 hover:bg-[#D9FF33] active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
@@ -417,21 +438,6 @@ export default function PostMarketCard({
               </span>
               <span className="font-mono text-sm font-bold tabular-nums">
                 {quote.currentYesMult.toFixed(2)}x
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (!isDraggingRef.current) onSelectBid(market.id, 'NO', 'tap');
-              }}
-              className="flex min-h-[48px] items-center justify-between rounded-xl bg-[#EF4444] px-3.5 py-2.5 text-zinc-950 hover:bg-[#F87171] active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              <span className="text-sm font-bold tracking-tight whitespace-nowrap">
-                lockIn NO
-              </span>
-              <span className="font-mono text-sm font-bold tabular-nums">
-                {quote.currentNoMult.toFixed(2)}x
               </span>
             </button>
           </div>

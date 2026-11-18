@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import {Crown} from 'lucide-react';
 import type {CoinType, PrivySession} from '@/lib/parimutuel';
 import SocialBrandLogo from './SocialBrandLogo';
@@ -36,9 +37,18 @@ export default function TopHeader({
         <button
           type="button"
           onClick={() => onChangeView('feed')}
-          className="font-display text-xl font-bold tracking-tight text-zinc-50 whitespace-nowrap shrink-0"
+          aria-label="810 home"
+          className="flex items-center whitespace-nowrap shrink-0 cursor-pointer"
         >
-          810
+          <Image
+            src="/assets/aistudio/Screenshot_2026-11-18_at_16.44.04_3701c22c.png"
+            alt="810"
+            width={688}
+            height={274}
+            priority
+            referrerPolicy="no-referrer"
+            className="h-5 w-auto object-contain mix-blend-lighten"
+          />
         </button>
 
         <div className="flex items-center gap-1.5 shrink-0">
