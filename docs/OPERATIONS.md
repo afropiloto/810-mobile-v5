@@ -14,7 +14,7 @@ project `810-mobile-v5`, which builds `demo` only.
 
 | Name | Secret? | What it is |
 |---|---|---|
-| `DATABASE_URL` | Yes | Supabase **transaction pooler** connection string (port 6543) for project `lee@810`. Server only. |
+| `DATABASE_URL` | Yes | Supabase transaction pooler (port 6543), project `lee@810`, as role `lockin_app` (user `lockin_app.<project-ref>`). That role can only use schema `lockin` (migration 0002); its password is set in the database, never in git. Rotate with `alter role lockin_app password '...'` and update Vercel. |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | No | Privy app ID. Public: it ships in the app's JavaScript. |
 | `PRIVY_VERIFICATION_KEY` | No | Optional. Privy dashboard → App settings → "Verify with key instead". Saves a network call per request. |
 | `CRON_SECRET` | Yes | Long random string. Vercel Cron sends it to `/api/cron/close`. |
