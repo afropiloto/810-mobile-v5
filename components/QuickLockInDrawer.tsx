@@ -122,7 +122,7 @@ export default function QuickLockInDrawer({
           exit={{opacity: 0}}
           transition={{duration: 0.14}}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-[2px] lg:hidden"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-[2px]"
         >
           <motion.div
             initial={{y: '100%'}}
@@ -133,7 +133,7 @@ export default function QuickLockInDrawer({
             role="dialog"
             aria-modal="true"
             aria-label="Quick lockIn amount"
-            className="w-full max-w-[440px] rounded-t-3xl border-t border-x border-white/15 bg-zinc-950 px-4 pb-6 pt-2.5 shadow-2xl"
+            className="w-full max-w-[480px] rounded-t-3xl pb-[env(safe-area-inset-bottom)] border-t border-x border-white/15 bg-zinc-950 px-4 pb-6 pt-2.5 shadow-2xl"
           >
             <div
               aria-hidden="true"

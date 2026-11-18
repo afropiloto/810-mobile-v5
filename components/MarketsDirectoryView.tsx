@@ -65,8 +65,8 @@ export default function MarketsDirectoryView({
   });
 
   return (
-    <section className="mx-auto w-full max-w-6xl px-4 py-6 pb-24 lg:pb-12">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/10 pb-5">
+    <section className="w-full px-4 py-6 pb-6">
+      <div className="flex flex-col justify-between gap-4 border-b border-white/10 pb-5">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-50">
             810 Attention Markets
@@ -78,7 +78,7 @@ export default function MarketsDirectoryView({
           </p>
         </div>
 
-        <div className="relative w-full md:w-72">
+        <div className="relative w-full">
           <Search
             className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
             aria-hidden="true"
@@ -120,7 +120,7 @@ export default function MarketsDirectoryView({
           </p>
         </div>
       ) : (
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="mt-6 grid grid-cols-1 gap-4">
           {filtered.map((market) => {
             const pool = market.pools[activeCoin];
             const quote = calculateParimutuelQuote(pool.yes, pool.no, 'YES', 0);

@@ -1,6 +1,6 @@
 'use client';
 
-import {Crown, LogIn} from 'lucide-react';
+import {Crown} from 'lucide-react';
 import type {CoinType, PrivySession} from '@/lib/parimutuel';
 import SocialBrandLogo from './SocialBrandLogo';
 
@@ -30,89 +30,9 @@ export default function TopHeader({
   onOpenPrivyLogin,
 }: TopHeaderProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-zinc-950/90 backdrop-blur-md">
-      {/* Desktop 3-Zone Top Bar Contract */}
-      <div className="mx-auto hidden h-16 max-w-[1440px] items-center justify-between gap-8 px-6 lg:flex">
-        {/* Zone 1: Single-element Brand Wordmark */}
-        <button
-          type="button"
-          onClick={() => onChangeView('feed')}
-          className="font-display text-2xl font-bold tracking-tight text-zinc-50 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] rounded"
-        >
-          810
-        </button>
-
-        {/* Zone 2: Clean single-line text navigation links */}
-        <nav className="flex items-center gap-7 text-sm font-medium">
-          <button
-            type="button"
-            onClick={() => onChangeView('feed')}
-            className={`relative py-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] rounded ${
-              activeView === 'feed'
-                ? 'text-zinc-50 underline decoration-[#CCFF00] decoration-2 underline-offset-8'
-                : 'text-zinc-400 hover:text-zinc-100'
-            }`}
-          >
-            For You
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeView('markets')}
-            className={`relative py-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] rounded ${
-              activeView === 'markets'
-                ? 'text-zinc-50 underline decoration-[#CCFF00] decoration-2 underline-offset-8'
-                : 'text-zinc-400 hover:text-zinc-100'
-            }`}
-          >
-            Markets
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeView('my810s')}
-            className={`relative py-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] rounded ${
-              activeView === 'my810s'
-                ? 'text-zinc-50 underline decoration-[#CCFF00] decoration-2 underline-offset-8'
-                : 'text-zinc-400 hover:text-zinc-100'
-            }`}
-          >
-            My 810s
-          </button>
-          <button
-            type="button"
-            onClick={onOpenLeaderboard}
-            className="inline-flex items-center gap-1.5 py-1 text-zinc-400 hover:text-zinc-100 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] rounded"
-          >
-            <Crown className="h-4 w-4 text-[#CCFF00]" aria-hidden="true" />
-            <span>Leaderboard</span>
-          </button>
-        </nav>
-
-        {/* Zone 3: 1 primary action (Privy Social Login / Connected Social Profile) */}
-        <div className="flex items-center shrink-0">
-          {privySession ? (
-            <button
-              type="button"
-              onClick={onOpenPrivyLogin}
-              className="inline-flex min-h-[40px] items-center gap-2.5 rounded-xl border border-white/15 bg-zinc-900 px-3.5 py-1.5 text-xs font-bold text-zinc-100 hover:border-[#CCFF00] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <SocialBrandLogo provider={privySession.provider} size="sm" />
-              <span>{privySession.handle}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onOpenPrivyLogin}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#CCFF00] px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-[#D9FF33] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              <LogIn className="h-4 w-4" aria-hidden="true" />
-              <span>Privy Login</span>
-            </button>
-          )}
-        </div>
-      </div>
-
+    <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] border-b border-white/10 bg-zinc-950/90 backdrop-blur-md">
       {/* Mobile Compact Header (48px height, inside 15% sticky budget) */}
-      <div className="flex h-12 items-center justify-between gap-2 px-4 lg:hidden">
+      <div className="flex h-12 items-center justify-between gap-2 px-4">
         <button
           type="button"
           onClick={() => onChangeView('feed')}

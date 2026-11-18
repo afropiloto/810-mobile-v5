@@ -2,13 +2,9 @@
 
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
-  ChevronDown,
-  ChevronUp,
-  Coins,
   Crown,
   Flame,
   LayoutGrid,
-  Sparkles,
   Trophy,
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
@@ -22,7 +18,6 @@ import type {
   UserBid,
 } from '@/lib/parimutuel';
 import {formatCoinAmount} from '@/lib/parimutuel';
-import BidSlipPanel from './BidSlipPanel';
 import CommentDrawer from './CommentDrawer';
 import CreatorClaimModal from './CreatorClaimModal';
 import LeaderboardDrawer, {type LeaderboardTab} from './LeaderboardDrawer';
@@ -299,9 +294,7 @@ export default function AttentionMarketsApp() {
           : 'Swiped right · lockIn NO selected'
       );
     }
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      setMobileSheetOpen(true);
-    }
+    setMobileSheetOpen(true);
   };
 
   const handleOpenComments = (marketId: string) => {
@@ -521,7 +514,7 @@ export default function AttentionMarketsApp() {
   );
 
   return (
-    <div className="min-h-dvh bg-zinc-950 text-zinc-50 flex flex-col">
+    <div className="mx-auto min-h-dvh w-full max-w-[480px] bg-zinc-950 text-zinc-50 flex flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
       <TopHeader
         activeView={activeView}
         onChangeView={setActiveView}
@@ -543,7 +536,7 @@ export default function AttentionMarketsApp() {
             exit={{opacity: 0, y: -12}}
             transition={{duration: 0.18}}
             role="status"
-            className="fixed top-14 lg:top-20 left-1/2 -translate-x-1/2 z-50 rounded-xl border border-[#CCFF00]/40 bg-zinc-900/95 backdrop-blur-md px-4 py-2.5 text-xs font-semibold text-[#CCFF00] shadow-xl whitespace-nowrap"
+            className="fixed top-14 left-1/2 -translate-x-1/2 z-50 rounded-xl border border-[#CCFF00]/40 bg-zinc-900/95 backdrop-blur-md px-4 py-2.5 text-xs font-semibold text-[#CCFF00] shadow-xl whitespace-nowrap"
           >
             {toastText}
           </motion.div>
@@ -570,9 +563,9 @@ export default function AttentionMarketsApp() {
       )}
 
       {activeView === 'feed' && (
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-2 sm:px-4 lg:px-6 lg:py-5">
+        <main className="w-full flex-1 px-2">
           {/* Mobile Horizontal Category Strip */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2 px-1 lg:hidden">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2 px-1">
             {FEED_CATEGORIES.map((cat) => (
               <button
                 key={cat}
@@ -594,119 +587,11 @@ export default function AttentionMarketsApp() {
             ))}
           </div>
 
-          {/* Desktop 3-Column Command Layout | Mobile Full-Bleed Vertical Reel */}
-          <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_380px] lg:gap-8 items-start">
-            {/* Desktop Left Rail */}
-            <aside className="hidden lg:flex flex-col gap-6 sticky top-20">
-              <div className="space-y-3">
-                <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-zinc-50 [text-wrap:balance]">
-                  Social attention, priced live.
-                </h1>
-                <p className="text-sm leading-relaxed text-zinc-400">
-                  Swipe trending culture, Wellness, Flag Football, Off The Clock
-                  athletes, NIL drops, and brands. Climb the Superfan
-                  Leaderboard.
-                </p>
-              </div>
-
-              <div className="border-t border-white/10 pt-5 space-y-2">
-                <span className="block text-xs font-semibold text-zinc-400 mb-2">
-                  Channels
-                </span>
-                <div className="flex flex-col gap-1">
-                  {FEED_CATEGORIES.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => {
-                        setSelectedCategory(cat);
-                        if (feedContainerRef.current) {
-                          feedContainerRef.current.scrollTop = 0;
-                        }
-                      }}
-                      className={`flex min-h-[36px] items-center justify-between rounded-xl px-3.5 text-sm font-medium text-left transition-colors cursor-pointer ${
-                        selectedCategory === cat
-                          ? 'bg-zinc-900 text-[#CCFF00] border border-white/10 font-semibold'
-                          : 'text-zinc-400 hover:bg-zinc-900/50 hover:text-zinc-100'
-                      }`}
-                    >
-                      <span>{cat}</span>
-                      {(cat === 'Off The Clock' ||
-                        cat === 'Trending Culture') && (
-                        <Flame
-                          className="h-3.5 w-3.5 text-amber-400"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-white/10 bg-zinc-900/60 p-4 space-y-3">
-                <div className="flex items-center justify-between text-xs">
-                  <button
-                    type="button"
-                    onClick={() => openLeaderboardWithTab('leaderboard')}
-                    className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 hover:text-[#CCFF00] cursor-pointer"
-                  >
-                    <Crown
-                      className="h-3.5 w-3.5 text-[#CCFF00]"
-                      aria-hidden="true"
-                    />
-                    <span>Leaderboard</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openLeaderboardWithTab('amoe')}
-                    className="font-semibold text-[#CCFF00] hover:underline cursor-pointer"
-                  >
-                    Free AMOE
-                  </button>
-                </div>
-
-                <div className="space-y-2 text-xs font-mono tabular-nums">
-                  <button
-                    type="button"
-                    onClick={() => setActiveCoin('SC')}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 border transition-colors cursor-pointer ${
-                      activeCoin === 'SC'
-                        ? 'border-[#CCFF00]/50 bg-[#CCFF00]/10 text-[#CCFF00]'
-                        : 'border-white/5 bg-zinc-950/60 text-zinc-300'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1.5 font-sans font-semibold">
-                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                      Sweeps (SC)
-                    </span>
-                    <span className="font-bold">{scBalance.toFixed(2)}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveCoin('CC')}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 border transition-colors cursor-pointer ${
-                      activeCoin === 'CC'
-                        ? 'border-amber-400/50 bg-amber-400/10 text-amber-300'
-                        : 'border-white/5 bg-zinc-950/60 text-zinc-300'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1.5 font-sans font-semibold">
-                      <Coins className="h-3.5 w-3.5" aria-hidden="true" />
-                      Clout (CC)
-                    </span>
-                    <span className="font-bold">
-                      {Math.round(ccBalance).toLocaleString()}
-                    </span>
-                  </button>
-                </div>
-              </div>
-            </aside>
-
+          <div>
             {/* Center Stage: TikTok 9:16 Vertical Snap-Scroll Feed */}
-            <div className="relative mx-auto w-full max-w-[440px]">
+            <div className="relative w-full">
               {filteredMarkets.length === 0 ? (
-                <div className="flex h-[calc(100dvh-160px)] flex-col items-center justify-center rounded-3xl border border-white/10 bg-zinc-900/50 p-8 text-center">
+                <div className="flex h-[calc(100dvh-160px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col items-center justify-center rounded-3xl border border-white/10 bg-zinc-900/50 p-8 text-center">
                   <p className="font-display text-lg font-bold text-zinc-200">
                     No posts in {selectedCategory}
                   </p>
@@ -723,7 +608,7 @@ export default function AttentionMarketsApp() {
                   <div
                     ref={feedContainerRef}
                     onScroll={handleFeedScroll}
-                    className="h-[calc(100dvh-164px)] lg:h-[calc(100dvh-112px)] max-h-[820px] w-full overflow-y-scroll snap-y snap-mandatory no-scrollbar rounded-2xl lg:rounded-3xl"
+                    className="h-[calc(100dvh-164px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full overflow-y-scroll snap-y snap-mandatory no-scrollbar rounded-2xl"
                   >
                     {filteredMarkets.map((market) => (
                       <div
@@ -746,60 +631,9 @@ export default function AttentionMarketsApp() {
                       </div>
                     ))}
                   </div>
-
-                  {/* Desktop Quick Up/Down Reel Steppers */}
-                  <div className="hidden lg:flex flex-col gap-2 absolute -right-14 top-1/2 -translate-y-1/2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        scrollToMarketIndex(Math.max(0, currentFeedIndex - 1))
-                      }
-                      disabled={currentFeedIndex === 0}
-                      aria-label="Previous post"
-                      className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-200 hover:border-white/30 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
-                    >
-                      <ChevronUp className="h-5 w-5" aria-hidden="true" />
-                    </button>
-                    <span className="text-center font-mono text-[11px] tabular-nums text-zinc-500">
-                      {currentFeedIndex + 1}/{filteredMarkets.length}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        scrollToMarketIndex(
-                          Math.min(filteredMarkets.length - 1, currentFeedIndex + 1)
-                        )
-                      }
-                      disabled={currentFeedIndex >= filteredMarkets.length - 1}
-                      aria-label="Next post"
-                      className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-200 hover:border-white/30 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
-                    >
-                      <ChevronDown className="h-5 w-5" aria-hidden="true" />
-                    </button>
-                  </div>
                 </div>
               )}
             </div>
-
-            {/* Desktop Right Rail: Live Dynamic Parimutuel Bid Slip */}
-            <aside className="hidden lg:block sticky top-20 rounded-3xl border border-white/10 bg-zinc-900/60 p-5">
-              {activeMarket && (
-                <BidSlipPanel
-                  market={activeMarket}
-                  selectedSide={selectedSide}
-                  onChangeSide={setSelectedSide}
-                  activeCoin={activeCoin}
-                  onChangeCoin={setActiveCoin}
-                  scBalance={scBalance}
-                  ccBalance={ccBalance}
-                  privySession={privySession}
-                  onOpenPrivyLogin={() => setPrivyModalOpen(true)}
-                  onPlaceBid={handlePlaceBid}
-                  onSettleMarket={handleSettleMarket}
-                  onOpenWallet={() => openLeaderboardWithTab('amoe')}
-                />
-              )}
-            </aside>
           </div>
         </main>
       )}
@@ -807,7 +641,7 @@ export default function AttentionMarketsApp() {
       {/* Mobile Bottom Tab Navigation (56px height, inside 15% sticky cap) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 grid h-14 grid-cols-4 items-center border-t border-white/10 bg-zinc-950/90 backdrop-blur-md lg:hidden"
+        className="fixed bottom-0 left-1/2 z-40 grid h-[calc(3.5rem+env(safe-area-inset-bottom))] w-full max-w-[480px] -translate-x-1/2 grid-cols-4 items-start border-t border-white/10 bg-zinc-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
       >
         <button
           type="button"

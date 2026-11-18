@@ -57,12 +57,12 @@ export default function CreatorClaimModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Creator pool claim link for ${market.handle}`}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm p-0"
     >
-      <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border border-white/10 bg-zinc-950 p-5 sm:p-6 shadow-2xl">
+      <div className="w-full max-w-[480px] rounded-t-3xl border border-white/10 bg-zinc-950 p-5 sm:p-6 shadow-2xl">
         <div
           aria-hidden="true"
-          className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-zinc-700 sm:hidden"
+          className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-zinc-700"
         />
 
         <div className="flex items-center justify-between border-b border-white/10 pb-4">

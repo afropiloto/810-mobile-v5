@@ -1,6 +1,7 @@
-import type {Metadata} from 'next';
+import type {Metadata, Viewport} from 'next';
 import {Bricolage_Grotesque, DM_Sans, JetBrains_Mono} from 'next/font/google';
 import './globals.css';
+import RegisterSW from '@/components/RegisterSW';
 
 const bricolage = Bricolage_Grotesque({
   subsets: ['latin'],
@@ -20,7 +21,19 @@ const jetbrainsMono = JetBrains_Mono({
   variable: '--font-mono',
 });
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  viewportFit: 'cover',
+  themeColor: '#09090b',
+};
+
 export const metadata: Metadata = {
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {capable: true, title: '810', statusBarStyle: 'black-translucent'},
+  icons: {apple: '/icons/180'},
   title: '810 — Social Attention Markets',
   description:
     'Gen-Z TikTok-style mobile attention markets with dynamic parimutuel binary bids across trending culture, athletes, NIL, creators, events, and brands.',
@@ -49,6 +62,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
         className="bg-zinc-950 text-zinc-50 font-sans antialiased selection:bg-[#CCFF00] selection:text-zinc-950 overflow-x-hidden"
       >
         {children}
+        <RegisterSW />
       </body>
     </html>
   );

@@ -32,7 +32,7 @@ export default function My810sView({
   });
 
   return (
-    <section className="mx-auto w-full max-w-4xl px-4 py-6 pb-24 lg:pb-12">
+    <section className="w-full px-4 py-6 pb-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/10 pb-5">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-50">

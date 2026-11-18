@@ -118,7 +118,7 @@ export default function PostMarketCard({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       style={{x, rotate, touchAction: 'pan-y'}}
-      className={`relative h-full w-full overflow-hidden rounded-2xl lg:rounded-3xl bg-zinc-900 select-none transition-opacity duration-200 cursor-grab active:cursor-grabbing ${
+      className={`relative h-full w-full overflow-hidden rounded-2xl bg-zinc-900 select-none transition-opacity duration-200 cursor-grab active:cursor-grabbing ${
         isActive ? 'opacity-100' : 'opacity-80'
       }`}
     >
