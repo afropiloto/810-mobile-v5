@@ -31,6 +31,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://swipe.810.one'),
   manifest: '/manifest.webmanifest',
   appleWebApp: {capable: true, title: '810', statusBarStyle: 'black-translucent'},
   icons: {apple: '/icons/180'},
@@ -42,9 +43,11 @@ export const metadata: Metadata = {
     description:
       'Gen-Z TikTok-style mobile attention markets with dynamic parimutuel binary bids across trending culture, athletes, NIL, creators, events, and brands.',
     type: 'website',
+    images: [{url: '/og.jpg', width: 1200, height: 630, alt: '810 — The Attention Markets'}],
   },
   twitter: {
     card: 'summary_large_image',
+    images: ['/og.jpg'],
     title: '810 — Social Attention Markets',
     description:
       'Gen-Z TikTok-style mobile attention markets with dynamic parimutuel binary bids across trending culture, athletes, NIL, creators, events, and brands.',
