@@ -210,11 +210,11 @@ export default function MarketsDirectoryView({
 
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-3 text-xs font-mono font-bold tabular-nums">
+                        <span className="text-[#FF2E93]">
+                          NO {quote.currentNoPct.toFixed(0)}%
+                        </span>
                         <span className="text-[#CCFF00]">
                           YES {quote.currentYesPct.toFixed(0)}%
-                        </span>
-                        <span className="text-[#EF4444]">
-                          NO {quote.currentNoPct.toFixed(0)}%
                         </span>
                       </div>
 

@@ -1,6 +1,7 @@
 'use client';
 
 import {useState} from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -78,9 +79,14 @@ export default function CreatorClaimPageClient({
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>Back to 810</span>
           </Link>
-          <span className="font-display text-xl font-bold text-zinc-50">
-            810
-          </span>
+          <Image
+            src="/assets/aistudio/Screenshot_2026-11-18_at_16.44.04_3701c22c.png"
+            alt="810"
+            width={688}
+            height={274}
+            referrerPolicy="no-referrer"
+            className="h-6 w-auto object-contain mix-blend-lighten"
+          />
         </div>
 
         <section className="rounded-3xl border border-white/10 bg-zinc-900/60 p-6 space-y-5">

@@ -169,12 +169,12 @@ export default function BidSlipPanel({
           />
         </div>
         <div className="flex items-center justify-between text-[11px] font-mono tabular-nums pt-0.5">
-          <span className="font-bold text-[#CCFF00]">
-            YES {quote.currentYesPct.toFixed(0)}%
+          <span className="font-bold text-[#FF2E93]">
+            NO {quote.currentNoPct.toFixed(0)}%
           </span>
           <span className="text-zinc-400">Sentiment</span>
-          <span className="font-bold text-[#EF4444]">
-            NO {quote.currentNoPct.toFixed(0)}%
+          <span className="font-bold text-[#CCFF00]">
+            YES {quote.currentYesPct.toFixed(0)}%
           </span>
         </div>
       </div>
@@ -232,6 +232,21 @@ export default function BidSlipPanel({
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
+          onClick={() => onChangeSide('NO')}
+          className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+            selectedSide === 'NO'
+              ? 'border-[#FF2E93] bg-[#FF2E93]/15 text-[#FF2E93]'
+              : 'border-white/10 bg-zinc-900 text-zinc-300 hover:border-white/25'
+          }`}
+        >
+          <span>NO</span>
+          <span className="font-mono tabular-nums">
+            {quote.currentNoMult.toFixed(2)}x
+          </span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => onChangeSide('YES')}
           className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
             selectedSide === 'YES'
@@ -242,21 +257,6 @@ export default function BidSlipPanel({
           <span>YES</span>
           <span className="font-mono tabular-nums">
             {quote.currentYesMult.toFixed(2)}x
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onChangeSide('NO')}
-          className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
-            selectedSide === 'NO'
-              ? 'border-[#EF4444] bg-[#EF4444]/15 text-[#EF4444]'
-              : 'border-white/10 bg-zinc-900 text-zinc-300 hover:border-white/25'
-          }`}
-        >
-          <span>NO</span>
-          <span className="font-mono tabular-nums">
-            {quote.currentNoMult.toFixed(2)}x
           </span>
         </button>
       </div>
@@ -359,7 +359,7 @@ export default function BidSlipPanel({
             className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98] ${
               selectedSide === 'YES'
                 ? 'bg-[#CCFF00] text-zinc-950 hover:bg-[#D9FF33]'
-                : 'bg-[#EF4444] text-zinc-950 hover:bg-[#F87171]'
+                : 'bg-[#FF2E93] text-zinc-950 hover:bg-[#FF5CA8]'
             }`}
           >
             <span>
@@ -389,17 +389,17 @@ export default function BidSlipPanel({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
+                onClick={() => onSettleMarket(market.id, 'NO')}
+                className="min-h-[32px] rounded-lg border border-white/15 bg-zinc-900 px-2.5 text-[11px] font-bold text-[#FF2E93] hover:bg-zinc-800 cursor-pointer"
+              >
+                Resolve NO
+              </button>
+              <button
+                type="button"
                 onClick={() => onSettleMarket(market.id, 'YES')}
                 className="min-h-[32px] rounded-lg border border-white/15 bg-zinc-900 px-2.5 text-[11px] font-bold text-[#CCFF00] hover:bg-zinc-800 cursor-pointer"
               >
                 Resolve YES
-              </button>
-              <button
-                type="button"
-                onClick={() => onSettleMarket(market.id, 'NO')}
-                className="min-h-[32px] rounded-lg border border-white/15 bg-zinc-900 px-2.5 text-[11px] font-bold text-[#EF4444] hover:bg-zinc-800 cursor-pointer"
-              >
-                Resolve NO
               </button>
             </div>
           </div>
@@ -435,7 +435,7 @@ export default function BidSlipPanel({
                   className={
                     item.side === 'YES'
                       ? 'font-bold text-[#CCFF00]'
-                      : 'font-bold text-[#EF4444]'
+                      : 'font-bold text-[#FF2E93]'
                   }
                 >
                   {item.side}

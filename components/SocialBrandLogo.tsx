@@ -1,11 +1,74 @@
 'use client';
 
-import {Chrome, Ghost, Instagram, Music2, Zap} from 'lucide-react';
-import type {SocialProvider} from '@/lib/parimutuel';
+import {
+  Chrome,
+  Ghost,
+  Instagram,
+  Music2,
+  Twitch,
+  Youtube,
+  Zap,
+} from 'lucide-react';
+import type {AttentionMarket, SocialProvider} from '@/lib/parimutuel';
 
 interface SocialBrandLogoProps {
   provider: SocialProvider;
   size?: 'sm' | 'md';
+}
+
+export function HostSourceLogo({
+  source,
+}: {
+  source: AttentionMarket['socialSource'];
+}) {
+  const baseClass =
+    'flex h-5 w-5 shrink-0 items-center justify-center rounded-md';
+
+  if (source === 'YouTube Shorts') {
+    return (
+      <span
+        title="Hosted on YouTube Shorts"
+        aria-label="Hosted on YouTube Shorts"
+        className={`${baseClass} bg-[#FF0000] text-white`}
+      >
+        <Youtube className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (source === 'IG Reels') {
+    return (
+      <span
+        title="Hosted on IG Reels"
+        aria-label="Hosted on IG Reels"
+        className={`${baseClass} bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 text-white`}
+      >
+        <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (source === 'Twitch Clip') {
+    return (
+      <span
+        title="Hosted on Twitch Clip"
+        aria-label="Hosted on Twitch Clip"
+        className={`${baseClass} bg-[#9146FF] text-white`}
+      >
+        <Twitch className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  return (
+    <span
+      title="Hosted on TikTok"
+      aria-label="Hosted on TikTok"
+      className={`${baseClass} bg-zinc-950 text-white border border-cyan-400/70`}
+    >
+      <Music2 className="h-3 w-3" aria-hidden="true" />
+    </span>
+  );
 }
 
 export default function SocialBrandLogo({
