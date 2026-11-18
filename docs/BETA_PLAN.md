@@ -26,20 +26,20 @@ sample-data source on the `demo` branch. Design changes from AI Studio follow `d
 ## Order of work
 1. Pool engine + property tests ✅
 2. Supabase schema and migrations ✅ (applied to `lee@810`, schema `lockin`; v3 tables in `public` untouched, cleanup review due Dec 9)
-3. Privy auth (bearer tokens, server-verified)
-4. API routes rewritten on DB + engine (remaining: `/api/me`, `/api/me/positions`, `/api/me/daily-claim`, `/api/stakes`, `/api/leaderboard`, all in the `lib/view` shapes)
+3. Privy auth (bearer tokens, server-verified) ✅ (ES256 verification with the public key; no Privy secret)
+4. API routes rewritten on DB + engine ✅
 5. UI off mock data, CC → Gems ✅ (screens on the view contract; mock store, fake login and SC/CC removed; `GET /api/markets` live on DB)
-6. Admin: create / close / resolve / void, fee settings, audit log
-7. Cron close, daily Gems claim with streak
-8. Public `/api/v1` read API + MCP server (read tools first)
-9. Vercel beta project, CI
+6. Admin: create / close / resolve / void, fee settings, audit log ✅ (`/admin`, see docs/OPERATIONS.md)
+7. Cron close, daily Gems claim with streak ✅ (cron daily on Vercel Hobby)
+8. Public `/api/v1` read API + MCP server (read tools first) ✅ (docs/PUBLIC_API.md)
+9. Vercel beta project, CI ✅ (project `810-lockin-beta`, builds `beta` only; GitHub Actions CI)
 10. App Store / Play Store builds (below)
 
 ## App Store and Google Play readiness
 - **Architecture:** the API stays on Vercel. The mobile app is a Capacitor 7 shell around a static client build that calls the API with Privy bearer tokens. No cookies, no server rendering required in the app. All client calls go through one API client with a configurable base URL.
 - **Not a thin web wrapper** (Apple 4.2): add native push notifications (market closing / you won), haptics on swipe, native share sheet, and deep links (`/m/:id`).
 - **Login** (Apple 4.8): offering Google/TikTok-style social login means also offering Sign in with Apple. Privy supports it.
-- **Account deletion in the app** (Apple 5.1.1(v)) and a reachable privacy policy and terms.
+- **Account deletion in the app** (Apple 5.1.1(v)) and a reachable privacy policy and terms. ✅ in code (legal text is a draft for counsel to review).
 - **Simulated gambling:** play-money Gems means an age rating of 17+ on iOS and the simulated-gambling content declaration on Google Play. Any future real-money Sweeps Coins need separate legal review, geo-restriction, and each store's real-money/contest rules.
 - **Selling Gems later** must go through Apple/Google in-app purchase.
 - **Store paperwork:** Apple privacy nutrition labels, Google Data safety form, screenshots, review account with test Gems.

@@ -1,5 +1,15 @@
 # Running the 810 beta
 
+## Vercel project
+
+`810-lockin-beta` (team 810 projects) builds the `beta` branch only. The investor demo is the separate
+project `810-mobile-v5`, which builds `demo` only.
+
+- Settings → Git → Production Branch: set to `beta`. Scheduled jobs run only on production deployments.
+- Settings → Deployment Protection: Vercel Authentication is on, so only team members can open it. Turn it off when
+  testers should get in.
+- Hobby plan: scheduled jobs at most once a day, and the plan is for non-commercial use. Move to Pro before a public launch.
+
 ## Environment variables (Vercel, beta project)
 
 | Name | Secret? | What it is |
