@@ -505,7 +505,7 @@ export default function AttentionMarketsApp() {
       className={`mx-auto w-full max-w-[480px] bg-zinc-950 text-zinc-50 flex flex-col ${
         activeView === 'feed'
           ? 'h-dvh overflow-hidden'
-          : 'min-h-dvh pb-[calc(52px+env(safe-area-inset-bottom))]'
+          : 'min-h-dvh pb-[var(--nav-h)]'
       }`}
     >
       <TopHeader
@@ -556,7 +556,7 @@ export default function AttentionMarketsApp() {
       )}
 
       {activeView === 'feed' && (
-        <main className="w-full flex-1 min-h-0 flex flex-col px-0 pb-[calc(52px+env(safe-area-inset-bottom))]">
+        <main className="w-full flex-1 min-h-0 flex flex-col px-0 pb-[var(--nav-h)]">
           {/* Horizontal Category Strip */}
           <div className="shrink-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1.5 px-2">
             {FEED_CATEGORIES.map((cat) => (
@@ -641,10 +641,10 @@ export default function AttentionMarketsApp() {
         </main>
       )}
 
-      {/* Mobile Bottom Tab Navigation (52px height, inside 15% sticky cap) */}
+      {/* Mobile Bottom Tab Navigation (hugs the bottom edge) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 left-1/2 z-40 grid h-[calc(52px+env(safe-area-inset-bottom))] w-full max-w-[480px] -translate-x-1/2 grid-cols-4 items-center border-t border-white/10 bg-zinc-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
+        className="fixed bottom-0 left-1/2 z-40 grid h-[var(--nav-h)] w-full max-w-[480px] -translate-x-1/2 grid-cols-4 items-center border-t border-white/10 bg-zinc-950/90 pb-[var(--nav-pad)] backdrop-blur-md"
       >
         <button
           type="button"

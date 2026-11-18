@@ -35,3 +35,10 @@ body {
   background: #09090b;
   -webkit-touch-callout: none;
 }
+
+/* Bottom tab bar: sit close to the screen edge (only clear the home indicator),
+   so the feed gets more height. */
+:root {
+  --nav-pad: max(0px, calc(env(safe-area-inset-bottom) - 22px));
+  --nav-h: calc(46px + var(--nav-pad));
+}
