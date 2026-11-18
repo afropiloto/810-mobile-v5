@@ -34,7 +34,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://swipe.810.one'),
   manifest: '/manifest.webmanifest',
   appleWebApp: {capable: true, title: '810', statusBarStyle: 'black-translucent'},
-  icons: {apple: '/icons/180'},
+  icons: {apple: '/icons/180.png'},
   title: '810 - Culture Attention Markets',
   description:
     'Social attention markets for the creator economy and AI.',
