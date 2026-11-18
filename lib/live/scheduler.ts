@@ -4,7 +4,6 @@ import {
   markDirty,
   adminManageMarkets,
   removeMarkets,
-  seedOfflineMarkets,
   settleServerMarket,
 } from '../server-store';
 import {MARKETS_PER_DAY, MARKET_DURATION_MS, TICK_MIN_INTERVAL_MS} from './config';
@@ -83,14 +82,8 @@ export async function tickMarkets(opts?: {
     opts?.yt !== undefined ? opts.yt : apiKey ? createYoutubeApi(apiKey) : null;
 
   if (!yt) {
-    // No YouTube key yet: show the built-in sample markets once so the feed isn't empty.
-    if (!meta.seeded && getMarketsRaw().length === 0) {
-      seedOfflineMarkets();
-      meta.seeded = true;
-      result.note = 'no YOUTUBE_API_KEY; seeded sample markets';
-    } else {
-      result.note = 'no YOUTUBE_API_KEY';
-    }
+    // No YouTube key: never show made-up markets in live mode, just wait for the key.
+    result.note = 'no YOUTUBE_API_KEY; no markets opened';
     return result;
   }
 

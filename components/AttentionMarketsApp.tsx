@@ -626,6 +626,15 @@ export default function AttentionMarketsApp() {
                     Loading live markets…
                   </p>
                 </div>
+              ) : markets.length === 0 ? (
+                <div className="flex h-[calc(100dvh-160px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col items-center justify-center rounded-3xl border border-white/10 bg-zinc-900/50 p-8 text-center">
+                  <p className="font-display text-lg font-bold text-zinc-200">
+                    Today’s markets are opening soon
+                  </p>
+                  <p className="mt-2 text-sm text-zinc-400">
+                    New trending markets open throughout the day.
+                  </p>
+                </div>
               ) : filteredMarkets.length === 0 ? (
                 <div className="flex h-[calc(100dvh-160px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col items-center justify-center rounded-3xl border border-white/10 bg-zinc-900/50 p-8 text-center">
                   <p className="font-display text-lg font-bold text-zinc-200">
