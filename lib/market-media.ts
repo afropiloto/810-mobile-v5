@@ -33,6 +33,18 @@ import offcourtBasketballPadelImg from '@/src/assets/images/offcourt_basketball_
 import redbullDanceBattleImg from '@/src/assets/images/redbull_dance_frame1_1795086932602.jpg';
 import redbullAlpineCarImg from '@/src/assets/images/redbull_alpine_stunt_1795083413429.jpg';
 import carabaoWembleyCelebrationImg from '@/src/assets/images/carabao_wembley_celebration_1795083413147.jpg';
+import poppiProductCanImg from '@/src/assets/images/poppi_product_can_1795088140465.jpg';
+import bloomProductTubImg from '@/src/assets/images/bloom_product_tub_1795088140915.jpg';
+import garyVeeNycImg from '@/src/assets/images/gary_vee_nyc_1795088140928.jpg';
+import stevenBartlettPodcastImg from '@/src/assets/images/steven_bartlett_podcast_1795088141066.jpg';
+import rioFerdinandFiveImg from '@/src/assets/images/rio_ferdinand_five_1795088140645.jpg';
+import davidBeckhamPitchImg from '@/src/assets/images/david_beckham_pitch_1795088141350.jpg';
+import wizKhalifaStravaImg from '@/src/assets/images/wiz_khalifa_strava_1795088164328.jpg';
+import travisScottStageImg from '@/src/assets/images/travis_scott_stage_1795088163831.jpg';
+import snoopDoggSidelineImg from '@/src/assets/images/snoop_dogg_sideline_1795088164347.jpg';
+import alexPereiraUfcImg from '@/src/assets/images/alex_pereira_ufc_1795088164491.jpg';
+import shoheiOhtaniDodgersImg from '@/src/assets/images/shohei_ohtani_dodgers_1795088163637.jpg';
+import internetInvitationalGolfImg from '@/src/assets/images/internet_invitational_golf_1795088593675.jpg';
 
 export const MARKET_MEDIA: Record<string, StaticImageData> = {
   athlete_tunnel: athleteTunnelImg,
@@ -68,4 +80,16 @@ export const MARKET_MEDIA: Record<string, StaticImageData> = {
   redbull_alpine_stunt: redbullAlpineCarImg,
   redbull_dance_battle: redbullDanceBattleImg,
   carabao_wembley_celebration: carabaoWembleyCelebrationImg,
+  poppi_product: poppiProductCanImg,
+  bloom_product: bloomProductTubImg,
+  gary_vee_nyc: garyVeeNycImg,
+  steven_bartlett_podcast: stevenBartlettPodcastImg,
+  rio_ferdinand_five: rioFerdinandFiveImg,
+  david_beckham_pitch: davidBeckhamPitchImg,
+  wiz_khalifa_strava: wizKhalifaStravaImg,
+  travis_scott_stage: travisScottStageImg,
+  snoop_dogg_sideline: snoopDoggSidelineImg,
+  alex_pereira_ufc: alexPereiraUfcImg,
+  shohei_ohtani_dodgers: shoheiOhtaniDodgersImg,
+  internet_invitational_golf: internetInvitationalGolfImg,
 };

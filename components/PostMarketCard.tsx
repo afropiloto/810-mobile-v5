@@ -39,6 +39,9 @@ function getCreatorSocialUrl(
   if (source === 'YouTube Shorts') return `https://www.youtube.com/@${clean}`;
   if (source === 'IG Reels') return `https://www.instagram.com/${clean}/`;
   if (source === 'Twitch Clip') return `https://www.twitch.tv/${clean}`;
+  if (source === 'Spotify') {
+    return `https://open.spotify.com/search/${encodeURIComponent(clean)}`;
+  }
   return `https://www.tiktok.com/@${clean}`;
 }
 

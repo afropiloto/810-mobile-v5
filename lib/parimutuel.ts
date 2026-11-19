@@ -44,7 +44,9 @@ export type AttentionMetricLabel =
   | 'Saves'
   | 'Shares'
   | 'Comments'
-  | 'Peak Viewers';
+  | 'Peak Viewers'
+  | 'Listens'
+  | 'Replays';
 
 export interface CrowdActivityItem {
   id: string;
@@ -89,7 +91,12 @@ export interface AttentionMarket {
   category: Exclude<MarketCategory, 'All'>;
   subCategory: string;
   isOffTheClock: boolean;
-  socialSource: 'TikTok' | 'IG Reels' | 'YouTube Shorts' | 'Twitch Clip';
+  socialSource:
+    | 'TikTok'
+    | 'IG Reels'
+    | 'YouTube Shorts'
+    | 'Twitch Clip'
+    | 'Spotify';
   question: string;
   resolutionCriteria: string;
   metricLabel: AttentionMetricLabel;
