@@ -5,6 +5,7 @@ import {
   Ghost,
   Instagram,
   Music2,
+  Podcast,
   Twitch,
   Youtube,
   Zap,
@@ -56,6 +57,18 @@ export function HostSourceLogo({
         className={`${baseClass} bg-[#9146FF] text-white`}
       >
         <Twitch className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (source === 'Spotify') {
+    return (
+      <span
+        title="Hosted on Spotify"
+        aria-label="Hosted on Spotify"
+        className={`${baseClass} bg-[#1DB954] text-zinc-950`}
+      >
+        <Podcast className="h-3.5 w-3.5" aria-hidden="true" />
       </span>
     );
   }
