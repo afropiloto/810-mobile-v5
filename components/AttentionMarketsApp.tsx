@@ -726,12 +726,12 @@ export default function AttentionMarketsApp() {
       {/* Mobile Bottom Tab Navigation (hugs the bottom edge) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 left-1/2 z-40 grid h-[var(--nav-h)] w-full max-w-[480px] -translate-x-1/2 grid-cols-4 items-center border-t border-white/10 bg-zinc-950/90 pb-[var(--nav-pad)] backdrop-blur-md"
+        className="fixed bottom-0 left-1/2 z-40 grid h-[var(--nav-h)] w-full max-w-[480px] -translate-x-1/2 grid-cols-4 items-end border-t border-white/10 bg-zinc-950/90 pb-[var(--nav-icon-pad)] backdrop-blur-md"
       >
         <button
           type="button"
           onClick={() => setActiveView('feed')}
-          className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 ${
+          className={`flex min-h-[40px] flex-col items-center justify-center gap-0.5 ${
             activeView === 'feed' ? 'text-[#CCFF00]' : 'text-zinc-400'
           }`}
         >
@@ -742,7 +742,7 @@ export default function AttentionMarketsApp() {
         <button
           type="button"
           onClick={() => setActiveView('markets')}
-          className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 ${
+          className={`flex min-h-[40px] flex-col items-center justify-center gap-0.5 ${
             activeView === 'markets' ? 'text-[#CCFF00]' : 'text-zinc-400'
           }`}
         >
@@ -753,7 +753,7 @@ export default function AttentionMarketsApp() {
         <button
           type="button"
           onClick={() => setActiveView('my810s')}
-          className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 ${
+          className={`flex min-h-[40px] flex-col items-center justify-center gap-0.5 ${
             activeView === 'my810s' ? 'text-[#CCFF00]' : 'text-zinc-400'
           }`}
         >
@@ -766,7 +766,7 @@ export default function AttentionMarketsApp() {
         <button
           type="button"
           onClick={() => openLeaderboardWithTab('leaderboard')}
-          className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-[#CCFF00]"
+          className="flex min-h-[40px] flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-[#CCFF00]"
         >
           <Crown className="h-5 w-5" aria-hidden="true" />
           <span className="text-[10px] font-medium tracking-tight">

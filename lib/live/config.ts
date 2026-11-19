@@ -10,6 +10,6 @@ export function isLiveStoreMode(): boolean {
   );
 }
 
-export const MARKETS_PER_DAY = 5;
+export const MARKETS_PER_DAY = 3;
 export const MARKET_DURATION_MS = 24 * 60 * 60 * 1000;
 export const TICK_MIN_INTERVAL_MS = 90 * 1000;
