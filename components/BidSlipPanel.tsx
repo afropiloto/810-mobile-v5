@@ -21,6 +21,7 @@ import {
   calculateParimutuelQuote,
   formatCoinAmount,
   formatCompactCount,
+  getCoinTicker,
 } from '@/lib/parimutuel';
 
 interface BidSlipPanelProps {
@@ -45,8 +46,8 @@ interface BidSlipPanelProps {
 }
 
 const PRESET_STAKES: Record<CoinType, number[]> = {
-  SC: [5, 25, 50, 100],
-  CC: [250, 1000, 2500, 5000],
+  SC: [1, 5, 10, 25],
+  CC: [500, 2500, 5000, 10000],
 };
 
 export default function BidSlipPanel({
@@ -64,18 +65,23 @@ export default function BidSlipPanel({
   onOpenWallet,
   compactHeader = false,
 }: BidSlipPanelProps) {
-  const [stakeInput, setStakeInput] = useState<string>(
-    activeCoin === 'SC' ? '25' : '1000'
-  );
+  const [stakeByCoin, setStakeByCoin] = useState<Record<CoinType, string>>({
+    SC: '5',
+    CC: '5000',
+  });
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
   } | null>(null);
 
+  const stakeInput = stakeByCoin[activeCoin];
+  const setStakeInput = (val: string) => {
+    setStakeByCoin((prev) => ({...prev, [activeCoin]: val}));
+  };
+
   const handleCoinSwitch = (nextCoin: CoinType) => {
     onChangeCoin(nextCoin);
-    setStakeInput(nextCoin === 'SC' ? '25' : '1000');
     setFeedback(null);
   };
 
@@ -113,7 +119,10 @@ export default function BidSlipPanel({
     if (parsedStake > availableBalance) {
       setFeedback({
         type: 'error',
-        text: `Not enough ${activeCoin}. Tap Free AMOE to claim more.`,
+        text:
+          activeCoin === 'SC'
+            ? 'Not enough Bonus ATTN. Buy more AURA to get free bonus ATTN.'
+            : 'Not enough AURA. Claim 500 daily AURA or buy a pack.',
       });
       return;
     }
@@ -171,11 +180,15 @@ export default function BidSlipPanel({
         </div>
         <div className="flex items-center justify-between text-[11px] font-mono tabular-nums pt-0.5">
           <span className="font-bold text-[#FF2E93]">
-            NO {quote.currentNoPct.toFixed(0)}%
+            {market.rivalsMatchup?.leftLabel ?? 'NO'}{' '}
+            {quote.currentNoPct.toFixed(0)}%
           </span>
-          <span className="text-zinc-400">Sentiment</span>
+          <span className="text-zinc-400">
+            {market.rivalsMatchup ? 'Rivals Split' : 'Sentiment'}
+          </span>
           <span className="font-bold text-[#CCFF00]">
-            YES {quote.currentYesPct.toFixed(0)}%
+            {market.rivalsMatchup?.rightLabel ?? 'YES'}{' '}
+            {quote.currentYesPct.toFixed(0)}%
           </span>
         </div>
       </div>
@@ -208,7 +221,7 @@ export default function BidSlipPanel({
           }`}
         >
           <Coins className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Aura</span>
+          <span>Aura (AURA)</span>
         </button>
       </div>
 
@@ -224,7 +237,7 @@ export default function BidSlipPanel({
             onClick={onOpenWallet}
             className="text-xs font-semibold text-[#CCFF00] hover:underline whitespace-nowrap cursor-pointer"
           >
-            Free AMOE
+            Daily &amp; Packs
           </button>
         </div>
       </div>
@@ -234,14 +247,16 @@ export default function BidSlipPanel({
         <button
           type="button"
           onClick={() => onChangeSide('NO')}
-          className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+          className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
             selectedSide === 'NO'
               ? 'border-[#FF2E93] bg-[#FF2E93]/15 text-[#FF2E93]'
               : 'border-white/10 bg-zinc-900 text-zinc-300 hover:border-white/25'
           }`}
         >
-          <span>NO</span>
-          <span className="font-mono tabular-nums">
+          <span className="truncate">
+            {market.rivalsMatchup?.leftLabel ?? 'NO'}
+          </span>
+          <span className="font-mono tabular-nums shrink-0">
             {quote.currentNoMult.toFixed(2)}x
           </span>
         </button>
@@ -249,14 +264,16 @@ export default function BidSlipPanel({
         <button
           type="button"
           onClick={() => onChangeSide('YES')}
-          className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+          className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
             selectedSide === 'YES'
               ? 'border-[#CCFF00] bg-[#CCFF00]/15 text-[#CCFF00]'
               : 'border-white/10 bg-zinc-900 text-zinc-300 hover:border-white/25'
           }`}
         >
-          <span>YES</span>
-          <span className="font-mono tabular-nums">
+          <span className="truncate">
+            {market.rivalsMatchup?.rightLabel ?? 'YES'}
+          </span>
+          <span className="font-mono tabular-nums shrink-0">
             {quote.currentYesMult.toFixed(2)}x
           </span>
         </button>
@@ -269,14 +286,14 @@ export default function BidSlipPanel({
             htmlFor={`stake-input-${market.id}`}
             className="block text-xs font-medium text-zinc-400 mb-1.5"
           >
-            lockIn stake ({activeCoin})
+            lockIn stake ({activeCoin === 'SC' ? '1 ATTN = $1' : 'Free Play AURA'})
           </label>
           <div className="relative">
             <input
               id={`stake-input-${market.id}`}
               type="number"
               min="1"
-              step={activeCoin === 'SC' ? '1' : '50'}
+              step={activeCoin === 'SC' ? '1' : '500'}
               value={stakeInput}
               onChange={(e) => {
                 setStakeInput(e.target.value);
@@ -285,7 +302,7 @@ export default function BidSlipPanel({
               className="w-full min-h-[46px] rounded-xl border border-white/15 bg-zinc-900 px-3.5 pr-16 font-mono text-base font-bold tabular-nums text-zinc-50 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
             />
             <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-zinc-400">
-              {activeCoin}
+              {getCoinTicker(activeCoin)}
             </span>
           </div>
 
@@ -351,7 +368,7 @@ export default function BidSlipPanel({
             className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#CCFF00] px-4 py-3 text-sm font-bold text-zinc-950 hover:bg-[#D9FF33] active:scale-[0.98] transition-all cursor-pointer"
           >
             <LogIn className="h-4 w-4" aria-hidden="true" />
-            <span>Sign in with Privy to lockIn</span>
+            <span>Sign in to lockIn</span>
           </button>
         ) : (
           <button
@@ -368,7 +385,13 @@ export default function BidSlipPanel({
                 ? `Settled (${market.outcome})`
                 : submitting
                   ? 'Locking in...'
-                  : `lockIn ${parsedStake || 0} ${activeCoin} on ${selectedSide}`}
+                  : `lockIn ${parsedStake || 0} ${getCoinTicker(activeCoin)} on ${
+                      market.rivalsMatchup
+                        ? selectedSide === 'YES'
+                          ? market.rivalsMatchup.rightLabel
+                          : market.rivalsMatchup.leftLabel
+                        : selectedSide
+                    }`}
             </span>
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </button>

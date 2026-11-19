@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type {AttentionMarket} from '@/lib/parimutuel';
 import {formatCoinAmount} from '@/lib/parimutuel';
+import CustomSelect, {type SelectOption} from './CustomSelect';
 
 const DONATION_CAUSES = [
   'NIL Youth Sports Fund',
@@ -19,6 +20,11 @@ const DONATION_CAUSES = [
   'Community Wellness & Recovery Access',
   'Independent Creators Microgrant',
 ];
+
+const CAUSE_OPTIONS: SelectOption[] = DONATION_CAUSES.map((cause) => ({
+  value: cause,
+  label: cause,
+}));
 
 interface CreatorClaimPageClientProps {
   initialMarket: AttentionMarket;
@@ -85,7 +91,7 @@ export default function CreatorClaimPageClient({
             width={688}
             height={274}
             referrerPolicy="no-referrer"
-            className="h-6 w-auto object-contain mix-blend-lighten"
+            className="h-8 w-auto object-contain mix-blend-lighten"
           />
         </div>
 
@@ -175,18 +181,15 @@ export default function CreatorClaimPageClient({
                 >
                   Donate creator pool to a cause
                 </label>
-                <select
+                <CustomSelect
                   id="donation-cause"
+                  ariaLabel="Donate creator pool to a cause"
                   value={selectedCause}
-                  onChange={(e) => setSelectedCause(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-white/15 bg-zinc-950 px-3 text-sm text-zinc-100 focus:border-[#CCFF00] focus:outline-none"
-                >
-                  {DONATION_CAUSES.map((cause) => (
-                    <option key={cause} value={cause}>
-                      {cause}
-                    </option>
-                  ))}
-                </select>
+                  options={CAUSE_OPTIONS}
+                  onChange={setSelectedCause}
+                  size="lg"
+                  fullWidth
+                />
                 <button
                   type="button"
                   disabled={submitting}

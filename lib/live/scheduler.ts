@@ -205,7 +205,7 @@ function freshRound(template: AttentionMarket, round: number, nowMs: number): At
   const durationSeconds = template.closesInSeconds;
   return {
     ...template,
-    id: `${template.id}-r${round}`,
+    id: round === 1 ? template.id : `${template.id}-r${round}`,
     pools: {SC: {...template.pools.SC}, CC: {...template.pools.CC}},
     creatorPool: {...template.creatorPool},
     recentActivity: template.recentActivity.map((a) => ({...a})),
@@ -222,7 +222,47 @@ function freshRound(template: AttentionMarket, round: number, nowMs: number): At
   };
 }
 
+// Fields that belong to a running round; everything else comes from the markets file.
+const ROUND_STATE_KEYS = new Set([
+  'id', 'pools', 'creatorPool', 'recentActivity', 'comments', 'status', 'outcome',
+  'voided', 'voidReason', 'currentMetricValue', 'startMetricValue', 'targetMetricValue',
+  'closesInSeconds', 'closesAt', 'opensAt', 'likesCount', 'simulated', 'round',
+  'durationSeconds',
+]);
+
+/**
+ * Keep the live demo in step with lib/initial-markets.ts (edited in AI Studio):
+ * new markets in the file are opened, and edits to existing ones (text, images,
+ * video, matchup labels) are applied to the running round without touching bets.
+ */
+function syncWithMarketsFile(nowMs: number, result: TickResult) {
+  const markets = getMarketsRaw();
+  const present = new Set(markets.map((m) => baseIdOf(m.id)));
+  for (const template of INITIAL_MARKETS) {
+    if (present.has(template.id)) continue;
+    const next = freshRound(template, 1, nowMs);
+    markets.push(next);
+    result.opened.push(next.id);
+    markDirty();
+  }
+  const templates = new Map(INITIAL_MARKETS.map((m) => [m.id, m]));
+  for (const m of markets) {
+    if (m.youtubeVideoId || m.status !== 'LIVE') continue;
+    const template = templates.get(baseIdOf(m.id));
+    if (!template) continue;
+    for (const [key, value] of Object.entries(template)) {
+      if (ROUND_STATE_KEYS.has(key)) continue;
+      const current = (m as unknown as Record<string, unknown>)[key];
+      if (JSON.stringify(current) !== JSON.stringify(value)) {
+        (m as unknown as Record<string, unknown>)[key] = value;
+        markDirty();
+      }
+    }
+  }
+}
+
 function runSampleMarkets(nowMs: number, result: TickResult) {
+  syncWithMarketsFile(nowMs, result);
   const markets = getMarketsRaw();
   const templates = new Map(INITIAL_MARKETS.map((m) => [m.id, m]));
 

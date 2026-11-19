@@ -85,7 +85,7 @@ export default function PrivyLoginModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Privy Social Login"
+      aria-label="Social Login"
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm p-0"
     >
       <div className="w-full max-w-[480px] rounded-t-3xl border border-white/10 bg-zinc-950 p-5 sm:p-6 shadow-2xl">
@@ -97,18 +97,18 @@ export default function PrivyLoginModal({
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
           <div>
             <h2 className="font-display text-xl font-bold text-zinc-50">
-              {session ? 'Privy Social Account' : 'Sign in with Privy'}
+              {session ? 'Social Account' : 'Sign in to 810'}
             </h2>
             <p className="mt-0.5 text-xs text-zinc-400">
               {session
-                ? 'Your social account is connected for 810 bids & leaderboard'
+                ? 'Your social account is connected for 810 lockIns & rankings'
                 : 'One-tap social login · Instant 810 account'}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Privy login"
+            aria-label="Close sign in"
             className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:text-white cursor-pointer"
           >
             <X className="h-5 w-5" aria-hidden="true" />
@@ -178,7 +178,7 @@ export default function PrivyLoginModal({
 
             <div className="flex items-center justify-center gap-1.5 pt-1 text-[11px] text-zinc-500">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Verified social authentication powered by Privy</span>
+              <span>Instant social login · Verified handle</span>
             </div>
           </div>
         )}

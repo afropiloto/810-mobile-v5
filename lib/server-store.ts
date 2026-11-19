@@ -237,13 +237,66 @@ function createInitialMarketsCopy(): AttentionMarket[] {
   }));
 }
 
+function reconcileMarketsWithInitial(
+  persistedMarkets?: AttentionMarket[]
+): AttentionMarket[] {
+  if (!persistedMarkets || persistedMarkets.length === 0) {
+    return createInitialMarketsCopy();
+  }
+
+  const persistedById = new Map<string, AttentionMarket>();
+  for (const m of persistedMarkets) {
+    persistedById.set(m.id, m);
+  }
+
+  const initialIds = new Set(INITIAL_MARKETS.map((m) => m.id));
+
+  const mergedInitial: AttentionMarket[] = INITIAL_MARKETS.map((init) => {
+    const existing = persistedById.get(init.id);
+    if (!existing) {
+      return {
+        ...init,
+        pools: {
+          SC: {...init.pools.SC},
+          CC: {...init.pools.CC},
+        },
+        creatorPool: {...init.creatorPool},
+        recentActivity: [...init.recentActivity],
+        comments: [...init.comments],
+      };
+    }
+
+    return {
+      ...init,
+      closesInSeconds: existing.closesInSeconds,
+      status: existing.status,
+      outcome: existing.outcome,
+      currentMetricValue: existing.currentMetricValue,
+      likesCount: existing.likesCount,
+      pools: {
+        SC: {...existing.pools.SC},
+        CC: {...existing.pools.CC},
+      },
+      creatorPool: {...existing.creatorPool},
+      recentActivity: [...existing.recentActivity],
+      comments: [...existing.comments],
+    };
+  });
+
+  const extraAdminMarkets = persistedMarkets.filter(
+    (m) => !initialIds.has(m.id)
+  );
+
+  return [...mergedInitial, ...extraAdminMarkets];
+}
+
 function createGuestPlayer(): PlayerRecord {
   return {
     playerId: 'guest',
     session: null,
     account: {
-      scBalance: 25,
-      ccBalance: 2500,
+      scBalance: 0,
+      ccBalance: 25000,
       dailyClaimed: false,
     },
     bids: isLiveStoreMode() ? [] : INITIAL_USER_BIDS.map((b) => ({...b})),
@@ -313,8 +366,8 @@ function getOrCreatePlayer(
         playerId: key,
         session: null,
         account: {
-          scBalance: 25,
-          ccBalance: 2500,
+          scBalance: 0,
+          ccBalance: 25000,
           dailyClaimed: false,
         },
         bids: [],
@@ -329,13 +382,14 @@ function getStore(): ServerStoreState {
     const live = isLiveStoreMode();
     const restored = live ? null : loadFromDisk();
     globalThis.__810ServerStore = {
-      markets: restored?.markets ?? (live ? [] : createInitialMarketsCopy()),
+      markets: live ? [] : reconcileMarketsWithInitial(restored?.markets),
       players: restored?.players ?? {guest: createGuestPlayer()},
       auditLog: restored?.auditLog ?? [],
       listeners: new Set<SocketListener>(),
       meta: emptyMeta(),
       backgroundTickerStarted: false,
     };
+    persistToDisk(globalThis.__810ServerStore);
   }
 
   const store = globalThis.__810ServerStore;
@@ -378,8 +432,8 @@ function getStore(): ServerStoreState {
       const coin: CoinType = Math.random() > 0.35 ? 'SC' : 'CC';
       const amount =
         coin === 'SC'
-          ? [10, 20, 35, 50][Math.floor(Math.random() * 4)]
-          : [250, 500, 1000, 1500][Math.floor(Math.random() * 4)];
+          ? [5, 10, 20, 25][Math.floor(Math.random() * 4)]
+          : [2500, 5000, 10000, 25000][Math.floor(Math.random() * 4)];
       const handle =
         SIMULATED_CROWD_HANDLES[
           Math.floor(Math.random() * SIMULATED_CROWD_HANDLES.length)
@@ -507,8 +561,8 @@ export function upsertPrivyPlayerSession(params: {
     playerId,
     session,
     account: {
-      scBalance: 25,
-      ccBalance: 2500,
+      scBalance: 0,
+      ccBalance: 25000,
       dailyClaimed: false,
     },
     bids: [],
@@ -670,10 +724,10 @@ export function placeServerBid(params: {
     return {ok: false as const, error: 'Stake must be between 1 and 1,000,000.'};
   }
   if (params.coin === 'SC' && params.amount > player.account.scBalance) {
-    return {ok: false as const, error: 'Insufficient ATTN Coin.'};
+    return {ok: false as const, error: 'Insufficient ATTN.'};
   }
   if (params.coin === 'CC' && params.amount > player.account.ccBalance) {
-    return {ok: false as const, error: 'Insufficient Aura.'};
+    return {ok: false as const, error: 'Insufficient AURA.'};
   }
 
   const pool = market.pools[params.coin];
@@ -957,7 +1011,7 @@ export function settleServerMarket(
     timestamp: new Date().toISOString(),
     details: allVoided
       ? `Voided (${market.voidReason}); all stakes refunded`
-      : `Settled ${winningSide} | SC paid: ${scWon.toFixed(2)}, Aura paid: ${ccWon.toFixed(2)}` +
+      : `Settled ${winningSide} | ATTN paid: ${scWon.toFixed(2)}, AURA paid: ${ccWon.toFixed(2)}` +
         (voidedPools.length ? ` | voided pools: ${voidedPools.join(', ')}` : ''),
   });
 
@@ -987,8 +1041,7 @@ export function voidServerMarket(
 
 export function processServerAmoe(params: {
   playerId?: string;
-  type: 'daily' | 'digital' | 'pack';
-  emailOrHandle?: string;
+  type: 'daily' | 'pack';
   ccGain?: number;
   scBonus?: number;
 }) {
@@ -1001,32 +1054,13 @@ export function processServerAmoe(params: {
     }
     player.account.dailyClaimed = true;
     player.lastDailyClaimDate = todayUtcKey();
-    player.account.scBalance = Number(
-      (player.account.scBalance + 5).toFixed(2)
-    );
     player.account.ccBalance += 500;
     persistToDisk(store);
     return {ok: true as const, account: player.account};
   }
 
-  if (params.type === 'digital') {
-    const cleanEntry = (params.emailOrHandle || '').trim();
-    if (cleanEntry.length < 3) {
-      return {
-        ok: false as const,
-        error: 'Enter a valid social handle or email for AMOE entry.',
-      };
-    }
-    const code = `AMOE-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-    player.account.scBalance = Number(
-      (player.account.scBalance + 10).toFixed(2)
-    );
-    persistToDisk(store);
-    return {ok: true as const, code, account: player.account};
-  }
-
-  const ccGain = Math.min(100_000, Math.max(100, params.ccGain ?? 2500));
-  const scBonus = Math.min(500, Math.max(0, params.scBonus ?? 15));
+  const ccGain = Math.min(1_000_000, Math.max(1000, params.ccGain ?? 50000));
+  const scBonus = Math.min(500, Math.max(0, params.scBonus ?? 5));
   player.account.ccBalance += ccGain;
   player.account.scBalance = Number(
     (player.account.scBalance + scBonus).toFixed(2)

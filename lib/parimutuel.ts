@@ -25,6 +25,7 @@ export type SocialProvider =
 
 export type MarketCategory =
   | 'All'
+  | 'Viral Rivals'
   | 'Trending Culture'
   | 'Off The Clock'
   | 'Wellness'
@@ -114,12 +115,17 @@ export interface AttentionMarket {
   round?: number;
   likesCount: number;
   mediaKey: string;
+  videoUrl?: string;
   fallbackGradient: string;
   pools: {
     SC: PoolPair;
     CC: PoolPair;
   };
   creatorPool: CreatorPoolState;
+  rivalsMatchup?: {
+    leftLabel: string;
+    rightLabel: string;
+  };
   recentActivity: CrowdActivityItem[];
   comments: MarketComment[];
 }
@@ -259,6 +265,10 @@ export function calculateParimutuelQuote(
   };
 }
 
+export function getCoinTicker(coin: CoinType): 'ATTN' | 'AURA' {
+  return coin === 'SC' ? 'ATTN' : 'AURA';
+}
+
 export function formatCoinAmount(amount: number, coin: CoinType): string {
   if (coin === 'SC') {
     return `${amount.toLocaleString('en-US', {
@@ -266,7 +276,7 @@ export function formatCoinAmount(amount: number, coin: CoinType): string {
       maximumFractionDigits: 2,
     })} ATTN`;
   }
-  return `${Math.round(amount).toLocaleString('en-US')} Aura`;
+  return `${Math.round(amount).toLocaleString('en-US')} AURA`;
 }
 
 export function formatCompactCount(num: number): string {

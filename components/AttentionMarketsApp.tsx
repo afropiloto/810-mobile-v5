@@ -2,6 +2,7 @@
 
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
+  ArrowUpDown,
   Crown,
   Flame,
   LayoutGrid,
@@ -18,16 +19,19 @@ import type {
 } from '@/lib/parimutuel';
 import {formatCoinAmount} from '@/lib/parimutuel';
 import CreatorClaimModal from './CreatorClaimModal';
+import CustomSelect, {type SelectOption} from './CustomSelect';
 import LeaderboardDrawer, {type LeaderboardTab} from './LeaderboardDrawer';
 import MarketsDirectoryView from './MarketsDirectoryView';
 import My810sView from './My810sView';
 import PostMarketCard from './PostMarketCard';
 import PrivyLoginModal from './PrivyLoginModal';
 import QuickLockInDrawer from './QuickLockInDrawer';
+import ShareMarketModal from './ShareMarketModal';
 import TopHeader, {type AppView} from './TopHeader';
 
 const FEED_CATEGORIES: MarketCategory[] = [
   'All',
+  'Viral Rivals',
   'Trending Culture',
   'Off The Clock',
   'Wellness',
@@ -39,16 +43,26 @@ const FEED_CATEGORIES: MarketCategory[] = [
   'Brands',
 ];
 
+type MarketSort = 'hot' | 'ending' | 'pool' | 'progress';
+
+const SORT_OPTIONS: SelectOption<MarketSort>[] = [
+  {value: 'hot', label: 'Hot'},
+  {value: 'ending', label: 'Ending Soon'},
+  {value: 'pool', label: 'Top Pool'},
+  {value: 'progress', label: 'Near Goal'},
+];
+
 export default function AttentionMarketsApp() {
   const [markets, setMarkets] = useState<AttentionMarket[]>([]);
   const [loaded, setLoaded] = useState<boolean>(false);
   const [activeView, setActiveView] = useState<AppView>('feed');
   const [selectedCategory, setSelectedCategory] =
     useState<MarketCategory>('All');
-  const [activeCoin, setActiveCoin] = useState<CoinType>('SC');
+  const [sortBy, setSortBy] = useState<MarketSort>('hot');
+  const [activeCoin, setActiveCoin] = useState<CoinType>('CC');
 
-  const [scBalance, setScBalance] = useState<number>(25);
-  const [ccBalance, setCcBalance] = useState<number>(2500);
+  const [scBalance, setScBalance] = useState<number>(0);
+  const [ccBalance, setCcBalance] = useState<number>(25000);
   const [dailyClaimed, setDailyClaimed] = useState<boolean>(false);
 
   const [privySession, setPrivySession] = useState<PrivySession | null>(null);
@@ -57,11 +71,15 @@ export default function AttentionMarketsApp() {
   const [activeMarketId, setActiveMarketId] = useState<string>('');
   const [selectedSide, setSelectedSide] = useState<BidSide>('YES');
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
+  const [followedCreators, setFollowedCreators] = useState<
+    Record<string, boolean>
+  >({});
   const [userBids, setUserBids] = useState<UserBid[]>([]);
 
   const [mobileSheetOpen, setMobileSheetOpen] = useState<boolean>(false);
   const [commentMarketId, setCommentMarketId] = useState<string | null>(null);
   const [claimMarketId, setClaimMarketId] = useState<string | null>(null);
+  const [shareMarketId, setShareMarketId] = useState<string | null>(null);
   const [leaderboardOpen, setLeaderboardOpen] = useState<boolean>(false);
   const [leaderboardTab, setLeaderboardTab] =
     useState<LeaderboardTab>('leaderboard');
@@ -126,6 +144,25 @@ export default function AttentionMarketsApp() {
     };
   }, [applySnapshot]);
 
+  // Shared links (?market=<id>) open straight on that market once markets load.
+  // Live rounds get a "-rN" suffix, so match the base id too.
+  const deepLinkDone = useRef(false);
+  useEffect(() => {
+    if (!loaded || deepLinkDone.current || typeof window === 'undefined') return;
+    deepLinkDone.current = true;
+    const sharedId = new URLSearchParams(window.location.search).get('market');
+    if (!sharedId) return;
+    const target = markets.find(
+      (m) => m.id === sharedId || m.id.replace(/-r\d+$/, '') === sharedId
+    );
+    if (!target) return;
+    const t = setTimeout(() => {
+      setActiveMarketId(target.id);
+      cardRefs.current[target.id]?.scrollIntoView({behavior: 'auto', block: 'start'});
+    }, 80);
+    return () => clearTimeout(t);
+  }, [loaded, markets]);
+
   // Offline demo only: Creator Socket SSE stream (live mode answers 204 and uses polling).
   useEffect(() => {
     const es = new EventSource('/api/creator-socket');
@@ -188,7 +225,7 @@ export default function AttentionMarketsApp() {
   }, []);
 
   const filteredMarkets = useMemo(() => {
-    return markets.filter((m) => {
+    const filtered = markets.filter((m) => {
       if (m.status !== 'LIVE') return false;
       if (selectedCategory === 'All') return true;
       if (selectedCategory === 'Off The Clock') {
@@ -198,7 +235,30 @@ export default function AttentionMarketsApp() {
         m.category === selectedCategory || m.subCategory === selectedCategory
       );
     });
-  }, [markets, selectedCategory]);
+
+    if (sortBy === 'hot') return filtered;
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'ending') {
+        if (a.status !== b.status) return a.status === 'LIVE' ? -1 : 1;
+        return a.closesInSeconds - b.closesInSeconds;
+      }
+      if (sortBy === 'pool') {
+        const poolA = a.pools[activeCoin].yes + a.pools[activeCoin].no;
+        const poolB = b.pools[activeCoin].yes + b.pools[activeCoin].no;
+        return poolB - poolA;
+      }
+      const pctA =
+        a.targetMetricValue > 0
+          ? a.currentMetricValue / a.targetMetricValue
+          : 0;
+      const pctB =
+        b.targetMetricValue > 0
+          ? b.currentMetricValue / b.targetMetricValue
+          : 0;
+      return pctB - pctA;
+    });
+  }, [markets, selectedCategory, sortBy, activeCoin]);
 
   const activeMarket = useMemo(() => {
     return (
@@ -281,6 +341,14 @@ export default function AttentionMarketsApp() {
     scrollToMarketIndex,
   ]);
 
+  const handleToggleFollow = (handle: string) => {
+    const nextFollowing = !followedCreators[handle];
+    setFollowedCreators((prev) => ({...prev, [handle]: nextFollowing}));
+    showToast(
+      nextFollowing ? `Following ${handle}` : `Unfollowed ${handle}`
+    );
+  };
+
   const handleToggleLike = async (marketId: string) => {
     const nextLiked = !likedIds[marketId];
     setLikedIds((prev) => ({...prev, [marketId]: nextLiked}));
@@ -314,10 +382,16 @@ export default function AttentionMarketsApp() {
     setActiveMarketId(marketId);
     setSelectedSide(side);
     if (source === 'swipe') {
+      const target = markets.find((m) => m.id === marketId);
+      const sideLabel = target?.rivalsMatchup
+        ? side === 'YES'
+          ? target.rivalsMatchup.rightLabel
+          : target.rivalsMatchup.leftLabel
+        : side;
       showToast(
         side === 'YES'
-          ? 'Swiped right · lockIn YES selected'
-          : 'Swiped left · lockIn NO selected'
+          ? `Swiped right · lockIn ${sideLabel} selected`
+          : `Swiped left · lockIn ${sideLabel} selected`
       );
     }
     setMobileSheetOpen(true);
@@ -383,7 +457,7 @@ export default function AttentionMarketsApp() {
   ): Promise<{ok: boolean; message: string}> => {
     if (!privySession) {
       setPrivyModalOpen(true);
-      return {ok: false, message: 'Sign in with Privy to lockIn.'};
+      return {ok: false, message: 'Sign in to lockIn.'};
     }
 
     try {
@@ -436,32 +510,11 @@ export default function AttentionMarketsApp() {
         setDailyClaimed(true);
         setScBalance(data.account.scBalance);
         setCcBalance(data.account.ccBalance);
-        showToast('Daily AMOE Drop claimed: +5.00 ATTN & +500 Aura');
+        showToast('Daily Free Aura claimed: +500 AURA');
       }
     } catch {
-      showToast('Failed to claim daily AMOE.');
+      showToast('Failed to claim daily Aura.');
     }
-  };
-
-  const handleSubmitDigitalAmoe = async (
-    emailOrHandle: string
-  ): Promise<{ok: boolean; code: string}> => {
-    try {
-      const res = await fetch('/api/amoe', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({type: 'digital', emailOrHandle}),
-      });
-      const data = await res.json();
-      if (res.ok && data.ok) {
-        setScBalance(data.account.scBalance);
-        showToast(`Credited +10.00 ATTN via AMOE (${emailOrHandle})`);
-        return {ok: true, code: data.code};
-      }
-    } catch {
-      // fallthrough
-    }
-    return {ok: false, code: ''};
   };
 
   const handleClaimCreatorPack = async (
@@ -480,7 +533,7 @@ export default function AttentionMarketsApp() {
         setScBalance(data.account.scBalance);
         setCcBalance(data.account.ccBalance);
         showToast(
-          `${packName}: +${ccGain.toLocaleString()} Aura & +${scBonus} Free ATTN`
+          `${packName}: +${ccGain.toLocaleString()} AURA & +${scBonus} Free Bonus ATTN`
         );
       }
     } catch {
@@ -557,40 +610,66 @@ export default function AttentionMarketsApp() {
 
       {activeView === 'feed' && (
         <main className="w-full flex-1 min-h-0 flex flex-col px-0 pb-[var(--nav-h)]">
-          {/* Horizontal Category Strip */}
-          <div className="shrink-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1.5 px-2">
-            {FEED_CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => {
-                  setSelectedCategory(cat);
-                  if (feedContainerRef.current) {
-                    feedContainerRef.current.scrollTop = 0;
-                  }
-                }}
-                className={`min-h-[34px] rounded-xl px-3 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  selectedCategory === cat
-                    ? 'bg-[#CCFF00] text-zinc-950'
-                    : 'bg-zinc-900 text-zinc-400 border border-white/10'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
+          {/* Mobile Second-Row Menu: Pinned Sort + Horizontal Category Strip */}
+          <div className="relative z-30 shrink-0 w-full flex items-center gap-2 py-1.5 px-2.5">
+            <CustomSelect
+              ariaLabel="Sort markets"
+              value={sortBy}
+              options={SORT_OPTIONS}
+              onChange={(val) => {
+                setSortBy(val);
+                if (feedContainerRef.current) {
+                  feedContainerRef.current.scrollTop = 0;
+                }
+              }}
+              size="compact"
+              leadingIcon={
+                <ArrowUpDown
+                  className="h-3 w-3 text-[#CCFF00]"
+                  aria-hidden="true"
+                />
+              }
+            />
+
+            <div
+              aria-hidden="true"
+              className="h-4 w-px shrink-0 bg-white/10"
+            />
+
+            <div className="flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {FEED_CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory(cat);
+                    if (feedContainerRef.current) {
+                      feedContainerRef.current.scrollTop = 0;
+                    }
+                  }}
+                  className={`min-h-[34px] rounded-xl px-3 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    selectedCategory === cat
+                      ? 'bg-[#CCFF00] text-zinc-950'
+                      : 'bg-zinc-900 text-zinc-400 border border-white/10'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="flex-1 min-h-0 flex flex-col">
             {/* Center Stage: TikTok 9:16 Vertical Snap-Scroll Feed (full-bleed) */}
-            <div className="relative w-full flex-1 min-h-0">
+            <div className="relative w-full flex-1 min-h-0 flex flex-col">
               {!loaded ? (
-                <div className="flex h-full flex-col items-center justify-center border border-white/10 bg-zinc-900/50 p-8 text-center">
+                <div className="flex flex-1 min-h-0 flex-col items-center justify-center border border-white/10 bg-zinc-900/50 p-8 text-center">
                   <p className="font-display text-lg font-bold text-zinc-200">
                     Loading live markets…
                   </p>
                 </div>
               ) : filteredMarkets.length === 0 ? (
-                <div className="flex h-full flex-col items-center justify-center border border-white/10 bg-zinc-900/50 p-8 text-center">
+                <div className="flex flex-1 min-h-0 flex-col items-center justify-center border border-white/10 bg-zinc-900/50 p-8 text-center">
                   <p className="font-display text-lg font-bold text-zinc-200">
                     No posts in {selectedCategory}
                   </p>
@@ -603,7 +682,7 @@ export default function AttentionMarketsApp() {
                   </button>
                 </div>
               ) : (
-                <div className="relative h-full">
+                <div className="relative flex-1 min-h-0 flex flex-col">
                   <div
                     ref={feedContainerRef}
                     data-feed-scroll
@@ -623,13 +702,16 @@ export default function AttentionMarketsApp() {
                           activeCoin={activeCoin}
                           isActive={market.id === activeMarket?.id}
                           isLiked={Boolean(likedIds[market.id])}
+                          isFollowing={Boolean(followedCreators[market.handle])}
                           isCommentsOpen={commentMarketId === market.id}
                           userHandle={privySession?.handle ?? '@guest.810'}
                           onToggleLike={handleToggleLike}
+                          onToggleFollow={handleToggleFollow}
                           onSelectBid={handleSelectBidFromCard}
                           onOpenComments={handleOpenComments}
                           onAddComment={handleAddComment}
                           onOpenCreatorClaim={handleOpenCreatorClaim}
+                          onOpenShare={(id) => setShareMarketId(id)}
                         />
                       </div>
                     ))}
@@ -718,6 +800,15 @@ export default function AttentionMarketsApp() {
         onNotifyCreator={handleNotifyCreator}
       />
 
+      {/* Social Share Sheet */}
+      <ShareMarketModal
+        market={markets.find((m) => m.id === shareMarketId) ?? null}
+        activeCoin={activeCoin}
+        isOpen={shareMarketId !== null}
+        onClose={() => setShareMarketId(null)}
+        onShared={(label) => showToast(label)}
+      />
+
       {/* Privy Social Login Modal */}
       <PrivyLoginModal
         isOpen={privyModalOpen}
@@ -770,7 +861,7 @@ export default function AttentionMarketsApp() {
         }}
       />
 
-      {/* Gamified Superfan Leaderboard, Loserboard & Free AMOE Drawer */}
+      {/* Gamified Superfan Leaderboard, Loserboard & Coins/Packs Drawer */}
       <LeaderboardDrawer
         isOpen={leaderboardOpen}
         activeTab={leaderboardTab}
@@ -782,7 +873,6 @@ export default function AttentionMarketsApp() {
         privySession={privySession}
         onOpenPrivyLogin={() => setPrivyModalOpen(true)}
         onClaimDailyDrop={handleClaimDailyDrop}
-        onSubmitDigitalAmoe={handleSubmitDigitalAmoe}
         onClaimCreatorPack={handleClaimCreatorPack}
         onSwitchActiveCoin={setActiveCoin}
       />

@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import {Crown} from 'lucide-react';
 import type {CoinType, PrivySession} from '@/lib/parimutuel';
+import {formatCompactCount} from '@/lib/parimutuel';
 import SocialBrandLogo from './SocialBrandLogo';
 
 export type AppView = 'feed' | 'markets' | 'my810s';
@@ -46,7 +47,7 @@ export default function TopHeader({
             height={274}
             priority
             referrerPolicy="no-referrer"
-            className="h-6 w-auto object-contain mix-blend-lighten"
+            className="h-[26px] sm:h-7 w-auto object-contain mix-blend-lighten"
           />
         </button>
 
@@ -65,7 +66,10 @@ export default function TopHeader({
                   : 'text-zinc-400 hover:text-zinc-100'
               }`}
             >
-              {scBalance.toFixed(0)} ATTN
+              {scBalance % 1 === 0
+                ? scBalance.toFixed(0)
+                : scBalance.toFixed(2)}{' '}
+              ATTN
             </button>
             <button
               type="button"
@@ -76,7 +80,7 @@ export default function TopHeader({
                   : 'text-zinc-400 hover:text-zinc-100'
               }`}
             >
-              {Math.round(ccBalance).toLocaleString()} Aura
+              {formatCompactCount(Math.round(ccBalance))} AURA
             </button>
           </div>
 
@@ -104,7 +108,7 @@ export default function TopHeader({
                 <span>{privySession.handle}</span>
               </>
             ) : (
-              <span>Privy</span>
+              <span>Sign in</span>
             )}
           </button>
         </div>

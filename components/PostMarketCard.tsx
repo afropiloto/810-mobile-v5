@@ -5,11 +5,14 @@ import Image from 'next/image';
 import {
   Check,
   Clock,
+  ExternalLink,
   Gift,
   Heart,
   MessageCircle,
+  Plus,
   Share2,
   TrendingUp,
+  User,
 } from 'lucide-react';
 import {
   motion,
@@ -28,14 +31,27 @@ import {
 import CommentDrawer from './CommentDrawer';
 import {HostSourceLogo} from './SocialBrandLogo';
 
+function getCreatorSocialUrl(
+  handle: string,
+  source: AttentionMarket['socialSource']
+): string {
+  const clean = handle.replace(/^@/, '');
+  if (source === 'YouTube Shorts') return `https://www.youtube.com/@${clean}`;
+  if (source === 'IG Reels') return `https://www.instagram.com/${clean}/`;
+  if (source === 'Twitch Clip') return `https://www.twitch.tv/${clean}`;
+  return `https://www.tiktok.com/@${clean}`;
+}
+
 interface PostMarketCardProps {
   market: AttentionMarket;
   activeCoin: CoinType;
   isActive: boolean;
   isLiked: boolean;
+  isFollowing: boolean;
   isCommentsOpen: boolean;
   userHandle: string;
   onToggleLike: (marketId: string) => void;
+  onToggleFollow: (handle: string) => void;
   onSelectBid: (
     marketId: string,
     side: BidSide,
@@ -48,6 +64,7 @@ interface PostMarketCardProps {
     stance?: BidSide
   ) => Promise<void>;
   onOpenCreatorClaim: (marketId: string) => void;
+  onOpenShare: (marketId: string) => void;
 }
 
 export default function PostMarketCard({
@@ -55,17 +72,19 @@ export default function PostMarketCard({
   activeCoin,
   isActive,
   isLiked,
+  isFollowing,
   isCommentsOpen,
   userHandle,
   onToggleLike,
+  onToggleFollow,
   onSelectBid,
   onOpenComments,
   onAddComment,
   onOpenCreatorClaim,
+  onOpenShare,
 }: PostMarketCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const [remoteImgFailed, setRemoteImgFailed] = useState(false);
-  const [copied, setCopied] = useState(false);
   const isDraggingRef = useRef(false);
 
   const x = useMotionValue(0);
@@ -86,12 +105,7 @@ export default function PostMarketCard({
 
   const handleShare = () => {
     if (isDraggingRef.current) return;
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      const url = `${window.location.origin}/?market=${market.id}`;
-      navigator.clipboard.writeText(url).catch(() => {});
-    }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    onOpenShare(market.id);
   };
 
   const articleRef = useRef<HTMLElement>(null);
@@ -166,7 +180,7 @@ export default function PostMarketCard({
         />
       )}
 
-      {/* Full-bleed 9:16 Social Post Visual */}
+      {/* Full-bleed 9:16 Social Post Visual (Video Reel or Image) */}
       {mediaSrc && !imgFailed && (
         <Image
           src={mediaSrc}
@@ -178,6 +192,19 @@ export default function PostMarketCard({
           draggable={false}
           onError={() => setImgFailed(true)}
           className="object-cover object-center pointer-events-none"
+        />
+      )}
+
+      {market.videoUrl && (
+        <video
+          src={market.videoUrl}
+          poster={mediaSrc?.src}
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="auto"
+          className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none"
         />
       )}
 
@@ -208,7 +235,7 @@ export default function PostMarketCard({
         style={{opacity: yesStampOpacity}}
         className="pointer-events-none absolute left-5 top-28 z-30 -rotate-12 rounded-2xl border-4 border-[#CCFF00] bg-zinc-950/85 px-4 py-2 font-display text-xl font-extrabold tracking-tight text-[#CCFF00] shadow-2xl"
       >
-        lockIn YES
+        lockIn {market.rivalsMatchup ? market.rivalsMatchup.rightLabel : 'YES'}
       </motion.div>
 
       <motion.div
@@ -216,7 +243,7 @@ export default function PostMarketCard({
         style={{opacity: noStampOpacity}}
         className="pointer-events-none absolute right-5 top-28 z-30 rotate-12 rounded-2xl border-4 border-[#FF2E93] bg-zinc-950/85 px-4 py-2 font-display text-xl font-extrabold tracking-tight text-[#FF2E93] shadow-2xl"
       >
-        lockIn NO
+        lockIn {market.rivalsMatchup ? market.rivalsMatchup.leftLabel : 'NO'}
       </motion.div>
 
       {/* Live Attention Market Status Bar (Host Logo + Metric Progress + Countdown) */}
@@ -314,17 +341,11 @@ export default function PostMarketCard({
         <button
           type="button"
           onClick={handleShare}
-          aria-label="Share market"
+          aria-label="Share market to socials"
           className="flex min-h-[44px] min-w-[44px] flex-col items-center justify-center rounded-xl bg-zinc-950/60 backdrop-blur-sm px-1.5 py-1.5 text-zinc-100 hover:bg-zinc-950/85 active:scale-95 transition-transform cursor-pointer"
         >
-          {copied ? (
-            <Check className="h-5 w-5 text-[#CCFF00]" aria-hidden="true" />
-          ) : (
-            <Share2 className="h-5 w-5" aria-hidden="true" />
-          )}
-          <span className="mt-0.5 text-[11px] font-medium">
-            {copied ? 'Copied' : 'Share'}
-          </span>
+          <Share2 className="h-5 w-5" aria-hidden="true" />
+          <span className="mt-0.5 text-[10px] font-medium">Share</span>
         </button>
       </div>
 
@@ -339,33 +360,111 @@ export default function PostMarketCard({
         />
 
         <div className="pr-14">
-          <div className="flex items-center gap-2 text-xs font-medium text-zinc-300">
-            <span className="font-semibold text-white">{market.handle}</span>
+          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-zinc-300">
+            <a
+              href={getCreatorSocialUrl(market.handle, market.socialSource)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              aria-label={`Open ${market.handle} on ${market.socialSource}`}
+              className="group inline-flex items-center gap-2 rounded-full py-0.5 text-left transition-opacity hover:opacity-90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00]"
+            >
+              <span className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/50 bg-zinc-800">
+                {mediaSrc && !imgFailed ? (
+                  <Image
+                    src={mediaSrc}
+                    alt={market.handle}
+                    fill
+                    sizes="28px"
+                    referrerPolicy="no-referrer"
+                    className="object-cover object-top"
+                  />
+                ) : (
+                  <User
+                    className="h-3.5 w-3.5 text-zinc-300"
+                    aria-hidden="true"
+                  />
+                )}
+              </span>
+
+              <span className="inline-flex items-center gap-1 font-semibold text-white group-hover:underline">
+                <span>{market.handle}</span>
+                <ExternalLink
+                  className="h-3 w-3 text-zinc-400 group-hover:text-[#CCFF00]"
+                  aria-hidden="true"
+                />
+              </span>
+            </a>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!isDraggingRef.current) onToggleFollow(market.handle);
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+              aria-label={
+                isFollowing
+                  ? `Unfollow ${market.handle}`
+                  : `Follow ${market.handle}`
+              }
+              aria-pressed={isFollowing}
+              className={`inline-flex min-h-[26px] items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold leading-none transition-colors active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] ${
+                isFollowing
+                  ? 'border border-white/25 bg-zinc-900/90 text-zinc-200 hover:bg-zinc-800'
+                  : 'bg-[#CCFF00] text-zinc-950 hover:bg-[#D9FF33]'
+              }`}
+            >
+              {isFollowing ? (
+                <Check className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
+              ) : (
+                <Plus className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
+              )}
+              <span>{isFollowing ? 'Following' : 'Follow'}</span>
+            </button>
           </div>
+
+          {market.rivalsMatchup && (
+            <div className="mt-1 flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-[#CCFF00]">
+              <span>810 Viral Rivals</span>
+              <span aria-hidden="true" className="text-zinc-500">·</span>
+              <span className="text-zinc-200">
+                {market.rivalsMatchup.leftLabel} vs{' '}
+                {market.rivalsMatchup.rightLabel}
+              </span>
+            </div>
+          )}
 
           <h2 className="mt-1 font-display text-lg sm:text-xl font-bold leading-snug text-white [text-wrap:balance]">
             {market.question}
           </h2>
         </div>
 
-        {/* Sentiment % Status Bar (NO Left Neon Pink / YES Right Lime) */}
+        {/* Sentiment % Status Bar (NO/Left Neon Pink / YES/Right Lime) */}
         <div className="space-y-1">
           <div className="flex items-center justify-between text-xs font-mono tabular-nums">
-            <span className="font-bold text-[#FF2E93]">
-              NO {quote.currentNoPct.toFixed(0)}%
+            <span className="font-bold text-[#FF2E93] truncate max-w-[34%]">
+              {market.rivalsMatchup
+                ? `${market.rivalsMatchup.leftLabel} ${quote.currentNoPct.toFixed(0)}%`
+                : `NO ${quote.currentNoPct.toFixed(0)}%`}
             </span>
-            <span className="text-zinc-300">
+            <span className="text-zinc-300 shrink-0">
               Pool {formatCoinAmount(quote.currentTotalPool, activeCoin)}
             </span>
-            <span className="font-bold text-[#CCFF00]">
-              YES {quote.currentYesPct.toFixed(0)}%
+            <span className="font-bold text-[#CCFF00] truncate max-w-[34%] text-right">
+              {market.rivalsMatchup
+                ? `${market.rivalsMatchup.rightLabel} ${quote.currentYesPct.toFixed(0)}%`
+                : `YES ${quote.currentYesPct.toFixed(0)}%`}
             </span>
           </div>
 
           <div
-            aria-label={`Sentiment split: NO ${quote.currentNoPct.toFixed(
-              0
-            )} percent, YES ${quote.currentYesPct.toFixed(0)} percent`}
+            aria-label={`Sentiment split: ${
+              market.rivalsMatchup?.leftLabel ?? 'NO'
+            } ${quote.currentNoPct.toFixed(0)} percent, ${
+              market.rivalsMatchup?.rightLabel ?? 'YES'
+            } ${quote.currentYesPct.toFixed(0)} percent`}
             className="flex h-2 w-full overflow-hidden rounded-full bg-zinc-800"
           >
             <div
@@ -379,11 +478,16 @@ export default function PostMarketCard({
           </div>
         </div>
 
-        {/* Binary Action Buttons (NO Left Neon Pink / YES Right Lime) */}
+        {/* Binary Action Buttons (NO/Left Neon Pink / YES/Right Lime) */}
         {market.status === 'SETTLED' ? (
           <div className="flex min-h-[48px] items-center justify-between rounded-xl border border-white/15 bg-zinc-900/90 px-4 py-2.5 text-sm">
             <span className="font-semibold text-zinc-200">
-              Market Settled: {market.outcome}
+              Market Settled:{' '}
+              {market.rivalsMatchup
+                ? market.outcome === 'YES'
+                  ? market.rivalsMatchup.rightLabel
+                  : market.rivalsMatchup.leftLabel
+                : market.outcome}
             </span>
             <span className="font-mono text-xs text-zinc-400">
               Pool {formatCoinAmount(quote.currentTotalPool, activeCoin)}
@@ -396,12 +500,14 @@ export default function PostMarketCard({
               onClick={() => {
                 if (!isDraggingRef.current) onSelectBid(market.id, 'NO', 'tap');
               }}
-              className="flex min-h-[48px] items-center justify-between rounded-xl bg-[#FF2E93] px-3.5 py-2.5 text-zinc-950 hover:bg-[#FF5CA8] active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="flex min-h-[48px] items-center justify-between gap-2 rounded-xl bg-[#FF2E93] px-3.5 py-2.5 text-zinc-950 hover:bg-[#FF5CA8] active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
-              <span className="text-sm font-bold tracking-tight whitespace-nowrap">
-                lockIn NO
+              <span className="text-sm font-bold tracking-tight truncate">
+                {market.rivalsMatchup
+                  ? market.rivalsMatchup.leftLabel
+                  : 'lockIn NO'}
               </span>
-              <span className="font-mono text-sm font-bold tabular-nums">
+              <span className="font-mono text-sm font-bold tabular-nums shrink-0">
                 {quote.currentNoMult > 0 ? `${quote.currentNoMult.toFixed(2)}x` : '—'}
               </span>
             </button>
@@ -411,12 +517,14 @@ export default function PostMarketCard({
               onClick={() => {
                 if (!isDraggingRef.current) onSelectBid(market.id, 'YES', 'tap');
               }}
-              className="flex min-h-[48px] items-center justify-between rounded-xl bg-[#CCFF00] px-3.5 py-2.5 text-zinc-950 hover:bg-[#D9FF33] active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="flex min-h-[48px] items-center justify-between gap-2 rounded-xl bg-[#CCFF00] px-3.5 py-2.5 text-zinc-950 hover:bg-[#D9FF33] active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
-              <span className="text-sm font-bold tracking-tight whitespace-nowrap">
-                lockIn YES
+              <span className="text-sm font-bold tracking-tight truncate">
+                {market.rivalsMatchup
+                  ? market.rivalsMatchup.rightLabel
+                  : 'lockIn YES'}
               </span>
-              <span className="font-mono text-sm font-bold tabular-nums">
+              <span className="font-mono text-sm font-bold tabular-nums shrink-0">
                 {quote.currentYesMult > 0 ? `${quote.currentYesMult.toFixed(2)}x` : '—'}
               </span>
             </button>
