@@ -11,6 +11,7 @@ export type SocialProvider =
 
 export type MarketCategory =
   | 'All'
+  | 'Viral Rivals'
   | 'Trending Culture'
   | 'Off The Clock'
   | 'Wellness'
@@ -83,12 +84,17 @@ export interface AttentionMarket {
   outcome?: BidSide;
   likesCount: number;
   mediaKey: string;
+  videoUrl?: string;
   fallbackGradient: string;
   pools: {
     SC: PoolPair;
     CC: PoolPair;
   };
   creatorPool: CreatorPoolState;
+  rivalsMatchup?: {
+    leftLabel: string;
+    rightLabel: string;
+  };
   recentActivity: CrowdActivityItem[];
   comments: MarketComment[];
 }

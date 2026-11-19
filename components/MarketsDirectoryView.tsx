@@ -34,6 +34,7 @@ const DIRECTORY_SORT_OPTIONS: SelectOption<DirectorySort>[] = [
 
 const CATEGORIES: MarketCategory[] = [
   'All',
+  'Viral Rivals',
   'Trending Culture',
   'Off The Clock',
   'Wellness',
@@ -77,7 +78,12 @@ export default function MarketsDirectoryView({
         m.question.toLowerCase().includes(q) ||
         m.handle.toLowerCase().includes(q) ||
         m.creatorName.toLowerCase().includes(q) ||
-        m.category.toLowerCase().includes(q);
+        m.category.toLowerCase().includes(q) ||
+        m.subCategory.toLowerCase().includes(q) ||
+        Boolean(
+          m.rivalsMatchup?.leftLabel.toLowerCase().includes(q) ||
+            m.rivalsMatchup?.rightLabel.toLowerCase().includes(q)
+        );
 
       return matchesCategory && matchesSearch;
     })
@@ -259,12 +265,14 @@ export default function MarketsDirectoryView({
                     </div>
 
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-3 text-xs font-mono font-bold tabular-nums">
-                        <span className="text-[#FF2E93]">
-                          NO {quote.currentNoPct.toFixed(0)}%
+                      <div className="flex items-center gap-3 text-xs font-mono font-bold tabular-nums min-w-0">
+                        <span className="text-[#FF2E93] truncate">
+                          {market.rivalsMatchup?.leftLabel ?? 'NO'}{' '}
+                          {quote.currentNoPct.toFixed(0)}%
                         </span>
-                        <span className="text-[#CCFF00]">
-                          YES {quote.currentYesPct.toFixed(0)}%
+                        <span className="text-[#CCFF00] truncate">
+                          {market.rivalsMatchup?.rightLabel ?? 'YES'}{' '}
+                          {quote.currentYesPct.toFixed(0)}%
                         </span>
                       </div>
 

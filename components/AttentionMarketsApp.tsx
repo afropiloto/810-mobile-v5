@@ -32,10 +32,12 @@ import My810sView from './My810sView';
 import PostMarketCard from './PostMarketCard';
 import PrivyLoginModal from './PrivyLoginModal';
 import QuickLockInDrawer from './QuickLockInDrawer';
+import ShareMarketModal from './ShareMarketModal';
 import TopHeader, {type AppView} from './TopHeader';
 
 const FEED_CATEGORIES: MarketCategory[] = [
   'All',
+  'Viral Rivals',
   'Trending Culture',
   'Off The Clock',
   'Wellness',
@@ -84,6 +86,7 @@ export default function AttentionMarketsApp() {
   const [mobileSheetOpen, setMobileSheetOpen] = useState<boolean>(false);
   const [commentMarketId, setCommentMarketId] = useState<string | null>(null);
   const [claimMarketId, setClaimMarketId] = useState<string | null>(null);
+  const [shareMarketId, setShareMarketId] = useState<string | null>(null);
   const [leaderboardOpen, setLeaderboardOpen] = useState<boolean>(false);
   const [leaderboardTab, setLeaderboardTab] =
     useState<LeaderboardTab>('leaderboard');
@@ -106,6 +109,21 @@ export default function AttentionMarketsApp() {
     const t = setTimeout(() => setToastText(null), 3200);
     return () => clearTimeout(t);
   }, [toastText]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sharedId = new URLSearchParams(window.location.search).get('market');
+    if (sharedId && INITIAL_MARKETS.some((m) => m.id === sharedId)) {
+      const t = setTimeout(() => {
+        setActiveMarketId(sharedId);
+        const el = cardRefs.current[sharedId];
+        if (el) {
+          el.scrollIntoView({behavior: 'auto', block: 'start'});
+        }
+      }, 80);
+      return () => clearTimeout(t);
+    }
+  }, []);
 
   // Connect to Creator Socket SSE stream + initial backend state
   useEffect(() => {
@@ -334,10 +352,16 @@ export default function AttentionMarketsApp() {
     setActiveMarketId(marketId);
     setSelectedSide(side);
     if (source === 'swipe') {
+      const target = markets.find((m) => m.id === marketId);
+      const sideLabel = target?.rivalsMatchup
+        ? side === 'YES'
+          ? target.rivalsMatchup.rightLabel
+          : target.rivalsMatchup.leftLabel
+        : side;
       showToast(
         side === 'YES'
-          ? 'Swiped right · lockIn YES selected'
-          : 'Swiped left · lockIn NO selected'
+          ? `Swiped right · lockIn ${sideLabel} selected`
+          : `Swiped left · lockIn ${sideLabel} selected`
       );
     }
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
@@ -598,7 +622,7 @@ export default function AttentionMarketsApp() {
       {activeView === 'feed' && (
         <main className="mx-auto w-full max-w-[1440px] flex-1 min-h-0 flex flex-col px-0 lg:px-6 lg:py-5">
           {/* Mobile Second-Row Menu: Pinned Sort + Horizontal Category Strip */}
-          <div className="relative z-30 shrink-0 flex items-center gap-2 py-1.5 px-2 lg:hidden">
+          <div className="relative z-30 shrink-0 w-full flex items-center gap-2 py-1.5 px-2.5 lg:hidden">
             <CustomSelect
               ariaLabel="Sort markets"
               value={sortBy}
@@ -705,7 +729,8 @@ export default function AttentionMarketsApp() {
                       }`}
                     >
                       <span>{cat}</span>
-                      {(cat === 'Off The Clock' ||
+                      {(cat === 'Viral Rivals' ||
+                        cat === 'Off The Clock' ||
                         cat === 'Trending Culture') && (
                         <Flame
                           className="h-3.5 w-3.5 text-amber-400"
@@ -821,6 +846,7 @@ export default function AttentionMarketsApp() {
                           onOpenComments={handleOpenComments}
                           onAddComment={handleAddComment}
                           onOpenCreatorClaim={handleOpenCreatorClaim}
+                          onOpenShare={(id) => setShareMarketId(id)}
                         />
                       </div>
                     ))}
@@ -962,6 +988,15 @@ export default function AttentionMarketsApp() {
         isOpen={claimDrawerMarket !== null}
         onClose={() => setClaimMarketId(null)}
         onNotifyCreator={handleNotifyCreator}
+      />
+
+      {/* Social Share Sheet */}
+      <ShareMarketModal
+        market={markets.find((m) => m.id === shareMarketId) ?? null}
+        activeCoin={activeCoin}
+        isOpen={shareMarketId !== null}
+        onClose={() => setShareMarketId(null)}
+        onShared={(label) => showToast(label)}
       />
 
       {/* Privy Social Login Modal */}

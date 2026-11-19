@@ -179,11 +179,15 @@ export default function BidSlipPanel({
         </div>
         <div className="flex items-center justify-between text-[11px] font-mono tabular-nums pt-0.5">
           <span className="font-bold text-[#FF2E93]">
-            NO {quote.currentNoPct.toFixed(0)}%
+            {market.rivalsMatchup?.leftLabel ?? 'NO'}{' '}
+            {quote.currentNoPct.toFixed(0)}%
           </span>
-          <span className="text-zinc-400">Sentiment</span>
+          <span className="text-zinc-400">
+            {market.rivalsMatchup ? 'Rivals Split' : 'Sentiment'}
+          </span>
           <span className="font-bold text-[#CCFF00]">
-            YES {quote.currentYesPct.toFixed(0)}%
+            {market.rivalsMatchup?.rightLabel ?? 'YES'}{' '}
+            {quote.currentYesPct.toFixed(0)}%
           </span>
         </div>
       </div>
@@ -242,14 +246,16 @@ export default function BidSlipPanel({
         <button
           type="button"
           onClick={() => onChangeSide('NO')}
-          className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+          className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
             selectedSide === 'NO'
               ? 'border-[#FF2E93] bg-[#FF2E93]/15 text-[#FF2E93]'
               : 'border-white/10 bg-zinc-900 text-zinc-300 hover:border-white/25'
           }`}
         >
-          <span>NO</span>
-          <span className="font-mono tabular-nums">
+          <span className="truncate">
+            {market.rivalsMatchup?.leftLabel ?? 'NO'}
+          </span>
+          <span className="font-mono tabular-nums shrink-0">
             {quote.currentNoMult.toFixed(2)}x
           </span>
         </button>
@@ -257,14 +263,16 @@ export default function BidSlipPanel({
         <button
           type="button"
           onClick={() => onChangeSide('YES')}
-          className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+          className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
             selectedSide === 'YES'
               ? 'border-[#CCFF00] bg-[#CCFF00]/15 text-[#CCFF00]'
               : 'border-white/10 bg-zinc-900 text-zinc-300 hover:border-white/25'
           }`}
         >
-          <span>YES</span>
-          <span className="font-mono tabular-nums">
+          <span className="truncate">
+            {market.rivalsMatchup?.rightLabel ?? 'YES'}
+          </span>
+          <span className="font-mono tabular-nums shrink-0">
             {quote.currentYesMult.toFixed(2)}x
           </span>
         </button>
@@ -376,7 +384,13 @@ export default function BidSlipPanel({
                 ? `Settled (${market.outcome})`
                 : submitting
                   ? 'Locking in...'
-                  : `lockIn ${parsedStake || 0} ${getCoinTicker(activeCoin)} on ${selectedSide}`}
+                  : `lockIn ${parsedStake || 0} ${getCoinTicker(activeCoin)} on ${
+                      market.rivalsMatchup
+                        ? selectedSide === 'YES'
+                          ? market.rivalsMatchup.rightLabel
+                          : market.rivalsMatchup.leftLabel
+                        : selectedSide
+                    }`}
             </span>
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </button>

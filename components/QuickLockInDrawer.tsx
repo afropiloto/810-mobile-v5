@@ -155,24 +155,26 @@ export default function QuickLockInDrawer({
                 <button
                   type="button"
                   onClick={() => onChangeSide('NO')}
-                  className={`min-h-[34px] rounded-lg px-3 text-xs font-bold transition-colors cursor-pointer ${
+                  className={`min-h-[34px] rounded-lg px-2.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                     selectedSide === 'NO'
                       ? 'bg-[#FF2E93] text-zinc-950'
                       : 'text-zinc-400 hover:text-zinc-100'
                   }`}
                 >
-                  NO {quote.currentNoMult.toFixed(2)}x
+                  {market.rivalsMatchup?.leftLabel ?? 'NO'}{' '}
+                  {quote.currentNoMult.toFixed(2)}x
                 </button>
                 <button
                   type="button"
                   onClick={() => onChangeSide('YES')}
-                  className={`min-h-[34px] rounded-lg px-3 text-xs font-bold transition-colors cursor-pointer ${
+                  className={`min-h-[34px] rounded-lg px-2.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                     selectedSide === 'YES'
                       ? 'bg-[#CCFF00] text-zinc-950'
                       : 'text-zinc-400 hover:text-zinc-100'
                   }`}
                 >
-                  YES {quote.currentYesMult.toFixed(2)}x
+                  {market.rivalsMatchup?.rightLabel ?? 'YES'}{' '}
+                  {quote.currentYesMult.toFixed(2)}x
                 </button>
               </div>
 
@@ -305,7 +307,13 @@ export default function QuickLockInDrawer({
                   <span>
                     {submitting
                       ? 'Locking in...'
-                      : `lockIn ${parsedStake || 0} ${getCoinTicker(activeCoin)} on ${selectedSide}`}
+                      : `lockIn ${parsedStake || 0} ${getCoinTicker(activeCoin)} on ${
+                          market.rivalsMatchup
+                            ? selectedSide === 'YES'
+                              ? market.rivalsMatchup.rightLabel
+                              : market.rivalsMatchup.leftLabel
+                            : selectedSide
+                        }`}
                   </span>
                   <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                 </button>
