@@ -602,7 +602,8 @@ export function getLeaderboardSnapshot(params: {
   let currentUserEntry: LeaderboardEntry | null = null;
 
   for (const record of Object.values(store.players)) {
-    const settledBids = record.bids.filter((b) => b.settled);
+    // Refunded (voided) bids are neither a win nor a loss.
+    const settledBids = record.bids.filter((b) => b.settled && !b.voided);
     const wins = settledBids.filter((b) => b.won).length;
     const losses = settledBids.filter((b) => !b.won).length;
     let netSC = 0;
