@@ -7,10 +7,10 @@ export async function POST(req: NextRequest) {
     const playerId =
       req.cookies.get(SESSION_COOKIE_NAME)?.value ||
       (typeof body.playerId === 'string' ? body.playerId : undefined);
-    const type = body.type as 'daily' | 'digital' | 'pack';
-    if (type !== 'daily' && type !== 'digital' && type !== 'pack') {
+    const type = body.type as 'daily' | 'pack';
+    if (type !== 'daily' && type !== 'pack') {
       return NextResponse.json(
-        {ok: false, error: 'Invalid AMOE action type.'},
+        {ok: false, error: 'Invalid coin pack or daily drop action.'},
         {status: 400}
       );
     }
@@ -18,7 +18,6 @@ export async function POST(req: NextRequest) {
     const result = processServerAmoe({
       playerId,
       type,
-      emailOrHandle: body.emailOrHandle,
       ccGain: typeof body.ccGain === 'number' ? body.ccGain : undefined,
       scBonus: typeof body.scBonus === 'number' ? body.scBonus : undefined,
     });

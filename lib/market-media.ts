@@ -14,6 +14,16 @@ import poppiBloomImg from '@/src/assets/images/poppi_bloom_aesthetic_17949407388
 import nudeProjectImg from '@/src/assets/images/nude_project_studio_1794940739818.jpg';
 import flagFootballImg from '@/src/assets/images/flag_football_lights_1794941422837.jpg';
 import wellnessPlungeImg from '@/src/assets/images/wellness_cold_plunge_1794941423299.jpg';
+import gtaViceHighwayImg from '@/src/assets/images/gta_vice_highway_1795081625157.jpg';
+import gtaBeachBoardwalkImg from '@/src/assets/images/gta_beach_boardwalk_1795081625309.jpg';
+import gtaLeonidaAerialImg from '@/src/assets/images/gta_leonida_aerial_1795082281412.jpg';
+import kaiMarathonRoomImg from '@/src/assets/images/kai_marathon_room_1795082281742.jpg';
+import speedShibuyaFlipImg from '@/src/assets/images/speed_shibuya_flip_1795082282490.jpg';
+import viralBodegaShootImg from '@/src/assets/images/viral_bodega_shoot_1795081626051.jpg';
+import golfSunsetGreenImg from '@/src/assets/images/golf_sunset_green_1795082761158.jpg';
+import basketballTunnelFitImg from '@/src/assets/images/basketball_tunnel_fit_1795082761103.jpg';
+import f1NightPitlaneImg from '@/src/assets/images/f1_night_pitlane_1795082764389.jpg';
+import nascarSuperspeedwayPackImg from '@/src/assets/images/nascar_superspeedway_pack_1795082762408.jpg';
 
 export const MARKET_MEDIA: Record<string, StaticImageData> = {
   athlete_tunnel: athleteTunnelImg,
@@ -30,4 +40,14 @@ export const MARKET_MEDIA: Record<string, StaticImageData> = {
   nude_project: nudeProjectImg,
   flag_football: flagFootballImg,
   wellness_plunge: wellnessPlungeImg,
+  gta_vice_highway: gtaViceHighwayImg,
+  gta_beach_boardwalk: gtaBeachBoardwalkImg,
+  gta_leonida_aerial: gtaLeonidaAerialImg,
+  kai_marathon_room: kaiMarathonRoomImg,
+  speed_shibuya_flip: speedShibuyaFlipImg,
+  viral_bodega_shoot: viralBodegaShootImg,
+  golf_sunset_green: golfSunsetGreenImg,
+  basketball_tunnel_fit: basketballTunnelFitImg,
+  f1_night_pitlane: f1NightPitlaneImg,
+  nascar_superspeedway_pack: nascarSuperspeedwayPackImg,
 };

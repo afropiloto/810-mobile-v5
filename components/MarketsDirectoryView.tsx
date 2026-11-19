@@ -2,7 +2,13 @@
 
 import {useState} from 'react';
 import Image from 'next/image';
-import {Activity, ArrowUpRight, Clock, Search} from 'lucide-react';
+import {
+  Activity,
+  ArrowUpDown,
+  ArrowUpRight,
+  Clock,
+  Search,
+} from 'lucide-react';
 import {MARKET_MEDIA} from '@/lib/market-media';
 import type {
   AttentionMarket,
@@ -15,6 +21,16 @@ import {
   formatCompactCount,
   formatCountdown,
 } from '@/lib/parimutuel';
+import CustomSelect, {type SelectOption} from './CustomSelect';
+
+type DirectorySort = 'hot' | 'ending' | 'pool' | 'progress';
+
+const DIRECTORY_SORT_OPTIONS: SelectOption<DirectorySort>[] = [
+  {value: 'hot', label: 'Hot'},
+  {value: 'ending', label: 'Ending Soon'},
+  {value: 'pool', label: 'Top Pool'},
+  {value: 'progress', label: 'Near Goal'},
+];
 
 const CATEGORIES: MarketCategory[] = [
   'All',
@@ -45,24 +61,43 @@ export default function MarketsDirectoryView({
   onOpenInFeed,
 }: MarketsDirectoryViewProps) {
   const [query, setQuery] = useState('');
+  const [sortBy, setSortBy] = useState<DirectorySort>('hot');
 
-  const filtered = markets.filter((m) => {
-    const matchesCategory =
-      selectedCategory === 'All' ||
-      m.category === selectedCategory ||
-      m.subCategory === selectedCategory ||
-      (selectedCategory === 'Off The Clock' && m.isOffTheClock);
+  const filtered = markets
+    .filter((m) => {
+      const matchesCategory =
+        selectedCategory === 'All' ||
+        m.category === selectedCategory ||
+        m.subCategory === selectedCategory ||
+        (selectedCategory === 'Off The Clock' && m.isOffTheClock);
 
-    const q = query.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      m.question.toLowerCase().includes(q) ||
-      m.handle.toLowerCase().includes(q) ||
-      m.creatorName.toLowerCase().includes(q) ||
-      m.category.toLowerCase().includes(q);
+      const q = query.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        m.question.toLowerCase().includes(q) ||
+        m.handle.toLowerCase().includes(q) ||
+        m.creatorName.toLowerCase().includes(q) ||
+        m.category.toLowerCase().includes(q);
 
-    return matchesCategory && matchesSearch;
-  });
+      return matchesCategory && matchesSearch;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'ending') {
+        if (a.status !== b.status) return a.status === 'LIVE' ? -1 : 1;
+        return a.closesInSeconds - b.closesInSeconds;
+      }
+      if (sortBy === 'pool') {
+        const poolA = a.pools[activeCoin].yes + a.pools[activeCoin].no;
+        const poolB = b.pools[activeCoin].yes + b.pools[activeCoin].no;
+        return poolB - poolA;
+      }
+      if (sortBy === 'progress') {
+        const pctA = a.currentMetricValue / Math.max(1, a.targetMetricValue);
+        const pctB = b.currentMetricValue / Math.max(1, b.targetMetricValue);
+        return pctB - pctA;
+      }
+      return 0;
+    });
 
   return (
     <section className="mx-auto w-full max-w-6xl px-4 py-6 pb-24 lg:pb-12">
@@ -71,11 +106,6 @@ export default function MarketsDirectoryView({
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-50">
             810 Attention Markets
           </h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Live attention-metric pools across GTA 6, Wellness, Flag Football,
-            Poppi, Bloom, Nude Project, MrBeast, Jake Paul, Cédric Doumbé, and
-            NIL.
-          </p>
         </div>
 
         <div className="relative w-full md:w-72">
@@ -94,22 +124,42 @@ export default function MarketsDirectoryView({
         </div>
       </div>
 
-      {/* Interactive Category Segmented Filter Bar */}
-      <div className="mt-5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-        {CATEGORIES.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => onSelectCategory(cat)}
-            className={`min-h-[40px] rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              selectedCategory === cat
-                ? 'bg-[#CCFF00] text-zinc-950'
-                : 'bg-zinc-900 text-zinc-400 border border-white/10 hover:text-zinc-100'
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
+      {/* Interactive Sort + Category Filter Bar */}
+      <div className="relative z-20 mt-5 flex items-center gap-2 pb-1">
+        <CustomSelect
+          ariaLabel="Sort directory markets"
+          value={sortBy}
+          options={DIRECTORY_SORT_OPTIONS}
+          prefix="Sort:"
+          size="md"
+          accent="lime"
+          onChange={setSortBy}
+          leadingIcon={
+            <ArrowUpDown
+              className="h-3.5 w-3.5 text-[#CCFF00]"
+              aria-hidden="true"
+            />
+          }
+        />
+
+        <div className="h-5 w-px bg-white/10 shrink-0" aria-hidden="true" />
+
+        <div className="flex flex-1 items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => onSelectCategory(cat)}
+              className={`min-h-[40px] rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                selectedCategory === cat
+                  ? 'bg-[#CCFF00] text-zinc-950'
+                  : 'bg-zinc-900 text-zinc-400 border border-white/10 hover:text-zinc-100'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Markets Grid */}

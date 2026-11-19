@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import {Crown, LogIn} from 'lucide-react';
 import type {CoinType, PrivySession} from '@/lib/parimutuel';
+import {formatCompactCount} from '@/lib/parimutuel';
 import SocialBrandLogo from './SocialBrandLogo';
 
 export type AppView = 'feed' | 'markets' | 'my810s';
@@ -48,7 +49,7 @@ export default function TopHeader({
             height={274}
             priority
             referrerPolicy="no-referrer"
-            className="h-7 w-auto object-contain mix-blend-lighten"
+            className="h-9 w-auto object-contain mix-blend-lighten"
           />
         </button>
 
@@ -115,7 +116,7 @@ export default function TopHeader({
               className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#CCFF00] px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-[#D9FF33] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <LogIn className="h-4 w-4" aria-hidden="true" />
-              <span>Privy Login</span>
+              <span>Sign in</span>
             </button>
           )}
         </div>
@@ -136,7 +137,7 @@ export default function TopHeader({
             height={274}
             priority
             referrerPolicy="no-referrer"
-            className="h-5 w-auto object-contain mix-blend-lighten"
+            className="h-[26px] sm:h-7 w-auto object-contain mix-blend-lighten"
           />
         </button>
 
@@ -155,7 +156,10 @@ export default function TopHeader({
                   : 'text-zinc-400 hover:text-zinc-100'
               }`}
             >
-              {scBalance.toFixed(0)} SC
+              {scBalance % 1 === 0
+                ? scBalance.toFixed(0)
+                : scBalance.toFixed(2)}{' '}
+              ATTN
             </button>
             <button
               type="button"
@@ -166,7 +170,7 @@ export default function TopHeader({
                   : 'text-zinc-400 hover:text-zinc-100'
               }`}
             >
-              {Math.round(ccBalance).toLocaleString()} CC
+              {formatCompactCount(Math.round(ccBalance))} AURA
             </button>
           </div>
 
@@ -194,7 +198,7 @@ export default function TopHeader({
                 <span>{privySession.handle}</span>
               </>
             ) : (
-              <span>Privy</span>
+              <span>Sign in</span>
             )}
           </button>
         </div>

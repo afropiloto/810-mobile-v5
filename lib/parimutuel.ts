@@ -199,14 +199,18 @@ export function calculateParimutuelQuote(
   };
 }
 
+export function getCoinTicker(coin: CoinType): 'ATTN' | 'AURA' {
+  return coin === 'SC' ? 'ATTN' : 'AURA';
+}
+
 export function formatCoinAmount(amount: number, coin: CoinType): string {
   if (coin === 'SC') {
     return `${amount.toLocaleString('en-US', {
       minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
       maximumFractionDigits: 2,
-    })} SC`;
+    })} ATTN`;
   }
-  return `${Math.round(amount).toLocaleString('en-US')} CC`;
+  return `${Math.round(amount).toLocaleString('en-US')} AURA`;
 }
 
 export function formatCompactCount(num: number): string {

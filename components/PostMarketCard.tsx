@@ -5,11 +5,14 @@ import Image from 'next/image';
 import {
   Check,
   Clock,
+  ExternalLink,
   Gift,
   Heart,
   MessageCircle,
+  Plus,
   Share2,
   TrendingUp,
+  User,
 } from 'lucide-react';
 import {
   motion,
@@ -28,14 +31,27 @@ import {
 import CommentDrawer from './CommentDrawer';
 import {HostSourceLogo} from './SocialBrandLogo';
 
+function getCreatorSocialUrl(
+  handle: string,
+  source: AttentionMarket['socialSource']
+): string {
+  const clean = handle.replace(/^@/, '');
+  if (source === 'YouTube Shorts') return `https://www.youtube.com/@${clean}`;
+  if (source === 'IG Reels') return `https://www.instagram.com/${clean}/`;
+  if (source === 'Twitch Clip') return `https://www.twitch.tv/${clean}`;
+  return `https://www.tiktok.com/@${clean}`;
+}
+
 interface PostMarketCardProps {
   market: AttentionMarket;
   activeCoin: CoinType;
   isActive: boolean;
   isLiked: boolean;
+  isFollowing: boolean;
   isCommentsOpen: boolean;
   userHandle: string;
   onToggleLike: (marketId: string) => void;
+  onToggleFollow: (handle: string) => void;
   onSelectBid: (
     marketId: string,
     side: BidSide,
@@ -55,9 +71,11 @@ export default function PostMarketCard({
   activeCoin,
   isActive,
   isLiked,
+  isFollowing,
   isCommentsOpen,
   userHandle,
   onToggleLike,
+  onToggleFollow,
   onSelectBid,
   onOpenComments,
   onAddComment,
@@ -129,7 +147,7 @@ export default function PostMarketCard({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       style={{x, rotate, touchAction: 'pan-y'}}
-      className={`relative h-full w-full overflow-hidden rounded-none sm:rounded-2xl lg:rounded-3xl bg-zinc-900 select-none transition-opacity duration-200 cursor-grab active:cursor-grabbing ${
+      className={`relative h-full w-full overflow-hidden rounded-none lg:rounded-3xl bg-zinc-900 select-none transition-opacity duration-200 cursor-grab active:cursor-grabbing ${
         isActive ? 'opacity-100' : 'opacity-80'
       }`}
     >
@@ -313,8 +331,69 @@ export default function PostMarketCard({
         />
 
         <div className="pr-14">
-          <div className="flex items-center gap-2 text-xs font-medium text-zinc-300">
-            <span className="font-semibold text-white">{market.handle}</span>
+          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-zinc-300">
+            <a
+              href={getCreatorSocialUrl(market.handle, market.socialSource)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              aria-label={`Open ${market.handle} on ${market.socialSource}`}
+              className="group inline-flex items-center gap-2 rounded-full py-0.5 text-left transition-opacity hover:opacity-90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00]"
+            >
+              <span className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/50 bg-zinc-800">
+                {mediaSrc && !imgFailed ? (
+                  <Image
+                    src={mediaSrc}
+                    alt={market.handle}
+                    fill
+                    sizes="28px"
+                    referrerPolicy="no-referrer"
+                    className="object-cover object-top"
+                  />
+                ) : (
+                  <User
+                    className="h-3.5 w-3.5 text-zinc-300"
+                    aria-hidden="true"
+                  />
+                )}
+              </span>
+
+              <span className="inline-flex items-center gap-1 font-semibold text-white group-hover:underline">
+                <span>{market.handle}</span>
+                <ExternalLink
+                  className="h-3 w-3 text-zinc-400 group-hover:text-[#CCFF00]"
+                  aria-hidden="true"
+                />
+              </span>
+            </a>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!isDraggingRef.current) onToggleFollow(market.handle);
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+              aria-label={
+                isFollowing
+                  ? `Unfollow ${market.handle}`
+                  : `Follow ${market.handle}`
+              }
+              aria-pressed={isFollowing}
+              className={`inline-flex min-h-[26px] items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold leading-none transition-colors active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] ${
+                isFollowing
+                  ? 'border border-white/25 bg-zinc-900/90 text-zinc-200 hover:bg-zinc-800'
+                  : 'bg-[#CCFF00] text-zinc-950 hover:bg-[#D9FF33]'
+              }`}
+            >
+              {isFollowing ? (
+                <Check className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
+              ) : (
+                <Plus className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
+              )}
+              <span>{isFollowing ? 'Following' : 'Follow'}</span>
+            </button>
           </div>
 
           <h2 className="mt-1 font-display text-lg sm:text-xl font-bold leading-snug text-white [text-wrap:balance]">
