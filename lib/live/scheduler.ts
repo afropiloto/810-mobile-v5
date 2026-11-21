@@ -12,7 +12,6 @@ import {INITIAL_MARKETS} from '../initial-markets';
 import type {AttentionMarket} from '../parimutuel';
 import {MARKETS_PER_DAY, MARKET_DURATION_MS, TICK_MIN_INTERVAL_MS} from './config';
 import {SEED_AURA, SEED_SC, buildMarketFromVideo} from './market-factory';
-import {deleteMedia} from './media';
 import {createYoutubeApi, type YtApi, type YtVideo} from './youtube';
 
 export interface TickResult {
@@ -175,14 +174,7 @@ export async function tickMarkets(opts?: {
     meta.openedSlots = [...opened].slice(-40);
   }
 
-  // 4) Drop old settled markets so state stays small, and delete pulled media they used.
-  const expired = getMarketsRaw().filter(
-    (m) =>
-      m.status === 'SETTLED' &&
-      !!m.closesAt &&
-      nowMs - Date.parse(m.closesAt) > KEEP_SETTLED_MS
-  );
-  await deleteMedia(expired.flatMap((m) => [m.videoUrl, m.externalMediaUrl]));
+  // 4) Drop old settled markets so state stays small.
   removeMarkets(
     (m) =>
       m.status === 'SETTLED' &&
@@ -275,9 +267,7 @@ function runSampleMarkets(nowMs: number, result: TickResult) {
   const templates = new Map(INITIAL_MARKETS.map((m) => [m.id, m]));
 
   for (const m of markets) {
-    // Pulled-post markets (Pull Post importer) run once: simulated, settle at close, no new round.
-    const pulled = !!m.sourcePostUrl && !templates.has(baseIdOf(m.id));
-    if (m.youtubeVideoId || m.status !== 'LIVE' || (!templates.has(baseIdOf(m.id)) && !pulled)) continue;
+    if (m.youtubeVideoId || m.status !== 'LIVE' || !templates.has(baseIdOf(m.id))) continue;
 
     // Older sample markets had only a static countdown: give them real times.
     if (!m.closesAt) {
@@ -309,7 +299,6 @@ function runSampleMarkets(nowMs: number, result: TickResult) {
       const res = settleServerMarket(m.id, outcome, undefined, 'sample-resolver');
       if (res.ok) {
         result.resolved.push({id: m.id, outcome: res.market.voided ? 'VOID' : outcome});
-        if (pulled) continue;
         const template = templates.get(baseIdOf(m.id))!;
         const round = (m.round ?? 1) + 1;
         const next = freshRound(template, round, nowMs);
