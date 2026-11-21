@@ -1,6 +1,6 @@
 'use client';
 
-import {useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import Image from 'next/image';
 import {
   Check,
@@ -9,10 +9,13 @@ import {
   Gift,
   Heart,
   MessageCircle,
+  Play,
   Plus,
   Share2,
   TrendingUp,
   User,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   motion,
@@ -66,6 +69,8 @@ interface PostMarketCardProps {
   isLiked: boolean;
   isFollowing: boolean;
   isCommentsOpen: boolean;
+  isVideoMuted: boolean;
+  audioNeedsGesture: boolean;
   userHandle: string;
   onToggleLike: (marketId: string) => void;
   onToggleFollow: (handle: string) => void;
@@ -82,6 +87,8 @@ interface PostMarketCardProps {
   ) => Promise<void>;
   onOpenCreatorClaim: (marketId: string) => void;
   onOpenShare: (marketId: string) => void;
+  onToggleVideoMute: () => void;
+  onAudioNeedsGesture: () => void;
 }
 
 export default function PostMarketCard({
@@ -91,6 +98,8 @@ export default function PostMarketCard({
   isLiked,
   isFollowing,
   isCommentsOpen,
+  isVideoMuted,
+  audioNeedsGesture,
   userHandle,
   onToggleLike,
   onToggleFollow,
@@ -99,10 +108,17 @@ export default function PostMarketCard({
   onAddComment,
   onOpenCreatorClaim,
   onOpenShare,
+  onToggleVideoMute,
+  onAudioNeedsGesture,
 }: PostMarketCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const [remoteImgFailed, setRemoteImgFailed] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const isDraggingRef = useRef(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const effectiveMuted = isVideoMuted || audioNeedsGesture;
 
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-220, 0, 220], [-9, 0, 9]);
@@ -115,6 +131,86 @@ export default function PostMarketCard({
   const quote = calculateParimutuelQuote(pool.yes, pool.no, 'YES', 0, pool);
   const mediaSrc = MARKET_MEDIA[market.mediaKey];
   const remoteSrc = market.mediaUrl;
+
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid || !market.videoUrl) return;
+
+    if (isActive) {
+      vid.muted = effectiveMuted;
+      const playPromise = vid.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            setIsPaused(false);
+            setAutoplayBlocked(false);
+          })
+          .catch(() => {
+            if (!effectiveMuted) {
+              vid.muted = true;
+              onAudioNeedsGesture();
+              vid
+                .play()
+                .then(() => {
+                  setIsPaused(false);
+                  setAutoplayBlocked(false);
+                })
+                .catch(() => {
+                  setAutoplayBlocked(true);
+                });
+            } else {
+              setAutoplayBlocked(true);
+            }
+          });
+      }
+    } else {
+      vid.pause();
+    }
+  }, [isActive, market.videoUrl, effectiveMuted, onAudioNeedsGesture]);
+
+  const handleToggleVideoPlay = () => {
+    if (isDraggingRef.current) return;
+    const vid = videoRef.current;
+    if (!vid) return;
+
+    if (vid.paused) {
+      vid.muted = isVideoMuted;
+      vid
+        .play()
+        .then(() => {
+          setIsPaused(false);
+          setAutoplayBlocked(false);
+        })
+        .catch(() => {
+          vid.muted = true;
+          onAudioNeedsGesture();
+          vid.play().catch(() => {});
+        });
+    } else {
+      vid.pause();
+      setIsPaused(true);
+    }
+  };
+
+  const handleToggleMute = () => {
+    if (isDraggingRef.current) return;
+    const vid = videoRef.current;
+    const nextMuted = audioNeedsGesture ? false : !isVideoMuted;
+    if (vid) {
+      vid.muted = nextMuted;
+      if (vid.paused) {
+        vid
+          .play()
+          .then(() => {
+            setIsPaused(false);
+            setAutoplayBlocked(false);
+          })
+          .catch(() => {});
+      }
+    }
+    onToggleVideoMute();
+  };
+
   const metricPct = Math.min(
     100,
     Math.max(0, (market.currentMetricValue / market.targetMetricValue) * 100)
@@ -197,36 +293,71 @@ export default function PostMarketCard({
         />
       )}
 
-      {/* Full-bleed 9:16 Social Post Visual (Video Reel or Image) */}
-      {mediaSrc && !imgFailed && (
-        <Image
-          src={mediaSrc}
+      {/* Full-bleed 9:16 Social Post Visual (Video Reel, Imported Media, or Static Image) */}
+      {market.externalMediaUrl && !imgFailed ? (
+        <img
+          src={market.externalMediaUrl}
           alt={market.question}
-          fill
-          sizes="(max-width: 1024px) 100vw, 440px"
-          priority={isActive}
           referrerPolicy="no-referrer"
           draggable={false}
           onError={() => setImgFailed(true)}
-          className={`object-cover ${
-            market.mediaKey === 'rholdn_reunion_amanda'
-              ? 'object-top'
-              : 'object-center'
-          } pointer-events-none`}
+          className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none"
         />
+      ) : (
+        mediaSrc &&
+        !imgFailed && (
+          <Image
+            src={mediaSrc}
+            alt={market.question}
+            fill
+            sizes="(max-width: 1024px) 100vw, 440px"
+            priority={isActive}
+            referrerPolicy="no-referrer"
+            draggable={false}
+            onError={() => setImgFailed(true)}
+            className={`object-cover ${
+              market.mediaKey === 'rholdn_reunion_amanda'
+                ? 'object-top'
+                : 'object-center'
+            } pointer-events-none`}
+          />
+        )
       )}
 
       {market.videoUrl && (
-        <video
-          src={market.videoUrl}
-          poster={mediaSrc?.src}
-          autoPlay
-          loop
-          muted
-          playsInline
-          preload="auto"
-          className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none"
-        />
+        <>
+          <video
+            ref={videoRef}
+            src={market.videoUrl}
+            poster={market.externalMediaUrl || mediaSrc?.src}
+            autoPlay={isActive}
+            loop
+            muted={effectiveMuted}
+            playsInline
+            preload={isActive ? 'auto' : 'metadata'}
+            onPlay={() => {
+              setIsPaused(false);
+              setAutoplayBlocked(false);
+            }}
+            onPause={() => {
+              if (isActive) setIsPaused(true);
+            }}
+            className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none"
+          />
+
+          <button
+            type="button"
+            onClick={handleToggleVideoPlay}
+            aria-label={isPaused || autoplayBlocked ? 'Play video' : 'Pause video'}
+            className="absolute inset-0 z-[5] flex items-center justify-center bg-transparent cursor-pointer focus-visible:outline-none"
+          >
+            {(isPaused || autoplayBlocked) && (
+              <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/25 bg-zinc-950/75 backdrop-blur-md text-[#CCFF00] shadow-2xl transition-transform active:scale-95">
+                <Play className="h-7 w-7 fill-[#CCFF00] ml-0.5" aria-hidden="true" />
+              </span>
+            )}
+          </button>
+        </>
       )}
 
       {/* Measured Contrast Scrims */}
@@ -310,6 +441,39 @@ export default function PostMarketCard({
 
       {/* Right-Side TikTok Social, Live Comments & Creator Claim Rail */}
       <div className="absolute right-2.5 bottom-28 sm:bottom-32 z-20 flex flex-col items-center gap-2">
+        {market.videoUrl && (
+          <button
+            type="button"
+            data-video-mute-btn="true"
+            onClick={handleToggleMute}
+            aria-label={effectiveMuted ? 'Turn sound on' : 'Mute video'}
+            aria-pressed={!effectiveMuted}
+            className="flex min-h-[44px] min-w-[44px] flex-col items-center justify-center rounded-xl bg-zinc-950/60 backdrop-blur-sm px-1.5 py-1.5 text-zinc-100 hover:bg-zinc-950/85 active:scale-95 transition-transform cursor-pointer"
+          >
+            {effectiveMuted ? (
+              <VolumeX
+                className={`h-5 w-5 ${
+                  audioNeedsGesture ? 'text-amber-300' : 'text-zinc-300'
+                }`}
+                aria-hidden="true"
+              />
+            ) : (
+              <Volume2 className="h-5 w-5 text-[#CCFF00]" aria-hidden="true" />
+            )}
+            <span
+              className={`mt-0.5 text-[10px] font-medium ${
+                audioNeedsGesture ? 'text-amber-300' : ''
+              }`}
+            >
+              {audioNeedsGesture
+                ? 'Tap Sound'
+                : effectiveMuted
+                  ? 'Muted'
+                  : 'Sound'}
+            </span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => {
@@ -386,7 +550,10 @@ export default function PostMarketCard({
         <div className="pr-14">
           <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-zinc-300">
             <a
-              href={getCreatorSocialUrl(market.handle, market.socialSource)}
+              href={
+                market.sourcePostUrl ||
+                getCreatorSocialUrl(market.handle, market.socialSource)
+              }
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
@@ -395,7 +562,14 @@ export default function PostMarketCard({
               className="group inline-flex items-center gap-2 rounded-full py-0.5 text-left transition-opacity hover:opacity-90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00]"
             >
               <span className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/50 bg-zinc-800">
-                {mediaSrc && !imgFailed ? (
+                {market.externalMediaUrl && !imgFailed ? (
+                  <img
+                    src={market.externalMediaUrl}
+                    alt={market.handle}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover object-top"
+                  />
+                ) : mediaSrc && !imgFailed ? (
                   <Image
                     src={mediaSrc}
                     alt={market.handle}

@@ -1,7 +1,8 @@
 'use client';
 
 import Image from 'next/image';
-import type {CoinType, PrivySession} from '@/lib/parimutuel';
+import {Sparkles} from 'lucide-react';
+import type {PrivySession} from '@/lib/parimutuel';
 import {formatCompactCount} from '@/lib/parimutuel';
 import SocialBrandLogo from './SocialBrandLogo';
 
@@ -10,23 +11,19 @@ export type AppView = 'feed' | 'markets' | 'my810s';
 interface TopHeaderProps {
   activeView: AppView;
   onChangeView: (view: AppView) => void;
-  activeCoin: CoinType;
-  onToggleCoin: (coin: CoinType) => void;
-  scBalance: number;
-  ccBalance: number;
+  attnBalance: number;
   privySession: PrivySession | null;
   onOpenLeaderboard: () => void;
+  onOpenDailyDrop: () => void;
   onOpenPrivyLogin: () => void;
 }
 
 export default function TopHeader({
   onChangeView,
-  activeCoin,
-  onToggleCoin,
-  scBalance,
-  ccBalance,
+  attnBalance,
   privySession,
   onOpenLeaderboard,
+  onOpenDailyDrop,
   onOpenPrivyLogin,
 }: TopHeaderProps) {
   return (
@@ -51,42 +48,20 @@ export default function TopHeader({
         </button>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <div
-            role="group"
-            aria-label="Active currency"
-            className="flex items-center rounded-lg bg-zinc-900 p-0.5 border border-white/10"
+          <button
+            type="button"
+            onClick={onOpenDailyDrop}
+            aria-label="Open free daily ATTN balance"
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#CCFF00]/35 bg-zinc-900 px-2.5 text-[11px] font-mono font-bold tabular-nums text-[#CCFF00] whitespace-nowrap shrink-0 cursor-pointer hover:border-[#CCFF00]"
           >
-            <button
-              type="button"
-              onClick={() => onToggleCoin('SC')}
-              className={`min-h-[32px] px-1.5 sm:px-2 text-[11px] font-mono font-bold tabular-nums rounded-md whitespace-nowrap shrink-0 transition-colors ${
-                activeCoin === 'SC'
-                  ? 'bg-[#CCFF00] text-zinc-950'
-                  : 'text-zinc-400 hover:text-zinc-100'
-              }`}
-            >
-              {scBalance % 1 === 0
-                ? scBalance.toFixed(0)
-                : scBalance.toFixed(2)}{' '}
-              ATTN
-            </button>
-            <button
-              type="button"
-              onClick={() => onToggleCoin('CC')}
-              className={`min-h-[32px] px-1.5 sm:px-2 text-[11px] font-mono font-bold tabular-nums rounded-md whitespace-nowrap shrink-0 transition-colors ${
-                activeCoin === 'CC'
-                  ? 'bg-amber-400 text-zinc-950'
-                  : 'text-zinc-400 hover:text-zinc-100'
-              }`}
-            >
-              {formatCompactCount(Math.round(ccBalance))} AURA
-            </button>
-          </div>
+            <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>{formatCompactCount(Math.round(attnBalance))} ATTN</span>
+          </button>
 
           <button
             type="button"
             onClick={onOpenPrivyLogin}
-            className={`inline-flex min-h-[36px] max-w-[168px] sm:max-w-[200px] items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-bold whitespace-nowrap shrink-0 ${
+            className={`inline-flex min-h-[36px] max-w-[175px] sm:max-w-[210px] items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-bold whitespace-nowrap shrink-0 ${
               privySession
                 ? 'border border-white/15 bg-zinc-900 text-zinc-100'
                 : 'bg-[#CCFF00] text-zinc-950'

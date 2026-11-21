@@ -2,11 +2,11 @@
 
 import {useEffect, useState} from 'react';
 import {
-  Coins,
   Crown,
   Flame,
   Gift,
   LogIn,
+  RefreshCw,
   ShieldCheck,
   Skull,
   Sparkles,
@@ -14,11 +14,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import type {
-  CoinType,
-  LeaderboardEntry,
-  PrivySession,
-} from '@/lib/parimutuel';
+import type {LeaderboardEntry, PrivySession} from '@/lib/parimutuel';
 import {formatCoinAmount} from '@/lib/parimutuel';
 import SocialBrandLogo from './SocialBrandLogo';
 
@@ -29,18 +25,12 @@ interface LeaderboardDrawerProps {
   activeTab: LeaderboardTab;
   onChangeTab: (tab: LeaderboardTab) => void;
   onClose: () => void;
-  scBalance: number;
-  ccBalance: number;
+  attnBalance: number;
   dailyClaimed: boolean;
   privySession: PrivySession | null;
   onOpenPrivyLogin: () => void;
   onClaimDailyDrop: () => void | Promise<void>;
-  onClaimCreatorPack: (
-    packName: string,
-    ccGain: number,
-    scBonus: number
-  ) => void | Promise<void>;
-  onSwitchActiveCoin: (coin: CoinType) => void;
+  onClaimFreeRefill: () => void | Promise<void>;
 }
 
 export default function LeaderboardDrawer({
@@ -48,19 +38,15 @@ export default function LeaderboardDrawer({
   activeTab,
   onChangeTab,
   onClose,
-  scBalance,
-  ccBalance,
+  attnBalance,
   dailyClaimed,
   privySession,
   onOpenPrivyLogin,
   onClaimDailyDrop,
-  onClaimCreatorPack,
-  onSwitchActiveCoin,
+  onClaimFreeRefill,
 }: LeaderboardDrawerProps) {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [loserboard, setLoserboard] = useState<LeaderboardEntry[]>([]);
-  const [packNotice, setPackNotice] = useState<string | null>(null);
-  const [redeemNotice, setRedeemNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -79,11 +65,13 @@ export default function LeaderboardDrawer({
 
   if (!isOpen) return null;
 
+  const canRefill = attnBalance < 2500;
+
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="810 Superfan Leaderboard and Loserboard"
+      aria-label="810 Superfan Leaderboard and Daily ATTN"
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm p-0"
     >
       <div className="w-full max-w-[480px] max-h-[90dvh] overflow-y-auto rounded-t-3xl border border-white/10 bg-zinc-950 p-5 sm:p-6 shadow-2xl">
@@ -99,7 +87,7 @@ export default function LeaderboardDrawer({
               Superfan Leaderboard
             </h2>
             <p className="mt-0.5 text-xs text-zinc-400">
-              Top callers, biggest fades on the Loserboard & Coin Packs
+              Top callers, biggest fades &amp; free daily ATTN drops
             </p>
           </div>
           <button
@@ -112,7 +100,7 @@ export default function LeaderboardDrawer({
           </button>
         </div>
 
-        {/* Social Account & Dual-Coin Balance Strip */}
+        {/* Social Account & Unified ATTN Balance Strip */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-zinc-900/70 px-4 py-3 text-xs">
           <div className="flex items-center gap-2.5">
             {privySession ? (
@@ -142,31 +130,13 @@ export default function LeaderboardDrawer({
             )}
           </div>
 
-          <div className="flex items-center gap-2 font-mono font-bold tabular-nums">
-            <button
-              type="button"
-              onClick={() => {
-                onSwitchActiveCoin('SC');
-                onClose();
-              }}
-              className="rounded-lg border border-[#CCFF00]/30 bg-zinc-950 px-2.5 py-1 text-[#CCFF00] cursor-pointer"
-            >
-              {formatCoinAmount(scBalance, 'SC')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onSwitchActiveCoin('CC');
-                onClose();
-              }}
-              className="rounded-lg border border-amber-400/30 bg-zinc-950 px-2.5 py-1 text-amber-400 cursor-pointer"
-            >
-              {formatCoinAmount(ccBalance, 'CC')}
-            </button>
+          <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#CCFF00]/30 bg-zinc-950 px-3 py-1.5 font-mono font-bold tabular-nums text-[#CCFF00]">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{formatCoinAmount(attnBalance, 'CC')}</span>
           </div>
         </div>
 
-        {/* Interactive Tabs: Leaderboard | Loserboard | Coins & Packs */}
+        {/* Interactive Tabs: Leaderboard | Loserboard | Daily ATTN */}
         <div className="mt-4 grid grid-cols-3 gap-1 rounded-xl bg-zinc-900 p-1 border border-white/10">
           <button
             type="button"
@@ -204,7 +174,7 @@ export default function LeaderboardDrawer({
             }`}
           >
             <Gift className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Daily &amp; Packs</span>
+            <span>Daily ATTN</span>
           </button>
         </div>
 
@@ -257,7 +227,7 @@ export default function LeaderboardDrawer({
 
                   <div className="text-right font-mono tabular-nums shrink-0">
                     <div className="text-xs font-bold text-[#CCFF00]">
-                      +{formatCoinAmount(entry.netSC, 'SC')}
+                      +{formatCoinAmount(entry.netCC, 'CC')}
                     </div>
                     <div className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
                       <Flame
@@ -321,7 +291,7 @@ export default function LeaderboardDrawer({
 
                   <div className="text-right font-mono tabular-nums shrink-0">
                     <div className="text-xs font-bold text-[#EF4444]">
-                      {formatCoinAmount(entry.netSC, 'SC')}
+                      {formatCoinAmount(entry.netCC, 'CC')}
                     </div>
                     <div className="text-[11px] text-zinc-500">
                       {entry.winRatePct}% win rate
@@ -334,10 +304,10 @@ export default function LeaderboardDrawer({
             <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-zinc-900/70 p-4">
               <div className="text-xs">
                 <p className="font-bold text-zinc-100">
-                  Out of Aura? Claim Free AURA
+                  Low on ATTN? Grab Your Free Drop
                 </p>
                 <p className="text-zinc-400">
-                  Grab +500 daily AURA free or buy an AURA pack for bonus ATTN.
+                  Claim +500 ATTN free every day — zero buy-ins required.
                 </p>
               </div>
               <button
@@ -345,221 +315,94 @@ export default function LeaderboardDrawer({
                 onClick={() => onChangeTab('amoe')}
                 className="min-h-[40px] shrink-0 rounded-xl bg-[#CCFF00] px-3.5 text-xs font-bold text-zinc-950 cursor-pointer whitespace-nowrap"
               >
-                Daily &amp; Packs
+                Daily ATTN
               </button>
             </div>
           </div>
         )}
 
-        {/* Tab 3: Dual-Coin Daily CC Drop & CC Packs with Gifted Redeemable SC */}
+        {/* Tab 3: 100% Free-to-Play ATTN Drops (Zero Buy-Ins, Store Compliant) */}
         {activeTab === 'amoe' && (
           <div className="mt-4 space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  onSwitchActiveCoin('CC');
-                  onClose();
-                }}
-                className="flex flex-col items-start rounded-2xl border border-amber-400/30 bg-zinc-900 p-4 text-left hover:border-amber-400 transition-colors cursor-pointer"
-              >
-                <div className="flex items-center justify-between w-full gap-1 text-xs font-semibold text-amber-400">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Coins className="h-4 w-4" aria-hidden="true" />
-                    <span>Aura (AURA)</span>
-                  </span>
-                  <span className="font-mono text-[10px] text-zinc-400">
-                    Buy &amp; Play
-                  </span>
-                </div>
-                <span className="mt-2 font-mono text-2xl font-bold tabular-nums text-white">
-                  {formatCoinAmount(ccBalance, 'CC')}
+            <div className="rounded-2xl border border-[#CCFF00]/30 bg-zinc-900/70 p-4">
+              <div className="flex items-center justify-between text-xs text-zinc-400">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#CCFF00]">
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  <span>Your ATTN Balance</span>
                 </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  onSwitchActiveCoin('SC');
-                  onClose();
-                }}
-                className="flex flex-col items-start rounded-2xl border border-[#CCFF00]/30 bg-zinc-900 p-4 text-left hover:border-[#CCFF00] transition-colors cursor-pointer"
-              >
-                <div className="flex items-center justify-between w-full gap-1 text-xs font-semibold text-[#CCFF00]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Sparkles className="h-4 w-4" aria-hidden="true" />
-                    <span>Bonus ATTN</span>
-                  </span>
-                  <span className="font-mono text-[10px] text-zinc-400">
-                    Redeem · $1
-                  </span>
-                </div>
-                <span className="mt-2 font-mono text-2xl font-bold tabular-nums text-white">
-                  {formatCoinAmount(scBalance, 'SC')}
+                <span className="font-mono text-[10px] text-zinc-400">
+                  Free-to-Play · Zero Buy-In
                 </span>
-                <span className="mt-0.5 text-[10px] text-zinc-400">
-                  Free bonus on AURA packs
-                </span>
-              </button>
+              </div>
+              <div className="mt-2 font-mono text-3xl font-bold tabular-nums text-white">
+                {formatCoinAmount(attnBalance, 'CC')}
+              </div>
             </div>
 
-            {/* Daily Free Aura (500 AURA Only — Zero Purchase Required) */}
+            {/* Daily Free ATTN Drop */}
             <div className="rounded-2xl border border-white/10 bg-zinc-900/70 p-4">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="flex items-center gap-2 text-sm font-bold text-zinc-100">
                     <Gift
-                      className="h-4 w-4 text-amber-400"
+                      className="h-4 w-4 text-[#CCFF00]"
                       aria-hidden="true"
                     />
-                    <span>Daily Free Aura (500 AURA)</span>
+                    <span>Daily Free Drop (+500 ATTN)</span>
                   </h3>
                   <p className="mt-1 text-xs text-zinc-400">
-                    Free-to-play daily drop: claim +500 AURA every 24h with
-                    zero purchase required (AURA only).
+                    Claim +500 ATTN free every 24 hours to climb the Superfan
+                    Leaderboard.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={onClaimDailyDrop}
                   disabled={dailyClaimed}
-                  className="min-h-[44px] shrink-0 rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-amber-300 disabled:bg-zinc-800 disabled:text-zinc-500 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                  className="min-h-[44px] shrink-0 rounded-xl bg-[#CCFF00] px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-[#D9FF33] disabled:bg-zinc-800 disabled:text-zinc-500 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                 >
-                  {dailyClaimed ? 'Claimed Today' : 'Claim +500 AURA'}
+                  {dailyClaimed ? 'Claimed Today' : 'Claim +500 ATTN'}
                 </button>
               </div>
             </div>
 
-            {/* Buy More Aura (AURA) + Free Bonus ATTN */}
-            <div className="rounded-2xl border border-white/10 bg-zinc-900/70 p-4 space-y-3">
-              <div>
-                <h3 className="text-sm font-bold text-zinc-100">
-                  Buy More Aura (AURA) + Free Bonus ATTN
-                </h3>
-                <p className="mt-0.5 text-xs text-zinc-400">
-                  Buy AURA packs to play bigger stacks — you only get ATTN as a
-                  free bonus when you buy more AURA (1 ATTN = $1).
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClaimCreatorPack('Creator Drop ($5)', 50000, 5);
-                    setPackNotice(
-                      'Bought 50,000 AURA · Free Bonus +5.00 ATTN unlocked.'
-                    );
-                  }}
-                  className="flex flex-col items-start rounded-xl border border-white/10 bg-zinc-950 p-3 text-left hover:border-amber-400/60 cursor-pointer"
-                >
-                  <div className="flex w-full items-center justify-between text-xs font-semibold text-zinc-300">
-                    <span>Creator Drop</span>
-                    <span className="font-mono text-zinc-400">$5</span>
-                  </div>
-                  <span className="mt-1 font-mono text-sm font-bold text-amber-400">
-                    50,000 AURA
-                  </span>
-                  <span className="mt-0.5 font-mono text-[11px] text-[#CCFF00]">
-                    +5.00 Free Bonus ATTN
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClaimCreatorPack('Viral Run ($20)', 200000, 20);
-                    setPackNotice(
-                      'Bought 200,000 AURA · Free Bonus +20.00 ATTN unlocked.'
-                    );
-                  }}
-                  className="flex flex-col items-start rounded-xl border border-white/10 bg-zinc-950 p-3 text-left hover:border-amber-400/60 cursor-pointer"
-                >
-                  <div className="flex w-full items-center justify-between text-xs font-semibold text-zinc-300">
-                    <span>Viral Run</span>
-                    <span className="font-mono text-zinc-400">$20</span>
-                  </div>
-                  <span className="mt-1 font-mono text-sm font-bold text-amber-400">
-                    200,000 AURA
-                  </span>
-                  <span className="mt-0.5 font-mono text-[11px] text-[#CCFF00]">
-                    +20.00 Free Bonus ATTN
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClaimCreatorPack('Mainstage ($50)', 550000, 50);
-                    setPackNotice(
-                      'Bought 550,000 AURA · Free Bonus +50.00 ATTN unlocked.'
-                    );
-                  }}
-                  className="flex flex-col items-start rounded-xl border border-[#CCFF00]/30 bg-zinc-950 p-3 text-left hover:border-[#CCFF00] cursor-pointer"
-                >
-                  <div className="flex w-full items-center justify-between text-xs font-semibold text-zinc-300">
-                    <span>Mainstage</span>
-                    <span className="font-mono text-zinc-400">$50</span>
-                  </div>
-                  <span className="mt-1 font-mono text-sm font-bold text-amber-400">
-                    550,000 AURA
-                  </span>
-                  <span className="mt-0.5 font-mono text-[11px] text-[#CCFF00]">
-                    +50.00 Free Bonus ATTN
-                  </span>
-                </button>
-              </div>
-
-              {packNotice && (
-                <p className="text-xs font-medium text-[#CCFF00]">
-                  {packNotice}
-                </p>
-              )}
-            </div>
-
-            {/* Redeem Bonus ATTN Strip */}
-            <div className="rounded-2xl border border-white/10 bg-zinc-900/70 p-4 space-y-2">
+            {/* Free Low-Balance Top-Up */}
+            <div className="rounded-2xl border border-white/10 bg-zinc-900/70 p-4">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-zinc-100">
-                    Redeem Bonus ATTN
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-zinc-100">
+                    <RefreshCw
+                      className="h-4 w-4 text-zinc-300"
+                      aria-hidden="true"
+                    />
+                    <span>Free Low-Balance Refill (+2,500 ATTN)</span>
                   </h3>
-                  <p className="mt-0.5 text-xs text-zinc-400">
-                    {scBalance > 0
-                      ? `Redeemable value: $${scBalance.toFixed(2)} USD (${scBalance.toFixed(2)} ATTN · 1:1)`
-                      : 'Buy an AURA pack above to unlock free bonus redeemable ATTN.'}
+                  <p className="mt-1 text-xs text-zinc-400">
+                    {canRefill
+                      ? 'Balance is under 2,500 ATTN — grab a free social refill anytime.'
+                      : 'Automatically unlocks whenever your balance drops below 2,500 ATTN.'}
                   </p>
                 </div>
                 <button
                   type="button"
-                  disabled={scBalance <= 0}
-                  onClick={() =>
-                    setRedeemNotice(
-                      `Redemption preview ready for $${scBalance.toFixed(2)} USD (${scBalance.toFixed(2)} ATTN).`
-                    )
-                  }
-                  className="min-h-[40px] shrink-0 rounded-xl bg-[#CCFF00] px-3.5 text-xs font-bold text-zinc-950 disabled:bg-zinc-800 disabled:text-zinc-500 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                  onClick={onClaimFreeRefill}
+                  disabled={!canRefill}
+                  className="min-h-[44px] shrink-0 rounded-xl border border-white/15 bg-zinc-950 px-4 py-2 text-xs font-bold text-zinc-100 hover:border-[#CCFF00] hover:text-[#CCFF00] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                 >
-                  Redeem ATTN
+                  {canRefill ? '+2,500 ATTN' : 'Active'}
                 </button>
               </div>
-              {redeemNotice && (
-                <p className="text-xs font-medium text-[#CCFF00]">
-                  {redeemNotice}
-                </p>
-              )}
             </div>
 
-            <div className="flex items-start gap-2.5 text-[11px] leading-relaxed text-zinc-500">
+            <div className="flex items-start gap-2.5 rounded-2xl border border-white/10 bg-zinc-900/40 p-3.5 text-[11px] leading-relaxed text-zinc-400">
               <ShieldCheck
-                className="h-4 w-4 shrink-0 text-zinc-400 mt-0.5"
+                className="h-4 w-4 shrink-0 text-[#CCFF00] mt-0.5"
                 aria-hidden="true"
               />
               <p>
-                Aura (AURA) is free-to-play (+500 daily free drop or bought in
-                packs) with no cash value. Bonus ATTN cannot be bought
-                standalone — you only get ATTN as a free bonus when buying AURA
-                packs (1 ATTN = $1.00).
+                ATTN is a single 100% free-to-play social prediction score with
+                no buy-ins, no in-app token purchases, no second currency, and no
+                monetary value or cash redemptions.
               </p>
             </div>
           </div>

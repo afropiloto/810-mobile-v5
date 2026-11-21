@@ -53,6 +53,7 @@ import imaxBoxOfficeOpeningImg from '@/src/assets/images/imax_box_office_opening
 import ukStudioShazamSnippetImg from '@/src/assets/images/uk_studio_shazam_snippet_1795198345506.jpg';
 import snkrsShockDropQueueImg from '@/src/assets/images/snkrs_shock_drop_queue_1795198345409.jpg';
 import rholdnReunionAmandaImg from '@/src/assets/images/karen_green_crystal_reunion.jpg';
+import bricksByKhaledLegoImg from '@/src/assets/images/bricksbykhaled_rholdn_lego.jpg';
 
 export const MARKET_MEDIA: Record<string, StaticImageData> = {
   athlete_tunnel: athleteTunnelImg,
@@ -108,4 +109,5 @@ export const MARKET_MEDIA: Record<string, StaticImageData> = {
   uk_studio_shazam_snippet: ukStudioShazamSnippetImg,
   snkrs_shock_drop_queue: snkrsShockDropQueueImg,
   rholdn_reunion_amanda: rholdnReunionAmandaImg,
+  bricksbykhaled_rholdn_lego: bricksByKhaledLegoImg,
 };

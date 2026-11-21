@@ -12,7 +12,6 @@ import type {
 import {
   calculateParimutuelQuote,
   formatCoinAmount,
-  getCoinTicker,
 } from '@/lib/parimutuel';
 
 interface QuickLockInDrawerProps {
@@ -21,10 +20,7 @@ interface QuickLockInDrawerProps {
   market: AttentionMarket | null;
   selectedSide: BidSide;
   onChangeSide: (side: BidSide) => void;
-  activeCoin: CoinType;
-  onChangeCoin: (coin: CoinType) => void;
-  scBalance: number;
-  ccBalance: number;
+  attnBalance: number;
   privySession: PrivySession | null;
   onOpenPrivyLogin: () => void;
   onPlaceBid: (
@@ -33,13 +29,10 @@ interface QuickLockInDrawerProps {
     amount: number,
     coin: CoinType
   ) => Promise<{ok: boolean; message: string}>;
-  onOpenFreeAmoe: () => void;
+  onOpenDailyAttn: () => void;
 }
 
-const QUICK_AMOUNTS: Record<CoinType, number[]> = {
-  SC: [1, 5, 10, 25],
-  CC: [500, 2500, 5000, 10000],
-};
+const QUICK_AMOUNTS = [500, 2500, 5000, 10000];
 
 export default function QuickLockInDrawer({
   isOpen,
@@ -47,32 +40,20 @@ export default function QuickLockInDrawer({
   market,
   selectedSide,
   onChangeSide,
-  activeCoin,
-  onChangeCoin,
-  scBalance,
-  ccBalance,
+  attnBalance,
   privySession,
   onOpenPrivyLogin,
   onPlaceBid,
-  onOpenFreeAmoe,
+  onOpenDailyAttn,
 }: QuickLockInDrawerProps) {
-  const [stakeByCoin, setStakeByCoin] = useState<Record<CoinType, string>>({
-    SC: '5',
-    CC: '5000',
-  });
+  const [stakeInput, setStakeInput] = useState<string>('5000');
   const [submitting, setSubmitting] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
 
   if (!market) return null;
 
-  const stakeInput = stakeByCoin[activeCoin];
-  const setStakeInput = (val: string) => {
-    setStakeByCoin((prev) => ({...prev, [activeCoin]: val}));
-  };
-
-  const parsedStake = Math.max(0, Number(stakeInput) || 0);
-  const availableBalance = activeCoin === 'SC' ? scBalance : ccBalance;
-  const pool = market.pools[activeCoin];
+  const parsedStake = Math.max(0, Math.round(Number(stakeInput) || 0));
+  const pool = market.pools.CC;
   const quote = calculateParimutuelQuote(
     pool.yes,
     pool.no,
@@ -80,11 +61,6 @@ export default function QuickLockInDrawer({
     parsedStake,
     pool
   );
-
-  const handleCoinSwitch = (coin: CoinType) => {
-    onChangeCoin(coin);
-    setErrorText(null);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,19 +77,14 @@ export default function QuickLockInDrawer({
       setErrorText('Enter an amount above zero.');
       return;
     }
-    if (parsedStake > availableBalance) {
-      setErrorText(`Not enough ${getCoinTicker(activeCoin)}.`);
+    if (parsedStake > attnBalance) {
+      setErrorText('Not enough ATTN.');
       return;
     }
 
     setSubmitting(true);
     setErrorText(null);
-    const res = await onPlaceBid(
-      market.id,
-      selectedSide,
-      parsedStake,
-      activeCoin
-    );
+    const res = await onPlaceBid(market.id, selectedSide, parsedStake, 'CC');
     setSubmitting(false);
 
     if (res.ok) {
@@ -150,7 +121,7 @@ export default function QuickLockInDrawer({
               className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-700"
             />
 
-            {/* Top Strip: Side Toggle + Coin Toggle + Close */}
+            {/* Top Strip: Side Toggle + Free-Play Badge + Close */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1 rounded-xl bg-zinc-900 p-0.5 border border-white/10">
                 <button
@@ -180,30 +151,9 @@ export default function QuickLockInDrawer({
               </div>
 
               <div className="flex items-center gap-1.5">
-                <div className="flex items-center rounded-xl bg-zinc-900 p-0.5 border border-white/10">
-                  <button
-                    type="button"
-                    onClick={() => handleCoinSwitch('SC')}
-                    className={`min-h-[34px] rounded-lg px-2.5 text-xs font-mono font-bold transition-colors cursor-pointer ${
-                      activeCoin === 'SC'
-                        ? 'bg-[#CCFF00] text-zinc-950'
-                        : 'text-zinc-400'
-                    }`}
-                  >
-                    ATTN
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleCoinSwitch('CC')}
-                    className={`min-h-[34px] rounded-lg px-2.5 text-xs font-mono font-bold transition-colors cursor-pointer ${
-                      activeCoin === 'CC'
-                        ? 'bg-amber-400 text-zinc-950'
-                        : 'text-zinc-400'
-                    }`}
-                  >
-                    AURA
-                  </button>
-                </div>
+                <span className="rounded-lg border border-[#CCFF00]/30 bg-[#CCFF00]/10 px-2 py-1 font-mono text-[10px] font-bold text-[#CCFF00]">
+                  FREE PLAY · ATTN
+                </span>
 
                 <button
                   type="button"
@@ -216,40 +166,44 @@ export default function QuickLockInDrawer({
               </div>
             </div>
 
-            <form onSubmit={handleSubmit} noValidate className="mt-3.5 space-y-3">
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+              className="mt-3.5 space-y-3"
+            >
               {/* Amount Presets + Custom Input */}
               <div className="flex items-center gap-2">
                 <div className="relative flex-1">
                   <input
                     type="number"
-                    inputMode={activeCoin === 'SC' ? 'decimal' : 'numeric'}
+                    inputMode="numeric"
                     min="1"
-                    step={activeCoin === 'SC' ? 'any' : '1'}
+                    step="1"
                     value={stakeInput}
                     onChange={(e) => {
                       setStakeInput(e.target.value);
                       setErrorText(null);
                     }}
-                    aria-label={`Amount in ${getCoinTicker(activeCoin)}`}
+                    aria-label="Amount in ATTN"
                     className="w-full min-h-[44px] rounded-xl border border-white/15 bg-zinc-900 px-3.5 pr-16 font-mono text-base font-bold tabular-nums text-zinc-50 focus:border-[#CCFF00] focus:outline-none"
                   />
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-zinc-400">
-                    {getCoinTicker(activeCoin)}
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-[#CCFF00]">
+                    ATTN
                   </span>
                 </div>
 
                 <div className="text-right font-mono text-xs tabular-nums shrink-0">
                   <div className="text-zinc-400">
-                    Bal {formatCoinAmount(availableBalance, activeCoin)}
+                    Bal {formatCoinAmount(attnBalance, 'CC')}
                   </div>
                   <div className="font-bold text-[#CCFF00]">
-                    Est. {formatCoinAmount(quote.projectedPayout, activeCoin)}
+                    Est. {formatCoinAmount(quote.projectedPayout, 'CC')}
                   </div>
                 </div>
               </div>
 
               <div className="grid grid-cols-4 gap-1.5">
-                {QUICK_AMOUNTS[activeCoin].map((preset) => (
+                {QUICK_AMOUNTS.map((preset) => (
                   <button
                     key={preset}
                     type="button"
@@ -275,11 +229,11 @@ export default function QuickLockInDrawer({
                     type="button"
                     onClick={() => {
                       onClose();
-                      onOpenFreeAmoe();
+                      onOpenDailyAttn();
                     }}
                     className="font-bold text-[#CCFF00] underline cursor-pointer"
                   >
-                    Daily &amp; Packs
+                    Claim Daily ATTN
                   </button>
                 </div>
               )}
@@ -309,7 +263,7 @@ export default function QuickLockInDrawer({
                   <span>
                     {submitting
                       ? 'Locking in...'
-                      : `lockIn ${parsedStake || 0} ${getCoinTicker(activeCoin)} on ${
+                      : `lockIn ${parsedStake.toLocaleString('en-US')} ATTN on ${
                           market.rivalsMatchup
                             ? selectedSide === 'YES'
                               ? market.rivalsMatchup.rightLabel

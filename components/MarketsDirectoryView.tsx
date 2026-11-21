@@ -7,6 +7,7 @@ import {
   ArrowUpDown,
   ArrowUpRight,
   Clock,
+  Link2,
   Search,
 } from 'lucide-react';
 import {MARKET_MEDIA} from '@/lib/market-media';
@@ -52,6 +53,7 @@ interface MarketsDirectoryViewProps {
   selectedCategory: MarketCategory;
   onSelectCategory: (cat: MarketCategory) => void;
   onOpenInFeed: (marketId: string) => void;
+  onOpenImportPost: () => void;
 }
 
 export default function MarketsDirectoryView({
@@ -60,6 +62,7 @@ export default function MarketsDirectoryView({
   selectedCategory,
   onSelectCategory,
   onOpenInFeed,
+  onOpenImportPost,
 }: MarketsDirectoryViewProps) {
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState<DirectorySort>('hot');
@@ -114,19 +117,30 @@ export default function MarketsDirectoryView({
           </h1>
         </div>
 
-        <div className="relative w-full">
-          <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search creators, brands, topics..."
-            aria-label="Search markets"
-            className="min-h-[44px] w-full rounded-xl border border-white/10 bg-zinc-900 pl-10 pr-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
-          />
+        <div className="flex flex-col items-stretch gap-2.5 w-full">
+          <div className="relative w-full">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search creators, brands, topics..."
+              aria-label="Search markets"
+              className="min-h-[44px] w-full rounded-xl border border-white/10 bg-zinc-900 pl-10 pr-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenImportPost}
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#CCFF00] px-4 text-xs font-bold text-zinc-950 hover:bg-[#D9FF33] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+          >
+            <Link2 className="h-4 w-4" aria-hidden="true" />
+            <span>Pull Social Post</span>
+          </button>
         </div>
       </div>
 
@@ -198,15 +212,24 @@ export default function MarketsDirectoryView({
                   <div
                     className={`absolute inset-0 bg-gradient-to-br ${market.fallbackGradient}`}
                   />
-                  {media && (
-                    <Image
-                      src={media}
+                  {market.externalMediaUrl ? (
+                    <img
+                      src={market.externalMediaUrl}
                       alt={market.question}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 33vw"
                       referrerPolicy="no-referrer"
-                      className="object-cover object-center group-hover:scale-[1.03] transition-transform duration-300"
+                      className="absolute inset-0 h-full w-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-300"
                     />
+                  ) : (
+                    media && (
+                      <Image
+                        src={media}
+                        alt={market.question}
+                        fill
+                        sizes="(max-width: 768px) 100vw, 33vw"
+                        referrerPolicy="no-referrer"
+                        className="object-cover object-center group-hover:scale-[1.03] transition-transform duration-300"
+                      />
+                    )
                   )}
                   <div
                     aria-hidden="true"

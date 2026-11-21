@@ -136,6 +136,8 @@ export interface AttentionMarket {
   round?: number;
   likesCount: number;
   mediaKey: string;
+  externalMediaUrl?: string;
+  sourcePostUrl?: string;
   videoUrl?: string;
   fallbackGradient: string;
   pools: {
@@ -286,18 +288,21 @@ export function calculateParimutuelQuote(
   };
 }
 
-export function getCoinTicker(coin: CoinType): 'ATTN' | 'AURA' {
-  return coin === 'SC' ? 'ATTN' : 'AURA';
+export function getCoinTicker(_coin?: CoinType): 'ATTN' {
+  void _coin;
+  return 'ATTN';
 }
 
-export function formatCoinAmount(amount: number, coin: CoinType): string {
-  if (coin === 'SC') {
-    return `${amount.toLocaleString('en-US', {
-      minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
-      maximumFractionDigits: 2,
-    })} ATTN`;
-  }
-  return `${Math.round(amount).toLocaleString('en-US')} AURA`;
+export function formatCoinAmount(amount: number, _coin?: CoinType): string {
+  void _coin;
+  const rounded =
+    Math.abs(amount) >= 10 || Math.abs(amount % 1) < 0.01
+      ? Math.round(amount)
+      : Number(amount.toFixed(2));
+  return `${rounded.toLocaleString('en-US', {
+    minimumFractionDigits: rounded % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  })} ATTN`;
 }
 
 export function formatCompactCount(num: number): string {
