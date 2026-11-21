@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {NextRequest, NextResponse} from 'next/server';
 import {withLive} from '@/lib/live/route';
+import {saveMedia} from '@/lib/live/media';
 import type {AttentionMarket} from '@/lib/parimutuel';
 import {createImportedMarket} from '@/lib/server-store';
 
@@ -156,15 +157,20 @@ async function POSTHandler(req: NextRequest) {
         if (imgRes.ok) {
           const arrayBuf = await imgRes.arrayBuffer();
           if (arrayBuf.byteLength > 0 && arrayBuf.byteLength <= 4_000_000) {
-            if (!fs.existsSync(MEDIA_CACHE_DIR)) {
-              fs.mkdirSync(MEDIA_CACHE_DIR, {recursive: true});
-            }
             const fileName = `${slug}.jpg`;
-            fs.writeFileSync(
-              path.join(MEDIA_CACHE_DIR, fileName),
-              Buffer.from(arrayBuf)
-            );
-            externalMediaUrl = `/api/media/${fileName}`;
+            const blobUrl = await saveMedia(fileName, Buffer.from(arrayBuf), 'image/jpeg');
+            if (blobUrl) {
+              externalMediaUrl = blobUrl;
+            } else {
+              if (!fs.existsSync(MEDIA_CACHE_DIR)) {
+                fs.mkdirSync(MEDIA_CACHE_DIR, {recursive: true});
+              }
+              fs.writeFileSync(
+                path.join(MEDIA_CACHE_DIR, fileName),
+                Buffer.from(arrayBuf)
+              );
+              externalMediaUrl = `/api/media/${fileName}`;
+            }
           }
         }
       } catch {
@@ -200,15 +206,20 @@ async function POSTHandler(req: NextRequest) {
         if (vidRes.ok) {
           const vidBuf = await vidRes.arrayBuffer();
           if (vidBuf.byteLength > 0 && vidBuf.byteLength <= 25_000_000) {
-            if (!fs.existsSync(MEDIA_CACHE_DIR)) {
-              fs.mkdirSync(MEDIA_CACHE_DIR, {recursive: true});
-            }
             const videoFileName = `${slug}.mp4`;
-            fs.writeFileSync(
-              path.join(MEDIA_CACHE_DIR, videoFileName),
-              Buffer.from(vidBuf)
-            );
-            videoUrl = `/api/media/${videoFileName}`;
+            const blobUrl = await saveMedia(videoFileName, Buffer.from(vidBuf), 'video/mp4');
+            if (blobUrl) {
+              videoUrl = blobUrl;
+            } else {
+              if (!fs.existsSync(MEDIA_CACHE_DIR)) {
+                fs.mkdirSync(MEDIA_CACHE_DIR, {recursive: true});
+              }
+              fs.writeFileSync(
+                path.join(MEDIA_CACHE_DIR, videoFileName),
+                Buffer.from(vidBuf)
+              );
+              videoUrl = `/api/media/${videoFileName}`;
+            }
           }
         }
       } catch {
@@ -247,6 +258,10 @@ async function POSTHandler(req: NextRequest) {
       currentMetricValue: Math.round(targetViews * 0.42),
       targetMetricValue: targetViews,
       closesInSeconds: 21600,
+      opensAt: new Date().toISOString(),
+      closesAt: new Date(Date.now() + 21600 * 1000).toISOString(),
+      startMetricValue: Math.round(targetViews * 0.42),
+      simulated: true,
       status: 'LIVE',
       likesCount: 124000,
       mediaKey: 'viral_bodega_shoot',
@@ -277,6 +292,9 @@ async function POSTHandler(req: NextRequest) {
     );
   }
 }
+
+// Pulling a post downloads its media; allow time for that.
+export const maxDuration = 60;
 
 // Live demo: the imported market is saved to the shared database like any other change.
 export const POST = withLive(POSTHandler);
