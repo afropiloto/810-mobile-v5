@@ -18,8 +18,8 @@ import type {
 import {
   calculateParimutuelQuote,
   formatCoinAmount,
-  formatCompactCount,
   formatCountdown,
+  formatMetricProgress,
 } from '@/lib/parimutuel';
 import CustomSelect, {type SelectOption} from './CustomSelect';
 
@@ -239,9 +239,12 @@ export default function MarketsDirectoryView({
                             className="h-3 w-3 text-[#CCFF00]"
                             aria-hidden="true"
                           />
-                          {formatCompactCount(market.currentMetricValue)} /{' '}
-                          {formatCompactCount(market.targetMetricValue)}{' '}
-                          {market.metricLabel}
+                          {formatMetricProgress(
+                            market.currentMetricValue,
+                            market.targetMetricValue,
+                            market.metricLabel,
+                            market.metricPrefix
+                          )}
                         </span>
                         <span className="text-[#CCFF00] font-bold">
                           {metricPct.toFixed(0)}%

@@ -20,7 +20,7 @@ import type {
 import {
   calculateParimutuelQuote,
   formatCoinAmount,
-  formatCompactCount,
+  formatMetricProgress,
   getCoinTicker,
 } from '@/lib/parimutuel';
 
@@ -162,9 +162,12 @@ export default function BidSlipPanel({
           <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-200">
             <Activity className="h-3.5 w-3.5 text-[#CCFF00]" aria-hidden="true" />
             <span>
-              {formatCompactCount(market.currentMetricValue)} /{' '}
-              {formatCompactCount(market.targetMetricValue)}{' '}
-              {market.metricLabel}
+              {formatMetricProgress(
+                market.currentMetricValue,
+                market.targetMetricValue,
+                market.metricLabel,
+                market.metricPrefix
+              )}
             </span>
           </span>
           <span className="font-bold text-[#CCFF00]">
@@ -279,7 +282,7 @@ export default function BidSlipPanel({
       </div>
 
       {/* Stake Input & Quick Presets */}
-      <form onSubmit={handleSubmit} className="space-y-3">
+      <form onSubmit={handleSubmit} noValidate className="space-y-3">
         <div>
           <label
             htmlFor={`stake-input-${market.id}`}
@@ -291,8 +294,9 @@ export default function BidSlipPanel({
             <input
               id={`stake-input-${market.id}`}
               type="number"
+              inputMode={activeCoin === 'SC' ? 'decimal' : 'numeric'}
               min="1"
-              step={activeCoin === 'SC' ? '1' : '500'}
+              step={activeCoin === 'SC' ? 'any' : '1'}
               value={stakeInput}
               onChange={(e) => {
                 setStakeInput(e.target.value);
@@ -314,9 +318,13 @@ export default function BidSlipPanel({
                   setStakeInput(String(preset));
                   setFeedback(null);
                 }}
-                className="min-h-[36px] rounded-lg border border-white/10 bg-zinc-900 text-xs font-mono font-semibold tabular-nums text-zinc-300 hover:border-white/25 hover:text-white cursor-pointer"
+                className={`min-h-[36px] rounded-lg border text-xs font-mono font-semibold tabular-nums cursor-pointer transition-colors ${
+                  parsedStake === preset
+                    ? 'border-[#CCFF00]/60 bg-[#CCFF00]/15 text-[#CCFF00]'
+                    : 'border-white/10 bg-zinc-900 text-zinc-300 hover:border-white/25 hover:text-white'
+                }`}
               >
-                +{preset >= 1000 ? `${preset / 1000}K` : preset}
+                {preset >= 1000 ? `${preset / 1000}K` : preset}
               </button>
             ))}
           </div>

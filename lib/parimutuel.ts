@@ -32,7 +32,13 @@ export type AttentionMetricLabel =
   | 'Comments'
   | 'Peak Viewers'
   | 'Listens'
-  | 'Replays';
+  | 'Replays'
+  | 'Shopify Sales'
+  | 'Tickets'
+  | 'Netflix Views'
+  | 'Box Office'
+  | 'Shazams'
+  | 'Entries';
 
 export interface CrowdActivityItem {
   id: string;
@@ -80,10 +86,18 @@ export interface AttentionMarket {
     | 'IG Reels'
     | 'YouTube Shorts'
     | 'Twitch Clip'
-    | 'Spotify';
+    | 'Spotify'
+    | 'Shopify'
+    | 'Live Stream'
+    | 'Ticket Drop'
+    | 'Netflix'
+    | 'Box Office'
+    | 'Shazam'
+    | 'SNKRS';
   question: string;
   resolutionCriteria: string;
   metricLabel: AttentionMetricLabel;
+  metricPrefix?: '$';
   currentMetricValue: number;
   targetMetricValue: number;
   closesInSeconds: number;
@@ -234,6 +248,15 @@ export function formatCompactCount(num: number): string {
     return `${(num / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
   }
   return String(num);
+}
+
+export function formatMetricProgress(
+  current: number,
+  target: number,
+  label: AttentionMetricLabel,
+  prefix = ''
+): string {
+  return `${prefix}${formatCompactCount(current)} / ${prefix}${formatCompactCount(target)} ${label}`;
 }
 
 export function formatCountdown(totalSeconds: number): string {

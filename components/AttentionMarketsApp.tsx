@@ -23,6 +23,10 @@ import type {
   UserBid,
 } from '@/lib/parimutuel';
 import {formatCoinAmount} from '@/lib/parimutuel';
+import BidCelebrationOverlay, {
+  type BidCelebrationEvent,
+  playLockInChime,
+} from './BidCelebrationOverlay';
 import BidSlipPanel from './BidSlipPanel';
 import CreatorClaimModal from './CreatorClaimModal';
 import CustomSelect, {type SelectOption} from './CustomSelect';
@@ -52,10 +56,10 @@ const FEED_CATEGORIES: MarketCategory[] = [
 type MarketSort = 'hot' | 'ending' | 'pool' | 'progress';
 
 const SORT_OPTIONS: SelectOption<MarketSort>[] = [
-  {value: 'hot', label: 'Hot'},
-  {value: 'ending', label: 'Ending Soon'},
-  {value: 'pool', label: 'Top Pool'},
-  {value: 'progress', label: 'Near Goal'},
+  {value: 'hot', label: 'Hot', shortLabel: 'Hot'},
+  {value: 'ending', label: 'Ending Soon', shortLabel: 'Ending'},
+  {value: 'pool', label: 'Top Pool', shortLabel: 'Pool'},
+  {value: 'progress', label: 'Near Goal', shortLabel: 'Goal'},
 ];
 
 export default function AttentionMarketsApp() {
@@ -91,6 +95,8 @@ export default function AttentionMarketsApp() {
   const [leaderboardTab, setLeaderboardTab] =
     useState<LeaderboardTab>('leaderboard');
   const [toastText, setToastText] = useState<string | null>(null);
+  const [bidCelebration, setBidCelebration] =
+    useState<BidCelebrationEvent | null>(null);
 
   const feedContainerRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -109,6 +115,12 @@ export default function AttentionMarketsApp() {
     const t = setTimeout(() => setToastText(null), 3200);
     return () => clearTimeout(t);
   }, [toastText]);
+
+  useEffect(() => {
+    if (!bidCelebration) return;
+    const t = setTimeout(() => setBidCelebration(null), 2300);
+    return () => clearTimeout(t);
+  }, [bidCelebration]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -155,6 +167,17 @@ export default function AttentionMarketsApp() {
             prev.map((m) => {
               if (m.id !== data.marketId) return m;
               if (m.comments.some((c) => c.id === data.comment.id)) return m;
+              const optIndex = m.comments.findIndex(
+                (c) =>
+                  c.id.startsWith('opt-') &&
+                  c.handle === data.comment.handle &&
+                  c.text === data.comment.text
+              );
+              if (optIndex !== -1) {
+                const updated = [...m.comments];
+                updated[optIndex] = data.comment;
+                return {...m, comments: updated};
+              }
               return {...m, comments: [data.comment, ...m.comments]};
             })
           );
@@ -379,22 +402,45 @@ export default function AttentionMarketsApp() {
     setClaimMarketId(marketId);
   };
 
-  const handleNotifyCreator = async (marketId: string) => {
+  const handleCreatorClaimAction = async (
+    marketId: string,
+    action: 'notify' | 'claim' | 'donate',
+    options?: {recipientHandle?: string; donatedCause?: string}
+  ): Promise<{ok: boolean; error?: string}> => {
     try {
       const res = await fetch('/api/creator-claim', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({marketId, action: 'notify'}),
+        body: JSON.stringify({
+          marketId,
+          action,
+          recipientHandle: options?.recipientHandle,
+          donatedCause: options?.donatedCause,
+        }),
       });
       const data = await res.json();
-      if (res.ok && data.market) {
+      if (!res.ok || !data.ok) {
+        return {ok: false, error: data.error || 'Could not update creator pool.'};
+      }
+      if (data.market) {
         setMarkets((prev) =>
           prev.map((m) => (m.id === marketId ? data.market : m))
         );
-        showToast(`Sent claim link notification to ${data.market.handle}`);
+        if (action === 'notify') {
+          showToast(`Sent claim link notification to ${data.market.handle}`);
+        } else if (action === 'claim') {
+          showToast(
+            `Claimed creator pool for ${data.market.creatorPool.recipientHandle || data.market.handle}`
+          );
+        } else {
+          showToast(
+            `Donated pool to ${data.market.creatorPool.donatedCause}`
+          );
+        }
       }
+      return {ok: true};
     } catch {
-      showToast('Failed to notify creator.');
+      return {ok: false, error: 'Network error updating creator pool.'};
     }
   };
 
@@ -404,19 +450,78 @@ export default function AttentionMarketsApp() {
     stance?: BidSide
   ) => {
     const handle = privySession?.handle ?? '@guest.810';
+    const cleanText = text.trim();
+    if (!cleanText) return;
+
+    const optimisticId = `opt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const optimisticComment = {
+      id: optimisticId,
+      handle,
+      text: cleanText,
+      stance,
+      timeAgo: 'Just now',
+    };
+
+    setMarkets((prev) =>
+      prev.map((m) =>
+        m.id === marketId
+          ? {...m, comments: [optimisticComment, ...m.comments]}
+          : m
+      )
+    );
+
     try {
       const res = await fetch('/api/comments', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({marketId, handle, text, stance}),
+        body: JSON.stringify({marketId, handle, text: cleanText, stance}),
       });
       const data = await res.json();
-      if (res.ok && data.market) {
+      if (res.ok && data.comment) {
         setMarkets((prev) =>
-          prev.map((m) => (m.id === marketId ? data.market : m))
+          prev.map((m) => {
+            if (m.id !== marketId) return m;
+            const alreadySynced = m.comments.some(
+              (c) => c.id === data.comment.id
+            );
+            if (alreadySynced) {
+              return {
+                ...m,
+                comments: m.comments.filter((c) => c.id !== optimisticId),
+              };
+            }
+            return {
+              ...m,
+              comments: m.comments.map((c) =>
+                c.id === optimisticId ? data.comment : c
+              ),
+            };
+          })
         );
+      } else {
+        setMarkets((prev) =>
+          prev.map((m) =>
+            m.id === marketId
+              ? {
+                  ...m,
+                  comments: m.comments.filter((c) => c.id !== optimisticId),
+                }
+              : m
+          )
+        );
+        showToast(data.error || 'Could not post comment.');
       }
     } catch {
+      setMarkets((prev) =>
+        prev.map((m) =>
+          m.id === marketId
+            ? {
+                ...m,
+                comments: m.comments.filter((c) => c.id !== optimisticId),
+              }
+            : m
+        )
+      );
       showToast('Could not post comment.');
     }
   };
@@ -432,11 +537,14 @@ export default function AttentionMarketsApp() {
       return {ok: false, message: 'Sign in to lockIn.'};
     }
 
+    const playerId = `${privySession.provider.toLowerCase()}:${privySession.handle.toLowerCase()}`;
+
     try {
       const res = await fetch('/api/bids', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
+          playerId,
           marketId,
           side,
           amount,
@@ -456,13 +564,31 @@ export default function AttentionMarketsApp() {
       );
       setUserBids((prev) => [data.bid, ...prev]);
 
+      const sideLabel = data.market?.rivalsMatchup
+        ? side === 'YES'
+          ? data.market.rivalsMatchup.rightLabel
+          : data.market.rivalsMatchup.leftLabel
+        : side;
+
+      playLockInChime(side);
+      setBidCelebration({
+        id: data.bid?.id || `cel-${Date.now()}`,
+        amount,
+        coin,
+        side,
+        sideLabel,
+        projectedMult: data.quote.projectedMult,
+        projectedPayout: data.quote.projectedPayout,
+        handle: data.market.handle,
+      });
+
       showToast(
-        `lockIn confirmed: ${formatCoinAmount(amount, coin)} on ${side} (${data.quote.projectedMult.toFixed(2)}x)`
+        `lockIn confirmed: ${formatCoinAmount(amount, coin)} on ${sideLabel} (${data.quote.projectedMult.toFixed(2)}x)`
       );
 
       return {
         ok: true,
-        message: `lockIn confirmed: ${formatCoinAmount(amount, coin)} on ${side}. Est. payout ${formatCoinAmount(data.quote.projectedPayout, coin)}.`,
+        message: `lockIn confirmed: ${formatCoinAmount(amount, coin)} on ${sideLabel}. Est. payout ${formatCoinAmount(data.quote.projectedPayout, coin)}.`,
       };
     } catch {
       return {ok: false, message: 'Network error submitting lockIn.'};
@@ -505,11 +631,14 @@ export default function AttentionMarketsApp() {
 
   const handleClaimDailyDrop = async () => {
     if (dailyClaimed) return;
+    const playerId = privySession
+      ? `${privySession.provider.toLowerCase()}:${privySession.handle.toLowerCase()}`
+      : undefined;
     try {
       const res = await fetch('/api/amoe', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({type: 'daily'}),
+        body: JSON.stringify({type: 'daily', playerId}),
       });
       const data = await res.json();
       if (res.ok && data.ok) {
@@ -528,11 +657,14 @@ export default function AttentionMarketsApp() {
     ccGain: number,
     scBonus: number
   ) => {
+    const playerId = privySession
+      ? `${privySession.provider.toLowerCase()}:${privySession.handle.toLowerCase()}`
+      : undefined;
     try {
       const res = await fetch('/api/amoe', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({type: 'pack', ccGain, scBonus}),
+        body: JSON.stringify({type: 'pack', ccGain, scBonus, playerId}),
       });
       const data = await res.json();
       if (res.ok && data.ok) {
@@ -621,55 +753,6 @@ export default function AttentionMarketsApp() {
 
       {activeView === 'feed' && (
         <main className="mx-auto w-full max-w-[1440px] flex-1 min-h-0 flex flex-col px-0 lg:px-6 lg:py-5">
-          {/* Mobile Second-Row Menu: Pinned Sort + Horizontal Category Strip */}
-          <div className="relative z-30 shrink-0 w-full flex items-center gap-2 py-1.5 px-2.5 lg:hidden">
-            <CustomSelect
-              ariaLabel="Sort markets"
-              value={sortBy}
-              options={SORT_OPTIONS}
-              onChange={(val) => {
-                setSortBy(val);
-                if (feedContainerRef.current) {
-                  feedContainerRef.current.scrollTop = 0;
-                }
-              }}
-              size="compact"
-              leadingIcon={
-                <ArrowUpDown
-                  className="h-3 w-3 text-[#CCFF00]"
-                  aria-hidden="true"
-                />
-              }
-            />
-
-            <div
-              aria-hidden="true"
-              className="h-4 w-px shrink-0 bg-white/10"
-            />
-
-            <div className="flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto no-scrollbar">
-              {FEED_CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory(cat);
-                    if (feedContainerRef.current) {
-                      feedContainerRef.current.scrollTop = 0;
-                    }
-                  }}
-                  className={`min-h-[30px] rounded-xl px-3 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    selectedCategory === cat
-                      ? 'bg-[#CCFF00] text-zinc-950'
-                      : 'bg-zinc-900 text-zinc-400 border border-white/10'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          </div>
-
           {/* Desktop 3-Column Command Layout | Mobile Full-Bleed Vertical Reel */}
           <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[260px_minmax(0,1fr)_380px] lg:gap-8 lg:items-start">
             {/* Desktop Left Rail */}
@@ -987,8 +1070,11 @@ export default function AttentionMarketsApp() {
         market={claimDrawerMarket}
         isOpen={claimDrawerMarket !== null}
         onClose={() => setClaimMarketId(null)}
-        onNotifyCreator={handleNotifyCreator}
+        onCreatorAction={handleCreatorClaimAction}
       />
+
+      {/* High-Energy Bid Confirmation Burst */}
+      <BidCelebrationOverlay celebration={bidCelebration} />
 
       {/* Social Share Sheet */}
       <ShareMarketModal
