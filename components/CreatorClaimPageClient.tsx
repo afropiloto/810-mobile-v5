@@ -68,7 +68,6 @@ export default function CreatorClaimPageClient({
 
   const {
     claimStatus,
-    scAmount,
     ccAmount,
     donatedCause,
     recipientHandle: claimedTo,
@@ -113,12 +112,9 @@ export default function CreatorClaimPageClient({
             <span className="text-xs font-medium text-zinc-400">
               Available Creator Pool
             </span>
-            <div className="mt-2 flex flex-wrap items-baseline gap-3 font-mono tabular-nums">
+            <div className="mt-2 font-mono tabular-nums">
               <span className="text-3xl font-bold text-[#CCFF00]">
-                {formatCoinAmount(scAmount, 'SC')}
-              </span>
-              <span className="text-base font-bold text-amber-400">
-                + {formatCoinAmount(ccAmount, 'CC')}
+                {formatCoinAmount(ccAmount, 'CC')}
               </span>
             </div>
           </div>

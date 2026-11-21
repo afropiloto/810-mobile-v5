@@ -90,7 +90,7 @@ export default function CreatorClaimModal({
     }
   };
 
-  const {claimStatus, scAmount, ccAmount, donatedCause, recipientHandle: claimedTo} =
+  const {claimStatus, ccAmount, donatedCause, recipientHandle: claimedTo} =
     market.creatorPool;
 
   return (
@@ -149,7 +149,7 @@ export default function CreatorClaimModal({
             {/* Pool Balance Banner */}
             <div className="mt-3.5 rounded-2xl border border-[#CCFF00]/25 bg-zinc-900/70 px-4 py-3">
               <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                <span>Accrued Pool</span>
+                <span>Accrued Creator Pool</span>
                 <span
                   className={`font-mono font-bold ${
                     claimStatus === 'UNCLAIMED'
@@ -162,12 +162,9 @@ export default function CreatorClaimModal({
                   {claimStatus}
                 </span>
               </div>
-              <div className="mt-1 flex flex-wrap items-baseline gap-2.5 font-mono tabular-nums">
-                <span className="text-xl font-bold text-white">
-                  {formatCoinAmount(scAmount, 'SC')}
-                </span>
-                <span className="text-sm font-semibold text-amber-400">
-                  + {formatCoinAmount(ccAmount, 'CC')}
+              <div className="mt-1 font-mono tabular-nums">
+                <span className="text-xl font-bold text-[#CCFF00]">
+                  {formatCoinAmount(ccAmount, 'CC')}
                 </span>
               </div>
             </div>

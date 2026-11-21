@@ -49,6 +49,7 @@ export type CreatorSocketEvent =
       session: PrivySession | null;
     }
   | {type: 'market_update'; market: AttentionMarket}
+  | {type: 'market_created'; market: AttentionMarket}
   | {type: 'new_comment'; marketId: string; comment: MarketComment}
   | {type: 'creator_claim_update'; market: AttentionMarket}
   | {
@@ -618,12 +619,12 @@ export function getLeaderboardSnapshot(params: {
   const combined = [...BASE_LEADERBOARD, ...BASE_LOSERBOARD, ...playerEntries, currentUserEntry];
 
   const leaderboard = combined
-    .filter((e) => e.netSC >= 0)
-    .sort((a, b) => b.netSC - a.netSC);
+    .filter((e) => e.netCC >= 0)
+    .sort((a, b) => b.netCC - a.netCC);
 
   const loserboard = combined
-    .filter((e) => e.netSC < 0)
-    .sort((a, b) => a.netSC - b.netSC);
+    .filter((e) => e.netCC < 0)
+    .sort((a, b) => a.netCC - b.netCC);
 
   return {
     leaderboard,
@@ -665,14 +666,13 @@ export function placeServerBid(params: {
   if (!Number.isFinite(params.amount) || params.amount <= 0) {
     return {ok: false as const, error: 'Enter an amount above zero.'};
   }
-  if (params.coin === 'SC' && params.amount > player.account.scBalance) {
+  const activeCoin: CoinType = 'CC';
+
+  if (params.amount > player.account.ccBalance) {
     return {ok: false as const, error: 'Insufficient ATTN.'};
   }
-  if (params.coin === 'CC' && params.amount > player.account.ccBalance) {
-    return {ok: false as const, error: 'Insufficient AURA.'};
-  }
 
-  const pool = market.pools[params.coin];
+  const pool = market.pools[activeCoin];
   const quote = calculateParimutuelQuote(
     pool.yes,
     pool.no,
@@ -680,26 +680,17 @@ export function placeServerBid(params: {
     params.amount
   );
 
-  if (params.coin === 'SC') {
-    player.account.scBalance = Number(
-      (player.account.scBalance - params.amount).toFixed(2)
-    );
-    market.creatorPool.scAmount = Number(
-      (market.creatorPool.scAmount + params.amount * 0.05).toFixed(2)
-    );
-  } else {
-    player.account.ccBalance = Math.round(
-      player.account.ccBalance - params.amount
-    );
-    market.creatorPool.ccAmount = Math.round(
-      market.creatorPool.ccAmount + params.amount * 0.05
-    );
-  }
+  player.account.ccBalance = Math.round(
+    player.account.ccBalance - params.amount
+  );
+  market.creatorPool.ccAmount = Math.round(
+    market.creatorPool.ccAmount + params.amount * 0.05
+  );
 
   if (params.side === 'YES') {
-    market.pools[params.coin].yes += params.amount;
+    market.pools[activeCoin].yes += params.amount;
   } else {
-    market.pools[params.coin].no += params.amount;
+    market.pools[activeCoin].no += params.amount;
   }
 
   const displayHandle =
@@ -711,7 +702,7 @@ export function placeServerBid(params: {
       handle: displayHandle,
       side: params.side,
       amount: params.amount,
-      coin: params.coin,
+      coin: activeCoin,
       timeAgo: 'Just now',
     },
     ...market.recentActivity.slice(0, 5),
@@ -724,7 +715,7 @@ export function placeServerBid(params: {
     creatorHandle: market.handle,
     side: params.side,
     amount: params.amount,
-    coin: params.coin,
+    coin: activeCoin,
     entryMultiplier: quote.projectedMult,
     createdAt: 'Just now',
     settled: false,
@@ -915,9 +906,7 @@ export function settleServerMarket(
 
 export function processServerAmoe(params: {
   playerId?: string;
-  type: 'daily' | 'pack';
-  ccGain?: number;
-  scBonus?: number;
+  type: 'daily' | 'refill';
 }) {
   const store = getStore();
   const player = getOrCreatePlayer(store, params.playerId);
@@ -933,12 +922,14 @@ export function processServerAmoe(params: {
     return {ok: true as const, account: player.account};
   }
 
-  const ccGain = Math.min(1_000_000, Math.max(1000, params.ccGain ?? 50000));
-  const scBonus = Math.min(500, Math.max(0, params.scBonus ?? 5));
-  player.account.ccBalance += ccGain;
-  player.account.scBalance = Number(
-    (player.account.scBalance + scBonus).toFixed(2)
-  );
+  // Free compliant social refill when low on ATTN (no buy-in, no cash value)
+  if (player.account.ccBalance >= 2500) {
+    return {
+      ok: false as const,
+      error: 'Free refill unlocks when your balance is under 2,500 ATTN.',
+    };
+  }
+  player.account.ccBalance += 2500;
   persistToDisk(store);
   return {ok: true as const, account: player.account};
 }
@@ -1035,4 +1026,21 @@ export function adminManageMarkets(params: {
   }
 
   return {ok: false as const, error: 'Invalid admin operation.'};
+}
+
+export function createImportedMarket(market: AttentionMarket) {
+  const store = getStore();
+  const existing = store.markets.find(
+    (m) =>
+      m.id === market.id ||
+      (market.sourcePostUrl && m.sourcePostUrl === market.sourcePostUrl)
+  );
+  if (existing) {
+    return {ok: true as const, market: existing, duplicate: true};
+  }
+
+  store.markets = [market, ...store.markets];
+  persistToDisk(store);
+  broadcast({type: 'market_created', market});
+  return {ok: true as const, market, duplicate: false};
 }

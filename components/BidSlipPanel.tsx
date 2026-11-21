@@ -5,7 +5,6 @@ import {
   Activity,
   ArrowUpRight,
   CheckCircle2,
-  Coins,
   Gavel,
   LogIn,
   Sparkles,
@@ -21,17 +20,13 @@ import {
   calculateParimutuelQuote,
   formatCoinAmount,
   formatMetricProgress,
-  getCoinTicker,
 } from '@/lib/parimutuel';
 
 interface BidSlipPanelProps {
   market: AttentionMarket;
   selectedSide: BidSide;
   onChangeSide: (side: BidSide) => void;
-  activeCoin: CoinType;
-  onChangeCoin: (coin: CoinType) => void;
-  scBalance: number;
-  ccBalance: number;
+  attnBalance: number;
   privySession: PrivySession | null;
   onOpenPrivyLogin: () => void;
   onPlaceBid: (
@@ -41,53 +36,33 @@ interface BidSlipPanelProps {
     coin: CoinType
   ) => Promise<{ok: boolean; message: string}>;
   onSettleMarket: (marketId: string, winningSide: BidSide) => Promise<void>;
-  onOpenWallet: () => void;
+  onOpenDailyAttn: () => void;
   compactHeader?: boolean;
 }
 
-const PRESET_STAKES: Record<CoinType, number[]> = {
-  SC: [1, 5, 10, 25],
-  CC: [500, 2500, 5000, 10000],
-};
+const PRESET_STAKES = [500, 2500, 5000, 10000];
 
 export default function BidSlipPanel({
   market,
   selectedSide,
   onChangeSide,
-  activeCoin,
-  onChangeCoin,
-  scBalance,
-  ccBalance,
+  attnBalance,
   privySession,
   onOpenPrivyLogin,
   onPlaceBid,
   onSettleMarket,
-  onOpenWallet,
+  onOpenDailyAttn,
   compactHeader = false,
 }: BidSlipPanelProps) {
-  const [stakeByCoin, setStakeByCoin] = useState<Record<CoinType, string>>({
-    SC: '5',
-    CC: '5000',
-  });
+  const [stakeInput, setStakeInput] = useState<string>('5000');
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
   } | null>(null);
 
-  const stakeInput = stakeByCoin[activeCoin];
-  const setStakeInput = (val: string) => {
-    setStakeByCoin((prev) => ({...prev, [activeCoin]: val}));
-  };
-
-  const handleCoinSwitch = (nextCoin: CoinType) => {
-    onChangeCoin(nextCoin);
-    setFeedback(null);
-  };
-
-  const parsedStake = Math.max(0, Number(stakeInput) || 0);
-  const availableBalance = activeCoin === 'SC' ? scBalance : ccBalance;
-  const pool = market.pools[activeCoin];
+  const parsedStake = Math.max(0, Math.round(Number(stakeInput) || 0));
+  const pool = market.pools.CC;
 
   const quote = calculateParimutuelQuote(
     pool.yes,
@@ -115,24 +90,16 @@ export default function BidSlipPanel({
       setFeedback({type: 'error', text: 'Enter an amount above zero.'});
       return;
     }
-    if (parsedStake > availableBalance) {
+    if (parsedStake > attnBalance) {
       setFeedback({
         type: 'error',
-        text:
-          activeCoin === 'SC'
-            ? 'Not enough Bonus ATTN. Buy more AURA to get free bonus ATTN.'
-            : 'Not enough AURA. Claim 500 daily AURA or buy a pack.',
+        text: 'Not enough ATTN. Claim your free daily ATTN drop.',
       });
       return;
     }
 
     setSubmitting(true);
-    const result = await onPlaceBid(
-      market.id,
-      selectedSide,
-      parsedStake,
-      activeCoin
-    );
+    const result = await onPlaceBid(market.id, selectedSide, parsedStake, 'CC');
     setSubmitting(false);
     setFeedback({
       type: result.ok ? 'success' : 'error',
@@ -145,7 +112,7 @@ export default function BidSlipPanel({
       {!compactHeader && (
         <div className="border-b border-white/10 pb-3">
           <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
-            <span>810 Parimutuel Slip</span>
+            <span>810 Social Forecast Slip</span>
             <span className="font-mono tabular-nums text-zinc-300">
               {market.handle}
             </span>
@@ -195,51 +162,22 @@ export default function BidSlipPanel({
         </div>
       </div>
 
-      {/* Dual-Coin Mode Selector */}
-      <div
-        role="group"
-        aria-label="Select bid currency"
-        className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-900 p-1 border border-white/10"
-      >
-        <button
-          type="button"
-          onClick={() => handleCoinSwitch('SC')}
-          className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
-            activeCoin === 'SC'
-              ? 'bg-[#CCFF00] text-zinc-950'
-              : 'text-zinc-400 hover:text-zinc-100'
-          }`}
-        >
+      {/* Unified Free-to-Play ATTN Balance Bar */}
+      <div className="flex items-center justify-between rounded-xl border border-[#CCFF00]/25 bg-[#CCFF00]/5 px-3.5 py-2.5 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-[#CCFF00]">
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>ATTN</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => handleCoinSwitch('CC')}
-          className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
-            activeCoin === 'CC'
-              ? 'bg-amber-400 text-zinc-950'
-              : 'text-zinc-400 hover:text-zinc-100'
-          }`}
-        >
-          <Coins className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Aura (AURA)</span>
-        </button>
-      </div>
-
-      {/* Balance Bar */}
-      <div className="flex items-center justify-between text-xs">
-        <span className="text-zinc-400">Available balance</span>
-        <div className="flex items-center gap-2">
-          <span className="font-mono font-semibold tabular-nums text-zinc-100">
-            {formatCoinAmount(availableBalance, activeCoin)}
+          <span>Free-to-Play ATTN</span>
+        </span>
+        <div className="flex items-center gap-2.5">
+          <span className="font-mono font-bold tabular-nums text-zinc-100">
+            {formatCoinAmount(attnBalance, 'CC')}
           </span>
           <button
             type="button"
-            onClick={onOpenWallet}
+            onClick={onOpenDailyAttn}
             className="text-xs font-semibold text-[#CCFF00] hover:underline whitespace-nowrap cursor-pointer"
           >
-            Daily &amp; Packs
+            Daily Drop
           </button>
         </div>
       </div>
@@ -288,15 +226,15 @@ export default function BidSlipPanel({
             htmlFor={`stake-input-${market.id}`}
             className="block text-xs font-medium text-zinc-400 mb-1.5"
           >
-            lockIn stake ({activeCoin === 'SC' ? '1 ATTN = $1' : 'Free Play AURA'})
+            lockIn stake (ATTN · Zero buy-in)
           </label>
           <div className="relative">
             <input
               id={`stake-input-${market.id}`}
               type="number"
-              inputMode={activeCoin === 'SC' ? 'decimal' : 'numeric'}
+              inputMode="numeric"
               min="1"
-              step={activeCoin === 'SC' ? 'any' : '1'}
+              step="1"
               value={stakeInput}
               onChange={(e) => {
                 setStakeInput(e.target.value);
@@ -304,13 +242,13 @@ export default function BidSlipPanel({
               }}
               className="w-full min-h-[46px] rounded-xl border border-white/15 bg-zinc-900 px-3.5 pr-16 font-mono text-base font-bold tabular-nums text-zinc-50 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
             />
-            <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-zinc-400">
-              {getCoinTicker(activeCoin)}
+            <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-[#CCFF00]">
+              ATTN
             </span>
           </div>
 
           <div className="mt-2 grid grid-cols-4 gap-1.5">
-            {PRESET_STAKES[activeCoin].map((preset) => (
+            {PRESET_STAKES.map((preset) => (
               <button
                 key={preset}
                 type="button"
@@ -335,7 +273,7 @@ export default function BidSlipPanel({
           <div className="flex items-center justify-between">
             <span className="text-zinc-400">Total active pool</span>
             <span className="font-mono font-semibold tabular-nums text-zinc-100">
-              {formatCoinAmount(quote.postTotalPool, activeCoin)}
+              {formatCoinAmount(quote.postTotalPool, 'CC')}
             </span>
           </div>
 
@@ -349,7 +287,7 @@ export default function BidSlipPanel({
           <div className="border-t border-white/10 pt-2 flex items-center justify-between">
             <span className="font-medium text-zinc-300">Est. payout</span>
             <span className="font-mono text-sm font-bold tabular-nums text-white">
-              {formatCoinAmount(quote.projectedPayout, activeCoin)}
+              {formatCoinAmount(quote.projectedPayout, 'CC')}
             </span>
           </div>
         </div>
@@ -392,7 +330,7 @@ export default function BidSlipPanel({
                 ? `Settled (${market.outcome})`
                 : submitting
                   ? 'Locking in...'
-                  : `lockIn ${parsedStake || 0} ${getCoinTicker(activeCoin)} on ${
+                  : `lockIn ${parsedStake.toLocaleString('en-US')} ATTN on ${
                       market.rivalsMatchup
                         ? selectedSide === 'YES'
                           ? market.rivalsMatchup.rightLabel

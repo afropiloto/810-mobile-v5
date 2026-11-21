@@ -5,10 +5,10 @@ import {
   ArrowUpDown,
   ChevronDown,
   ChevronUp,
-  Coins,
   Crown,
   Flame,
   LayoutGrid,
+  Link2,
   Sparkles,
   Trophy,
 } from 'lucide-react';
@@ -35,6 +35,7 @@ import MarketsDirectoryView from './MarketsDirectoryView';
 import My810sView from './My810sView';
 import PostMarketCard from './PostMarketCard';
 import PrivyLoginModal from './PrivyLoginModal';
+import PullSocialPostModal from './PullSocialPostModal';
 import QuickLockInDrawer from './QuickLockInDrawer';
 import ShareMarketModal from './ShareMarketModal';
 import TopHeader, {type AppView} from './TopHeader';
@@ -68,9 +69,8 @@ export default function AttentionMarketsApp() {
   const [selectedCategory, setSelectedCategory] =
     useState<MarketCategory>('All');
   const [sortBy, setSortBy] = useState<MarketSort>('hot');
-  const [activeCoin, setActiveCoin] = useState<CoinType>('CC');
+  const activeCoin: CoinType = 'CC';
 
-  const [scBalance, setScBalance] = useState<number>(0);
   const [ccBalance, setCcBalance] = useState<number>(25000);
   const [dailyClaimed, setDailyClaimed] = useState<boolean>(false);
 
@@ -91,6 +91,9 @@ export default function AttentionMarketsApp() {
   const [commentMarketId, setCommentMarketId] = useState<string | null>(null);
   const [claimMarketId, setClaimMarketId] = useState<string | null>(null);
   const [shareMarketId, setShareMarketId] = useState<string | null>(null);
+  const [pullPostOpen, setPullPostOpen] = useState<boolean>(false);
+  const [isVideoMuted, setIsVideoMuted] = useState<boolean>(false);
+  const [audioNeedsGesture, setAudioNeedsGesture] = useState<boolean>(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState<boolean>(false);
   const [leaderboardTab, setLeaderboardTab] =
     useState<LeaderboardTab>('leaderboard');
@@ -104,6 +107,40 @@ export default function AttentionMarketsApp() {
   const showToast = useCallback((msg: string) => {
     setToastText(msg);
   }, []);
+
+  const handleAudioNeedsGesture = useCallback(() => {
+    setAudioNeedsGesture(true);
+  }, []);
+
+  const handleToggleVideoMute = useCallback(() => {
+    if (audioNeedsGesture) {
+      setAudioNeedsGesture(false);
+      setIsVideoMuted(false);
+      return;
+    }
+    setIsVideoMuted((prev) => !prev);
+  }, [audioNeedsGesture]);
+
+  useEffect(() => {
+    if (!audioNeedsGesture || isVideoMuted) return;
+    const unlockAudio = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-video-mute-btn="true"]')) return;
+      setAudioNeedsGesture(false);
+    };
+    window.addEventListener('pointerdown', unlockAudio, {
+      once: true,
+      capture: true,
+    });
+    window.addEventListener('keydown', unlockAudio, {
+      once: true,
+      capture: true,
+    });
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio, {capture: true});
+      window.removeEventListener('keydown', unlockAudio, {capture: true});
+    };
+  }, [audioNeedsGesture, isVideoMuted]);
 
   const openLeaderboardWithTab = (tab: LeaderboardTab) => {
     setLeaderboardTab(tab);
@@ -151,10 +188,15 @@ export default function AttentionMarketsApp() {
             setPrivySession(data.session);
           }
           if (data.account) {
-            setScBalance(data.account.scBalance);
             setCcBalance(data.account.ccBalance);
             setDailyClaimed(data.account.dailyClaimed);
           }
+        } else if (data.type === 'market_created' && data.market) {
+          setMarkets((prev) =>
+            prev.some((m) => m.id === data.market.id)
+              ? prev
+              : [data.market, ...prev]
+          );
         } else if (
           data.type === 'market_update' ||
           data.type === 'creator_claim_update'
@@ -300,6 +342,7 @@ export default function AttentionMarketsApp() {
       activeView !== 'feed' ||
       leaderboardOpen ||
       privyModalOpen ||
+      pullPostOpen ||
       commentMarketId !== null ||
       claimMarketId !== null ||
       mobileSheetOpen
@@ -326,6 +369,7 @@ export default function AttentionMarketsApp() {
     activeView,
     leaderboardOpen,
     privyModalOpen,
+    pullPostOpen,
     commentMarketId,
     claimMarketId,
     mobileSheetOpen,
@@ -557,7 +601,6 @@ export default function AttentionMarketsApp() {
         return {ok: false, message: data.error || 'lockIn rejected.'};
       }
 
-      setScBalance(data.account.scBalance);
       setCcBalance(data.account.ccBalance);
       setMarkets((prev) =>
         prev.map((m) => (m.id === marketId ? data.market : m))
@@ -612,14 +655,12 @@ export default function AttentionMarketsApp() {
         prev.map((m) => (m.id === marketId ? data.market : m))
       );
       setUserBids(data.bids);
-      setScBalance(data.account.scBalance);
       setCcBalance(data.account.ccBalance);
 
-      if (data.scWonTotal > 0 || data.ccWonTotal > 0) {
+      const wonTotal = (data.ccWonTotal ?? 0) + (data.scWonTotal ?? 0);
+      if (wonTotal > 0) {
         showToast(
-          `Settled ${winningSide} — Won ${
-            data.scWonTotal > 0 ? formatCoinAmount(data.scWonTotal, 'SC') : ''
-          } ${data.ccWonTotal > 0 ? formatCoinAmount(data.ccWonTotal, 'CC') : ''}`
+          `Settled ${winningSide} — Won ${formatCoinAmount(wonTotal, 'CC')}`
         );
       } else {
         showToast(`${data.market.handle} settled ${winningSide}.`);
@@ -643,20 +684,17 @@ export default function AttentionMarketsApp() {
       const data = await res.json();
       if (res.ok && data.ok) {
         setDailyClaimed(true);
-        setScBalance(data.account.scBalance);
         setCcBalance(data.account.ccBalance);
-        showToast('Daily Free Aura claimed: +500 AURA');
+        showToast('Daily Free Drop claimed: +500 ATTN');
+      } else {
+        showToast(data.error || 'Could not claim daily ATTN.');
       }
     } catch {
-      showToast('Failed to claim daily Aura.');
+      showToast('Failed to claim daily ATTN.');
     }
   };
 
-  const handleClaimCreatorPack = async (
-    packName: string,
-    ccGain: number,
-    scBonus: number
-  ) => {
+  const handleClaimFreeRefill = async () => {
     const playerId = privySession
       ? `${privySession.provider.toLowerCase()}:${privySession.handle.toLowerCase()}`
       : undefined;
@@ -664,18 +702,17 @@ export default function AttentionMarketsApp() {
       const res = await fetch('/api/amoe', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({type: 'pack', ccGain, scBonus, playerId}),
+        body: JSON.stringify({type: 'refill', playerId}),
       });
       const data = await res.json();
       if (res.ok && data.ok) {
-        setScBalance(data.account.scBalance);
         setCcBalance(data.account.ccBalance);
-        showToast(
-          `${packName}: +${ccGain.toLocaleString()} AURA & +${scBonus} Free Bonus ATTN`
-        );
+        showToast('+2,500 ATTN free refill added');
+      } else {
+        showToast(data.error || 'Refill unlocks when balance drops below 2,500 ATTN.');
       }
     } catch {
-      showToast('Failed to apply creator pack.');
+      showToast('Failed to request free ATTN refill.');
     }
   };
 
@@ -707,12 +744,10 @@ export default function AttentionMarketsApp() {
       <TopHeader
         activeView={activeView}
         onChangeView={setActiveView}
-        activeCoin={activeCoin}
-        onToggleCoin={setActiveCoin}
-        scBalance={scBalance}
-        ccBalance={ccBalance}
+        attnBalance={ccBalance}
         privySession={privySession}
         onOpenLeaderboard={() => openLeaderboardWithTab('leaderboard')}
+        onOpenDailyDrop={() => openLeaderboardWithTab('amoe')}
         onOpenPrivyLogin={() => setPrivyModalOpen(true)}
       />
 
@@ -740,6 +775,7 @@ export default function AttentionMarketsApp() {
           selectedCategory={selectedCategory}
           onSelectCategory={setSelectedCategory}
           onOpenInFeed={handleJumpToMarket}
+          onOpenImportPost={() => setPullPostOpen(true)}
         />
       )}
 
@@ -843,43 +879,35 @@ export default function AttentionMarketsApp() {
                     onClick={() => openLeaderboardWithTab('amoe')}
                     className="font-semibold text-[#CCFF00] hover:underline cursor-pointer"
                   >
-                    Daily &amp; Packs
+                    Daily ATTN
                   </button>
                 </div>
 
-                <div className="space-y-2 text-xs font-mono tabular-nums">
-                  <button
-                    type="button"
-                    onClick={() => setActiveCoin('SC')}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 border transition-colors cursor-pointer ${
-                      activeCoin === 'SC'
-                        ? 'border-[#CCFF00]/50 bg-[#CCFF00]/10 text-[#CCFF00]'
-                        : 'border-white/5 bg-zinc-950/60 text-zinc-300'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1.5 font-sans font-semibold">
-                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                      ATTN
-                    </span>
-                    <span className="font-bold">{scBalance.toFixed(2)}</span>
-                  </button>
+                <button
+                  type="button"
+                  onClick={() => openLeaderboardWithTab('amoe')}
+                  className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 border border-[#CCFF00]/45 bg-[#CCFF00]/10 text-[#CCFF00] text-xs font-mono tabular-nums cursor-pointer hover:bg-[#CCFF00]/15 transition-colors"
+                >
+                  <span className="inline-flex items-center gap-1.5 font-sans font-semibold">
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    ATTN Balance
+                  </span>
+                  <span className="font-bold">
+                    {Math.round(ccBalance).toLocaleString()} ATTN
+                  </span>
+                </button>
 
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <span className="text-[11px] text-zinc-400">
+                    Free-to-play · Zero buy-in
+                  </span>
                   <button
                     type="button"
-                    onClick={() => setActiveCoin('CC')}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 border transition-colors cursor-pointer ${
-                      activeCoin === 'CC'
-                        ? 'border-amber-400/50 bg-amber-400/10 text-amber-300'
-                        : 'border-white/5 bg-zinc-950/60 text-zinc-300'
-                    }`}
+                    onClick={() => setPullPostOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-zinc-950/70 px-2.5 py-1 text-[11px] font-semibold text-zinc-200 hover:border-[#CCFF00]/50 hover:text-[#CCFF00] transition-colors cursor-pointer"
                   >
-                    <span className="inline-flex items-center gap-1.5 font-sans font-semibold">
-                      <Coins className="h-3.5 w-3.5" aria-hidden="true" />
-                      Aura (AURA)
-                    </span>
-                    <span className="font-bold">
-                      {Math.round(ccBalance).toLocaleString()}
-                    </span>
+                    <Link2 className="h-3 w-3" aria-hidden="true" />
+                    Pull Post
                   </button>
                 </div>
               </div>
@@ -922,6 +950,8 @@ export default function AttentionMarketsApp() {
                           isLiked={Boolean(likedIds[market.id])}
                           isFollowing={Boolean(followedCreators[market.handle])}
                           isCommentsOpen={commentMarketId === market.id}
+                          isVideoMuted={isVideoMuted}
+                          audioNeedsGesture={audioNeedsGesture}
                           userHandle={privySession?.handle ?? '@guest.810'}
                           onToggleLike={handleToggleLike}
                           onToggleFollow={handleToggleFollow}
@@ -930,6 +960,8 @@ export default function AttentionMarketsApp() {
                           onAddComment={handleAddComment}
                           onOpenCreatorClaim={handleOpenCreatorClaim}
                           onOpenShare={(id) => setShareMarketId(id)}
+                          onToggleVideoMute={handleToggleVideoMute}
+                          onAudioNeedsGesture={handleAudioNeedsGesture}
                         />
                       </div>
                     ))}
@@ -976,15 +1008,12 @@ export default function AttentionMarketsApp() {
                   market={activeMarket}
                   selectedSide={selectedSide}
                   onChangeSide={setSelectedSide}
-                  activeCoin={activeCoin}
-                  onChangeCoin={setActiveCoin}
-                  scBalance={scBalance}
-                  ccBalance={ccBalance}
+                  attnBalance={ccBalance}
                   privySession={privySession}
                   onOpenPrivyLogin={() => setPrivyModalOpen(true)}
                   onPlaceBid={handlePlaceBid}
                   onSettleMarket={handleSettleMarket}
-                  onOpenWallet={() => openLeaderboardWithTab('amoe')}
+                  onOpenDailyAttn={() => openLeaderboardWithTab('amoe')}
                 />
               )}
             </aside>
@@ -1055,14 +1084,11 @@ export default function AttentionMarketsApp() {
         market={activeMarket ?? null}
         selectedSide={selectedSide}
         onChangeSide={setSelectedSide}
-        activeCoin={activeCoin}
-        onChangeCoin={setActiveCoin}
-        scBalance={scBalance}
-        ccBalance={ccBalance}
+        attnBalance={ccBalance}
         privySession={privySession}
         onOpenPrivyLogin={() => setPrivyModalOpen(true)}
         onPlaceBid={handlePlaceBid}
-        onOpenFreeAmoe={() => openLeaderboardWithTab('amoe')}
+        onOpenDailyAttn={() => openLeaderboardWithTab('amoe')}
       />
 
       {/* Creator Pool Claim Link Modal */}
@@ -1104,7 +1130,6 @@ export default function AttentionMarketsApp() {
             const data = await res.json();
             if (res.ok && data.ok) {
               setPrivySession(data.session);
-              setScBalance(data.account.scBalance);
               setCcBalance(data.account.ccBalance);
               setDailyClaimed(data.account.dailyClaimed);
               setUserBids(data.bids);
@@ -1124,7 +1149,6 @@ export default function AttentionMarketsApp() {
             const res = await fetch('/api/auth/session', {method: 'DELETE'});
             const data = await res.json();
             if (res.ok && data.ok) {
-              setScBalance(data.account.scBalance);
               setCcBalance(data.account.ccBalance);
               setDailyClaimed(data.account.dailyClaimed);
               setUserBids(data.bids);
@@ -1137,20 +1161,31 @@ export default function AttentionMarketsApp() {
         }}
       />
 
-      {/* Gamified Superfan Leaderboard, Loserboard & Coins/Packs Drawer */}
+      {/* Gamified Superfan Leaderboard, Loserboard & Daily ATTN Drawer */}
       <LeaderboardDrawer
         isOpen={leaderboardOpen}
         activeTab={leaderboardTab}
         onChangeTab={setLeaderboardTab}
         onClose={() => setLeaderboardOpen(false)}
-        scBalance={scBalance}
-        ccBalance={ccBalance}
+        attnBalance={ccBalance}
         dailyClaimed={dailyClaimed}
         privySession={privySession}
         onOpenPrivyLogin={() => setPrivyModalOpen(true)}
         onClaimDailyDrop={handleClaimDailyDrop}
-        onClaimCreatorPack={handleClaimCreatorPack}
-        onSwitchActiveCoin={setActiveCoin}
+        onClaimFreeRefill={handleClaimFreeRefill}
+      />
+
+      {/* Fast Social Post Importer Drawer */}
+      <PullSocialPostModal
+        isOpen={pullPostOpen}
+        onClose={() => setPullPostOpen(false)}
+        onImported={(market) => {
+          setMarkets((prev) =>
+            prev.some((m) => m.id === market.id) ? prev : [market, ...prev]
+          );
+          handleJumpToMarket(market.id);
+          showToast(`Pulled ${market.handle} into feed`);
+        }}
       />
     </div>
   );
