@@ -27,6 +27,7 @@ import {
   formatCoinAmount,
   formatCompactCount,
   formatCountdown,
+  formatMetricProgress,
 } from '@/lib/parimutuel';
 import CommentDrawer from './CommentDrawer';
 import {HostSourceLogo} from './SocialBrandLogo';
@@ -37,10 +38,23 @@ function getCreatorSocialUrl(
 ): string {
   const clean = handle.replace(/^@/, '');
   if (source === 'YouTube Shorts') return `https://www.youtube.com/@${clean}`;
-  if (source === 'IG Reels') return `https://www.instagram.com/${clean}/`;
-  if (source === 'Twitch Clip') return `https://www.twitch.tv/${clean}`;
-  if (source === 'Spotify') {
+  if (source === 'IG Reels' || source === 'Shopify' || source === 'SNKRS') {
+    return `https://www.instagram.com/${clean}/`;
+  }
+  if (source === 'Twitch Clip' || source === 'Live Stream') {
+    return `https://www.twitch.tv/${clean}`;
+  }
+  if (source === 'Spotify' || source === 'Shazam') {
     return `https://open.spotify.com/search/${encodeURIComponent(clean)}`;
+  }
+  if (source === 'Netflix') {
+    return `https://www.netflix.com/search?q=${encodeURIComponent(clean)}`;
+  }
+  if (source === 'Box Office') {
+    return `https://www.imdb.com/find/?q=${encodeURIComponent(clean)}`;
+  }
+  if (source === 'Ticket Drop') {
+    return `https://www.ticketmaster.com/search?q=${encodeURIComponent(clean)}`;
   }
   return `https://www.tiktok.com/@${clean}`;
 }
@@ -194,7 +208,11 @@ export default function PostMarketCard({
           referrerPolicy="no-referrer"
           draggable={false}
           onError={() => setImgFailed(true)}
-          className="object-cover object-center pointer-events-none"
+          className={`object-cover ${
+            market.mediaKey === 'rholdn_reunion_amanda'
+              ? 'object-top'
+              : 'object-center'
+          } pointer-events-none`}
         />
       )}
 
@@ -257,9 +275,12 @@ export default function PostMarketCard({
               <HostSourceLogo source={market.socialSource} />
               <span className="truncate">
                 {market.status === 'SETTLED' ? 'FINAL · ' : ''}
-                {formatCompactCount(market.currentMetricValue)} /{' '}
-                {formatCompactCount(market.targetMetricValue)}{' '}
-                {market.metricLabel}
+                {formatMetricProgress(
+                  market.currentMetricValue,
+                  market.targetMetricValue,
+                  market.metricLabel,
+                  market.metricPrefix
+                )}
               </span>
             </div>
 

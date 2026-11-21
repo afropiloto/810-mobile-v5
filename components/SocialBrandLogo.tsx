@@ -1,11 +1,17 @@
 'use client';
 
 import {
+  AudioLines,
   Chrome,
+  Clapperboard,
   Ghost,
   Instagram,
   Music2,
   Podcast,
+  Radio,
+  ShoppingBag,
+  Ticket,
+  Tv,
   Twitch,
   Youtube,
   Zap,
@@ -69,6 +75,90 @@ export function HostSourceLogo({
         className={`${baseClass} bg-[#1DB954] text-zinc-950`}
       >
         <Podcast className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (source === 'Shopify') {
+    return (
+      <span
+        title="Tracked via Shopify Store"
+        aria-label="Tracked via Shopify Store"
+        className={`${baseClass} bg-[#95BF47] text-zinc-950`}
+      >
+        <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (source === 'Live Stream') {
+    return (
+      <span
+        title="Tracked via Live Stream"
+        aria-label="Tracked via Live Stream"
+        className={`${baseClass} bg-[#9146FF] text-white`}
+      >
+        <Radio className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (source === 'Ticket Drop') {
+    return (
+      <span
+        title="Tracked via Ticket Queue"
+        aria-label="Tracked via Ticket Queue"
+        className={`${baseClass} bg-[#026CDF] text-white`}
+      >
+        <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (source === 'Netflix') {
+    return (
+      <span
+        title="Tracked via Netflix Top 10"
+        aria-label="Tracked via Netflix Top 10"
+        className={`${baseClass} bg-[#E50914] text-white`}
+      >
+        <Tv className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (source === 'Box Office') {
+    return (
+      <span
+        title="Tracked via Box Office"
+        aria-label="Tracked via Box Office"
+        className={`${baseClass} bg-amber-400 text-zinc-950`}
+      >
+        <Clapperboard className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (source === 'Shazam') {
+    return (
+      <span
+        title="Tracked via Shazam Charts"
+        aria-label="Tracked via Shazam Charts"
+        className={`${baseClass} bg-[#0088FF] text-white`}
+      >
+        <AudioLines className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (source === 'SNKRS') {
+    return (
+      <span
+        title="Tracked via SNKRS Drop"
+        aria-label="Tracked via SNKRS Drop"
+        className={`${baseClass} bg-zinc-100 text-zinc-950`}
+      >
+        <Zap className="h-3.5 w-3.5" aria-hidden="true" />
       </span>
     );
   }

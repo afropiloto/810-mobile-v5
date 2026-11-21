@@ -45,6 +45,14 @@ import snoopDoggSidelineImg from '@/src/assets/images/snoop_dogg_sideline_179508
 import alexPereiraUfcImg from '@/src/assets/images/alex_pereira_ufc_1795088164491.jpg';
 import shoheiOhtaniDodgersImg from '@/src/assets/images/shohei_ohtani_dodgers_1795088163637.jpg';
 import internetInvitationalGolfImg from '@/src/assets/images/internet_invitational_golf_1795088593675.jpg';
+import shopifyDropPackingImg from '@/src/assets/images/shopify_drop_packing_1795198345705.jpg';
+import ampMarathonStreamImg from '@/src/assets/images/amp_marathon_stream_1795198345636.jpg';
+import stadiumTicketSelloutImg from '@/src/assets/images/stadium_ticket_sellout_1795198345632.jpg';
+import netflixPremiereNightImg from '@/src/assets/images/netflix_premiere_night_1795198345025.jpg';
+import imaxBoxOfficeOpeningImg from '@/src/assets/images/imax_box_office_opening_1795198345745.jpg';
+import ukStudioShazamSnippetImg from '@/src/assets/images/uk_studio_shazam_snippet_1795198345506.jpg';
+import snkrsShockDropQueueImg from '@/src/assets/images/snkrs_shock_drop_queue_1795198345409.jpg';
+import rholdnReunionAmandaImg from '@/src/assets/images/karen_green_crystal_reunion.jpg';
 
 export const MARKET_MEDIA: Record<string, StaticImageData> = {
   athlete_tunnel: athleteTunnelImg,
@@ -92,4 +100,12 @@ export const MARKET_MEDIA: Record<string, StaticImageData> = {
   alex_pereira_ufc: alexPereiraUfcImg,
   shohei_ohtani_dodgers: shoheiOhtaniDodgersImg,
   internet_invitational_golf: internetInvitationalGolfImg,
+  shopify_drop_packing: shopifyDropPackingImg,
+  amp_marathon_stream: ampMarathonStreamImg,
+  stadium_ticket_sellout: stadiumTicketSelloutImg,
+  netflix_premiere_night: netflixPremiereNightImg,
+  imax_box_office_opening: imaxBoxOfficeOpeningImg,
+  uk_studio_shazam_snippet: ukStudioShazamSnippetImg,
+  snkrs_shock_drop_queue: snkrsShockDropQueueImg,
+  rholdn_reunion_amanda: rholdnReunionAmandaImg,
 };

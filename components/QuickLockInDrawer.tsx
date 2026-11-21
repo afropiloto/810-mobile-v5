@@ -216,14 +216,15 @@ export default function QuickLockInDrawer({
               </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-3.5 space-y-3">
+            <form onSubmit={handleSubmit} noValidate className="mt-3.5 space-y-3">
               {/* Amount Presets + Custom Input */}
               <div className="flex items-center gap-2">
                 <div className="relative flex-1">
                   <input
                     type="number"
+                    inputMode={activeCoin === 'SC' ? 'decimal' : 'numeric'}
                     min="1"
-                    step={activeCoin === 'SC' ? '1' : '500'}
+                    step={activeCoin === 'SC' ? 'any' : '1'}
                     value={stakeInput}
                     onChange={(e) => {
                       setStakeInput(e.target.value);
@@ -262,7 +263,7 @@ export default function QuickLockInDrawer({
                         : 'border-white/10 bg-zinc-900 text-zinc-300 hover:border-white/25'
                     }`}
                   >
-                    +{preset >= 1000 ? `${preset / 1000}K` : preset}
+                    {preset >= 1000 ? `${preset / 1000}K` : preset}
                   </button>
                 ))}
               </div>

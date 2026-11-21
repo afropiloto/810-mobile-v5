@@ -5,38 +5,69 @@ import Link from 'next/link';
 import {
   BellRing,
   Check,
+  CheckCircle2,
   Copy,
   ExternalLink,
   Gift,
   HeartHandshake,
+  Sparkles,
   X,
 } from 'lucide-react';
+import {AnimatePresence, motion} from 'motion/react';
 import type {AttentionMarket} from '@/lib/parimutuel';
 import {formatCoinAmount} from '@/lib/parimutuel';
+import CustomSelect, {type SelectOption} from './CustomSelect';
+
+const DONATION_CAUSES = [
+  'NIL Youth Sports Fund',
+  'Girls Flag Football Foundation',
+  'Community Wellness & Recovery Access',
+  'Independent Creators Microgrant',
+  'Local Youth Athletics & Scholarships',
+];
+
+const CAUSE_OPTIONS: SelectOption[] = DONATION_CAUSES.map((cause) => ({
+  value: cause,
+  label: cause,
+}));
+
+type ClaimTab = 'claim' | 'donate' | 'share';
 
 interface CreatorClaimModalProps {
   market: AttentionMarket | null;
   isOpen: boolean;
   onClose: () => void;
-  onNotifyCreator: (marketId: string) => Promise<void>;
+  onCreatorAction: (
+    marketId: string,
+    action: 'notify' | 'claim' | 'donate',
+    options?: {recipientHandle?: string; donatedCause?: string}
+  ) => Promise<{ok: boolean; error?: string}>;
 }
 
 export default function CreatorClaimModal({
   market,
   isOpen,
   onClose,
-  onNotifyCreator,
+  onCreatorAction,
 }: CreatorClaimModalProps) {
+  const [activeTab, setActiveTab] = useState<ClaimTab>('claim');
+  const [recipientHandle, setRecipientHandle] = useState('');
+  const [selectedCause, setSelectedCause] = useState(DONATION_CAUSES[0]);
+  const [customCause, setCustomCause] = useState('');
   const [copied, setCopied] = useState(false);
-  const [notifying, setNotifying] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorText, setErrorText] = useState<string | null>(null);
 
-  if (!isOpen || !market) return null;
+  if (!market) return null;
 
   const claimPath = `/claim/${market.creatorPool.claimToken}`;
   const fullClaimUrl =
     typeof window !== 'undefined'
       ? `${window.location.origin}${claimPath}`
       : claimPath;
+
+  const effectiveHandle = recipientHandle.trim() || market.handle;
+  const effectiveCause = customCause.trim() || selectedCause;
 
   const handleCopy = () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -46,138 +77,350 @@ export default function CreatorClaimModal({
     setTimeout(() => setCopied(false), 1800);
   };
 
-  const handleNotify = async () => {
-    setNotifying(true);
-    await onNotifyCreator(market.id);
-    setNotifying(false);
+  const runAction = async (action: 'notify' | 'claim' | 'donate') => {
+    setSubmitting(true);
+    setErrorText(null);
+    const res = await onCreatorAction(market.id, action, {
+      recipientHandle: effectiveHandle,
+      donatedCause: effectiveCause,
+    });
+    setSubmitting(false);
+    if (!res.ok) {
+      setErrorText(res.error || 'Could not update creator pool.');
+    }
   };
 
+  const {claimStatus, scAmount, ccAmount, donatedCause, recipientHandle: claimedTo} =
+    market.creatorPool;
+
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Creator pool claim link for ${market.handle}`}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm p-0"
-    >
-      <div className="w-full max-w-[480px] rounded-t-3xl border border-white/10 bg-zinc-950 p-5 sm:p-6 shadow-2xl">
-        <div
-          aria-hidden="true"
-          className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-zinc-700"
-        />
-
-        <div className="flex items-center justify-between border-b border-white/10 pb-4">
-          <div>
-            <h2 className="font-display text-lg font-bold text-zinc-50">
-              Creator Pool Claim Link
-            </h2>
-            <p className="mt-0.5 text-xs text-zinc-400">
-              Notify {market.handle} to claim or donate their pool
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close creator claim modal"
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:text-white cursor-pointer"
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{opacity: 0}}
+          animate={{opacity: 1}}
+          exit={{opacity: 0}}
+          transition={{duration: 0.14}}
+          onClick={onClose}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-[2px] p-0 sm:p-4"
+        >
+          <motion.div
+            initial={{y: '100%'}}
+            animate={{y: 0}}
+            exit={{y: '100%'}}
+            transition={{type: 'spring', damping: 32, stiffness: 380}}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Creator pool for ${market.handle}`}
+            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border-t sm:border border-white/15 bg-zinc-950/95 backdrop-blur-xl px-4 pb-6 pt-2.5 sm:p-5 shadow-2xl"
           >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </div>
+            <div
+              aria-hidden="true"
+              className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-700 sm:hidden"
+            />
 
-        <div className="mt-4 space-y-4">
-          {/* Creator Pool Summary */}
-          <div className="rounded-2xl border border-white/10 bg-zinc-900/70 p-4">
-            <div className="flex items-center justify-between text-xs text-zinc-400">
-              <span>Accrued for {market.handle}</span>
-              <span className="font-semibold text-[#CCFF00]">
-                {market.creatorPool.claimStatus}
-              </span>
-            </div>
-            <div className="mt-2 flex items-baseline gap-3 font-mono tabular-nums">
-              <span className="text-2xl font-bold text-white">
-                {formatCoinAmount(market.creatorPool.scAmount, 'SC')}
-              </span>
-              <span className="text-sm font-semibold text-amber-400">
-                + {formatCoinAmount(market.creatorPool.ccAmount, 'CC')}
-              </span>
-            </div>
-            {market.creatorPool.donatedCause && (
-              <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-zinc-300">
-                <HeartHandshake
-                  className="h-3.5 w-3.5 text-[#CCFF00]"
-                  aria-hidden="true"
-                />
-                <span>Donated to {market.creatorPool.donatedCause}</span>
-              </p>
-            )}
-          </div>
+            {/* Header */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#CCFF00]/15 text-[#CCFF00]">
+                  <Gift className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="font-display text-sm font-bold text-zinc-50 truncate">
+                    {market.creatorName} Pool
+                  </h2>
+                  <p className="text-[11px] text-zinc-400 truncate">
+                    {market.handle} · 5% creator pool
+                  </p>
+                </div>
+              </div>
 
-          {/* Copyable Claim Link */}
-          <div>
-            <span className="block text-xs font-medium text-zinc-400 mb-1.5">
-              Shareable claim link
-            </span>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                readOnly
-                value={fullClaimUrl}
-                aria-label="Creator claim URL"
-                className="min-h-[44px] flex-1 rounded-xl border border-white/15 bg-zinc-900 px-3 font-mono text-xs text-zinc-200 focus:outline-none"
-              />
               <button
                 type="button"
-                onClick={handleCopy}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-xs font-bold text-zinc-100 hover:border-[#CCFF00] cursor-pointer whitespace-nowrap"
+                onClick={onClose}
+                aria-label="Close creator pool drawer"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:text-white cursor-pointer"
               >
-                {copied ? (
-                  <>
-                    <Check
-                      className="h-4 w-4 text-[#CCFF00]"
-                      aria-hidden="true"
-                    />
-                    <span>Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4" aria-hidden="true" />
-                    <span>Copy</span>
-                  </>
-                )}
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-          </div>
 
-          {/* Actions: Notify Creator + Open Claim Page */}
-          <div className="grid grid-cols-2 gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={handleNotify}
-              disabled={market.creatorPool.notified || notifying}
-              className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-zinc-900 px-3 text-xs font-bold text-zinc-100 hover:border-[#CCFF00] disabled:opacity-60 cursor-pointer"
-            >
-              <BellRing className="h-4 w-4 text-[#CCFF00]" aria-hidden="true" />
-              <span>
-                {market.creatorPool.notified
-                  ? 'Notified'
-                  : notifying
-                    ? 'Sending...'
-                    : 'Notify Creator'}
-              </span>
-            </button>
+            {/* Pool Balance Banner */}
+            <div className="mt-3.5 rounded-2xl border border-[#CCFF00]/25 bg-zinc-900/70 px-4 py-3">
+              <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                <span>Accrued Pool</span>
+                <span
+                  className={`font-mono font-bold ${
+                    claimStatus === 'UNCLAIMED'
+                      ? 'text-[#CCFF00]'
+                      : claimStatus === 'DONATED'
+                        ? 'text-pink-400'
+                        : 'text-emerald-400'
+                  }`}
+                >
+                  {claimStatus}
+                </span>
+              </div>
+              <div className="mt-1 flex flex-wrap items-baseline gap-2.5 font-mono tabular-nums">
+                <span className="text-xl font-bold text-white">
+                  {formatCoinAmount(scAmount, 'SC')}
+                </span>
+                <span className="text-sm font-semibold text-amber-400">
+                  + {formatCoinAmount(ccAmount, 'CC')}
+                </span>
+              </div>
+            </div>
 
-            <Link
-              href={claimPath}
-              onClick={onClose}
-              className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#CCFF00] px-3 text-xs font-bold text-zinc-950 hover:bg-[#D9FF33] transition-colors whitespace-nowrap"
-            >
-              <Gift className="h-4 w-4" aria-hidden="true" />
-              <span>Open Claim Link</span>
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-        </div>
-      </div>
-    </div>
+            {/* Already Claimed / Donated State */}
+            {claimStatus !== 'UNCLAIMED' ? (
+              <div className="mt-3.5 space-y-3">
+                <div className="rounded-2xl border border-[#CCFF00]/35 bg-[#CCFF00]/10 p-4 space-y-1.5">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#CCFF00]">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      {claimStatus === 'CLAIMED'
+                        ? `Claimed by ${claimedTo || market.handle}`
+                        : `Donated to ${donatedCause}`}
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-300">
+                    {claimStatus === 'CLAIMED'
+                      ? 'Creator pool rewards have been credited to the verified 810 account.'
+                      : '100% of this creator pool has been directed to the selected community cause.'}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-xs font-bold text-zinc-100 hover:border-[#CCFF00] cursor-pointer"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="h-4 w-4 text-[#CCFF00]" aria-hidden="true" />
+                      <span>Copied Receipt Link</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4" aria-hidden="true" />
+                      <span>Copy Creator Receipt Link</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            ) : (
+              <>
+                {/* Segmented Action Tabs: Claim | Donate | Link & Notify */}
+                <div className="mt-3.5 grid grid-cols-3 gap-1 rounded-xl bg-zinc-900 p-1 border border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('claim');
+                      setErrorText(null);
+                    }}
+                    className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-colors cursor-pointer ${
+                      activeTab === 'claim'
+                        ? 'bg-[#CCFF00] text-zinc-950'
+                        : 'text-zinc-400 hover:text-zinc-100'
+                    }`}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Claim</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('donate');
+                      setErrorText(null);
+                    }}
+                    className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-colors cursor-pointer ${
+                      activeTab === 'donate'
+                        ? 'bg-[#FF2E93] text-zinc-950'
+                        : 'text-zinc-400 hover:text-zinc-100'
+                    }`}
+                  >
+                    <HeartHandshake className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Donate</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('share');
+                      setErrorText(null);
+                    }}
+                    className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-colors cursor-pointer ${
+                      activeTab === 'share'
+                        ? 'bg-zinc-100 text-zinc-950'
+                        : 'text-zinc-400 hover:text-zinc-100'
+                    }`}
+                  >
+                    <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Notify</span>
+                  </button>
+                </div>
+
+                {/* Tab 1: Claim Directly to Creator Handle */}
+                {activeTab === 'claim' && (
+                  <div className="mt-3.5 space-y-3">
+                    <div>
+                      <label
+                        htmlFor="modal-claim-handle"
+                        className="block text-[11px] font-medium text-zinc-400 mb-1"
+                      >
+                        Creator social handle
+                      </label>
+                      <input
+                        id="modal-claim-handle"
+                        type="text"
+                        value={recipientHandle}
+                        onChange={(e) => setRecipientHandle(e.target.value)}
+                        placeholder={market.handle}
+                        className="min-h-[42px] w-full rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void runAction('claim')}
+                      className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#CCFF00] px-4 text-sm font-bold text-zinc-950 hover:bg-[#D9FF33] active:scale-[0.98] disabled:opacity-50 transition-all cursor-pointer"
+                    >
+                      <Sparkles className="h-4 w-4" aria-hidden="true" />
+                      <span>
+                        {submitting
+                          ? 'Claiming Pool...'
+                          : `Claim Pool as ${effectiveHandle}`}
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                {/* Tab 2: Donate Pool to Cause */}
+                {activeTab === 'donate' && (
+                  <div className="mt-3.5 space-y-3">
+                    <div>
+                      <span className="block text-[11px] font-medium text-zinc-400 mb-1">
+                        Select cause or foundation
+                      </span>
+                      <CustomSelect
+                        ariaLabel="Select donation cause"
+                        value={selectedCause}
+                        options={CAUSE_OPTIONS}
+                        onChange={(val) => {
+                          setSelectedCause(val);
+                          setCustomCause('');
+                        }}
+                        size="md"
+                        fullWidth
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="modal-custom-cause"
+                        className="block text-[11px] font-medium text-zinc-400 mb-1"
+                      >
+                        Or enter custom charity / community fund (optional)
+                      </label>
+                      <input
+                        id="modal-custom-cause"
+                        type="text"
+                        value={customCause}
+                        onChange={(e) => setCustomCause(e.target.value)}
+                        placeholder="e.g. Local Youth Track Club"
+                        className="min-h-[40px] w-full rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#FF2E93] focus:outline-none"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void runAction('donate')}
+                      className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF2E93] px-4 text-sm font-bold text-zinc-950 hover:bg-[#FF5CA8] active:scale-[0.98] disabled:opacity-50 transition-all cursor-pointer"
+                    >
+                      <HeartHandshake className="h-4 w-4" aria-hidden="true" />
+                      <span className="truncate">
+                        {submitting
+                          ? 'Donating Pool...'
+                          : `Donate to ${effectiveCause}`}
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                {/* Tab 3: Copy Link & Notify Creator */}
+                {activeTab === 'share' && (
+                  <div className="mt-3.5 space-y-3">
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        readOnly
+                        value={fullClaimUrl}
+                        aria-label="Creator claim URL"
+                        className="min-h-[42px] flex-1 rounded-xl border border-white/15 bg-zinc-900 px-3 font-mono text-xs text-zinc-200 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleCopy}
+                        className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-xs font-bold text-zinc-100 hover:border-[#CCFF00] cursor-pointer whitespace-nowrap"
+                      >
+                        {copied ? (
+                          <>
+                            <Check
+                              className="h-4 w-4 text-[#CCFF00]"
+                              aria-hidden="true"
+                            />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-4 w-4" aria-hidden="true" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={market.creatorPool.notified || submitting}
+                        onClick={() => void runAction('notify')}
+                        className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#CCFF00] px-3 text-xs font-bold text-zinc-950 hover:bg-[#D9FF33] disabled:opacity-50 cursor-pointer"
+                      >
+                        <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {market.creatorPool.notified
+                            ? 'Notified'
+                            : 'Ping Creator'}
+                        </span>
+                      </button>
+
+                      <Link
+                        href={claimPath}
+                        onClick={onClose}
+                        className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-zinc-900 px-3 text-xs font-bold text-zinc-100 hover:border-white/30 whitespace-nowrap"
+                      >
+                        <span>Full Page</span>
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </div>
+                )}
+
+                {errorText && (
+                  <p className="mt-2.5 text-xs font-medium text-[#EF4444]">
+                    {errorText}
+                  </p>
+                )}
+              </>
+            )}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

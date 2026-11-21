@@ -7,6 +7,7 @@ import {AnimatePresence, motion} from 'motion/react';
 export interface SelectOption<T extends string = string> {
   value: T;
   label: string;
+  shortLabel?: string;
 }
 
 interface CustomSelectProps<T extends string = string> {
@@ -16,10 +17,11 @@ interface CustomSelectProps<T extends string = string> {
   ariaLabel: string;
   leadingIcon?: React.ReactNode;
   prefix?: string;
-  size?: 'compact' | 'md' | 'lg';
+  size?: 'compact' | 'header' | 'md' | 'lg';
   accent?: 'subtle' | 'lime';
   align?: 'left' | 'right';
   fullWidth?: boolean;
+  iconOnly?: boolean;
   id?: string;
 }
 
@@ -34,6 +36,7 @@ export default function CustomSelect<T extends string = string>({
   accent = 'subtle',
   align = 'left',
   fullWidth = false,
+  iconOnly = false,
   id,
 }: CustomSelectProps<T>) {
   const [open, setOpen] = useState(false);
@@ -66,12 +69,15 @@ export default function CustomSelect<T extends string = string>({
     };
   }, [open]);
 
-  const sizeClasses =
-    size === 'lg'
+  const sizeClasses = iconOnly
+    ? 'min-h-[36px] min-w-[36px] rounded-lg px-2 justify-center'
+    : size === 'lg'
       ? 'min-h-[44px] rounded-xl px-3.5 text-sm'
       : size === 'md'
         ? 'min-h-[40px] rounded-xl px-3 text-xs'
-        : 'min-h-[30px] rounded-xl px-2.5 text-xs';
+        : size === 'header'
+          ? 'min-h-[36px] rounded-lg px-2 text-[11px]'
+          : 'min-h-[30px] rounded-xl px-2.5 text-xs';
 
   const toneClasses =
     accent === 'lime'
@@ -82,6 +88,11 @@ export default function CustomSelect<T extends string = string>({
         ? 'border-[#CCFF00]/70 bg-zinc-900 text-zinc-50'
         : 'border-white/15 bg-zinc-900 text-zinc-100 hover:border-white/30';
 
+  const triggerLabel =
+    size === 'header' && selectedOption?.shortLabel
+      ? selectedOption.shortLabel
+      : selectedOption?.label;
+
   return (
     <div
       ref={rootRef}
@@ -90,34 +101,47 @@ export default function CustomSelect<T extends string = string>({
       <button
         id={id}
         type="button"
-        aria-label={ariaLabel}
+        aria-label={
+          iconOnly ? `${ariaLabel}: ${selectedOption?.label}` : ariaLabel
+        }
+        title={iconOnly ? `${ariaLabel}: ${selectedOption?.label}` : undefined}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listboxId}
         onClick={() => setOpen((prev) => !prev)}
-        className={`flex items-center justify-between gap-2 border font-semibold whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] ${
+        className={`flex items-center ${
+          iconOnly ? 'justify-center' : 'justify-between gap-1.5'
+        } border font-semibold whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] ${
           fullWidth ? 'w-full' : ''
         } ${sizeClasses} ${toneClasses}`}
       >
-        <span className="flex items-center gap-1.5 min-w-0">
-          {leadingIcon && <span className="shrink-0">{leadingIcon}</span>}
-          <span className="truncate">
-            {prefix ? (
-              <>
-                <span className="text-zinc-400 font-medium">{prefix} </span>
-                <span>{selectedOption?.label}</span>
-              </>
-            ) : (
-              selectedOption?.label
-            )}
+        {iconOnly ? (
+          <span className="shrink-0 flex items-center justify-center">
+            {leadingIcon}
           </span>
-        </span>
-        <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
-            accent === 'lime' ? 'text-[#CCFF00]' : 'text-zinc-400'
-          } ${open ? 'rotate-180' : ''}`}
-          aria-hidden="true"
-        />
+        ) : (
+          <>
+            <span className="flex items-center gap-1 min-w-0">
+              {leadingIcon && <span className="shrink-0">{leadingIcon}</span>}
+              <span className="truncate">
+                {prefix ? (
+                  <>
+                    <span className="text-zinc-400 font-medium">{prefix} </span>
+                    <span>{triggerLabel}</span>
+                  </>
+                ) : (
+                  triggerLabel
+                )}
+              </span>
+            </span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
+                accent === 'lime' ? 'text-[#CCFF00]' : 'text-zinc-400'
+              } ${open ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
+          </>
+        )}
       </button>
 
       <AnimatePresence>
