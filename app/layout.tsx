@@ -33,7 +33,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL('https://swipe.810.one'),
   manifest: '/manifest.webmanifest',
-  title: '810 - Culture Attention Markets',
+  title: '810 - Predict what goes viral',
   description:
     'Social attention markets for the creator economy and AI.',
   appleWebApp: {
@@ -46,16 +46,16 @@ export const metadata: Metadata = {
     apple: '/apple-touch-icon.png',
   },
   openGraph: {
-    title: '810 - Culture Attention Markets',
+    title: '810 - Predict what goes viral',
     description:
       'Social attention markets for the creator economy and AI.',
     type: 'website',
-    images: [{url: '/og.jpg', width: 1200, height: 630, alt: '810 — The Attention Markets'}],
+    images: [{url: '/og.jpg', width: 1200, height: 630, alt: '810 — The market for internet culture'}],
   },
   twitter: {
     card: 'summary_large_image',
     images: ['/og.jpg'],
-    title: '810 - Culture Attention Markets',
+    title: '810 - Predict what goes viral',
     description:
       'Social attention markets for the creator economy and AI.',
   },
