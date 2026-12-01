@@ -1,12 +1,19 @@
 import {withLive} from '@/lib/live/route';
 import {NextRequest, NextResponse} from 'next/server';
-import {processServerAmoe, SESSION_COOKIE_NAME} from '@/lib/server-store';
+import {processDailyAttnAction} from '@/lib/server-store';
+import {getVerifiedPlayerId, isSameOriginPost} from '@/lib/session-auth';
 
 async function POSTHandler(req: NextRequest) {
+  if (!isSameOriginPost(req)) {
+    return NextResponse.json(
+      {ok: false, error: 'Invalid request origin.'},
+      {status: 403}
+    );
+  }
   try {
     const body = await req.json();
     const playerId =
-      req.cookies.get(SESSION_COOKIE_NAME)?.value ||
+      getVerifiedPlayerId(req) ||
       (typeof body.playerId === 'string' ? body.playerId : undefined);
     const type = body.type as 'daily' | 'refill';
     if (type !== 'daily' && type !== 'refill') {
@@ -16,7 +23,7 @@ async function POSTHandler(req: NextRequest) {
       );
     }
 
-    const result = processServerAmoe({
+    const result = processDailyAttnAction({
       playerId,
       type,
     });

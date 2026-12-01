@@ -174,7 +174,7 @@ export default function ShareMarketModal({
               mass: 0.75,
             }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-[390px] rounded-t-[26px] sm:rounded-[26px] border-t sm:border border-white/15 bg-zinc-950/95 backdrop-blur-2xl px-4 pt-2.5 pb-[max(1.1rem,env(safe-area-inset-bottom))] shadow-[0_-12px_40px_rgba(0,0,0,0.65)]"
+            className="w-full sm:max-w-[390px] rounded-t-[26px] sm:rounded-[26px] border-t sm:border border-[#F7DBB0]/15 bg-[#09090B]/95 backdrop-blur-2xl px-4 pt-2.5 pb-[max(1.1rem,env(safe-area-inset-bottom))] shadow-[0_-12px_40px_rgba(0,0,0,0.65)]"
           >
             {/* Grabber */}
             <div
@@ -185,7 +185,7 @@ export default function ShareMarketModal({
             {/* Compact Header */}
             <div className="flex items-center justify-between gap-2 pb-3">
               <div className="min-w-0 flex items-center gap-2">
-                <span className="font-display text-sm font-bold text-zinc-50">
+                <span className="font-display text-sm font-bold text-[#FAF4EA]">
                   Share
                 </span>
                 <span className="text-xs font-medium text-zinc-400 truncate">
@@ -196,7 +196,7 @@ export default function ShareMarketModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close share sheet"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 active:scale-90 transition-all cursor-pointer"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#100F12] text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 active:scale-90 transition-all cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -214,8 +214,8 @@ export default function ShareMarketModal({
                 <span
                   className={`flex h-12 w-12 items-center justify-center rounded-full transition-transform duration-150 group-active:scale-90 ${
                     copiedId === 'copy'
-                      ? 'bg-[#CCFF00] text-zinc-950'
-                      : 'bg-zinc-900 text-zinc-100 ring-1 ring-white/15 group-hover:ring-[#CCFF00]/60'
+                      ? 'bg-[#FEC70A] text-black'
+                      : 'bg-[#100F12] text-[#FAF4EA] ring-1 ring-white/15 group-hover:ring-[#FEC70A]/65'
                   }`}
                 >
                   {copiedId === 'copy' ? (
@@ -269,7 +269,7 @@ export default function ShareMarketModal({
                 onClick={handleNativeShare}
                 className="group flex w-[58px] shrink-0 flex-col items-center gap-1.5 text-center cursor-pointer"
               >
-                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-zinc-900 text-[#CCFF00] ring-1 ring-white/15 transition-transform duration-150 group-hover:ring-[#CCFF00]/60 group-active:scale-90">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#100F12] text-[#FEC70A] ring-1 ring-white/15 transition-transform duration-150 group-hover:ring-[#FEC70A]/65 group-active:scale-90">
                   <Share2 className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <span className="text-[11px] font-medium text-zinc-300 leading-none">

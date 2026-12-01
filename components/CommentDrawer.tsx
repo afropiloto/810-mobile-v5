@@ -191,9 +191,9 @@ export default function CommentDrawer({
           <div className="flex flex-col overflow-hidden rounded-2xl bg-gradient-to-t from-zinc-950/55 via-zinc-950/20 to-transparent backdrop-blur-[1.5px]">
             {/* Compact Header */}
             <div className="flex items-center justify-between gap-2 px-2.5 pt-1.5 pb-0.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-zinc-100 [text-shadow:0_1px_4px_rgba(0,0,0,0.95)]">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-[#FAF4EA] [text-shadow:0_1px_4px_rgba(0,0,0,0.95)]">
                 <MessageCircle
-                  className="h-3.5 w-3.5 text-[#CCFF00]"
+                  className="h-3.5 w-3.5 text-[#FEC70A]"
                   aria-hidden="true"
                 />
                 <span>Comments</span>
@@ -211,7 +211,7 @@ export default function CommentDrawer({
                       animate={{scale: 1, opacity: 1}}
                       exit={{scale: 0.8, opacity: 0}}
                       transition={{duration: 0.1}}
-                      className="rounded-lg bg-zinc-950/60 px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#CCFF00] backdrop-blur-sm"
+                      className="rounded-lg bg-black/65 px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#FEC70A] backdrop-blur-sm"
                     >
                       {combo.emoji} ×{combo.count}
                     </motion.span>
@@ -222,7 +222,7 @@ export default function CommentDrawer({
                   type="button"
                   onClick={onClose}
                   aria-label="Close comments"
-                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-950/35 text-zinc-200 hover:bg-zinc-950/70 hover:text-white cursor-pointer"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-black/40 text-zinc-200 hover:bg-black/75 hover:text-white cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -239,14 +239,14 @@ export default function CommentDrawer({
                 market.comments.map((comment) => (
                   <div
                     key={comment.id}
-                    className="leading-snug text-zinc-50 break-words [text-shadow:0_1px_4px_rgba(0,0,0,0.95)]"
+                    className="leading-snug text-[#FAF4EA] break-words [text-shadow:0_1px_4px_rgba(0,0,0,0.95)]"
                   >
                     {comment.stance && (
                       <span
                         className={`mr-1.5 inline-block rounded px-1 py-0.5 font-mono text-[9px] font-bold leading-none align-middle ${
                           comment.stance === 'YES'
-                            ? 'bg-[#CCFF00]/25 text-[#CCFF00]'
-                            : 'bg-[#FF2E93]/25 text-[#FF2E93]'
+                            ? 'bg-[#FEC70A]/25 text-[#FEC70A]'
+                            : 'bg-[#FF3D96]/25 text-[#FF4BA2]'
                         }`}
                       >
                         {comment.stance}
@@ -255,15 +255,15 @@ export default function CommentDrawer({
                     <span
                       className={`mr-1 font-bold ${
                         comment.stance === 'YES'
-                          ? 'text-[#CCFF00]'
+                          ? 'text-[#FEC70A]'
                           : comment.stance === 'NO'
-                            ? 'text-[#FF2E93]'
+                            ? 'text-[#FF4BA2]'
                             : 'text-zinc-200'
                       }`}
                     >
                       {comment.handle}
                     </span>
-                    <span className="text-zinc-50">{comment.text}</span>
+                    <span className="text-[#FAF4EA]">{comment.text}</span>
                   </div>
                 ))
               )}
@@ -284,7 +284,7 @@ export default function CommentDrawer({
                   onPointerUp={stopBarrage}
                   onPointerLeave={stopBarrage}
                   onPointerCancel={stopBarrage}
-                  className="flex h-8 min-w-[34px] flex-1 items-center justify-center rounded-lg bg-zinc-950/30 text-base hover:bg-zinc-950/55 active:scale-125 transition-transform select-none cursor-pointer touch-none"
+                  className="flex h-8 min-w-[34px] flex-1 items-center justify-center rounded-lg bg-black/35 text-base hover:bg-black/60 active:scale-125 transition-transform select-none cursor-pointer touch-none"
                 >
                   <span>{item.emoji}</span>
                 </button>
@@ -294,7 +294,7 @@ export default function CommentDrawer({
             {/* Instant Single-Row Composer */}
             <form
               onSubmit={handleSubmit}
-              className="flex items-center gap-1.5 border-t border-white/10 bg-zinc-950/40 p-1.5 backdrop-blur-md"
+              className="flex items-center gap-1.5 border-t border-white/10 bg-black/45 p-1.5 backdrop-blur-md"
             >
               <div className="flex items-center gap-1 shrink-0">
                 <button
@@ -302,8 +302,8 @@ export default function CommentDrawer({
                   onClick={() => setStance(stance === 'NO' ? undefined : 'NO')}
                   className={`h-8 max-w-[54px] truncate rounded-lg px-2 text-[10px] font-bold transition-colors cursor-pointer ${
                     stance === 'NO'
-                      ? 'bg-[#FF2E93] text-zinc-950'
-                      : 'bg-zinc-950/55 text-zinc-300 border border-white/10'
+                      ? 'bg-[#FF3D96] text-black'
+                      : 'bg-black/55 text-zinc-300 border border-white/10'
                   }`}
                 >
                   {noLabel}
@@ -315,8 +315,8 @@ export default function CommentDrawer({
                   }
                   className={`h-8 max-w-[54px] truncate rounded-lg px-2 text-[10px] font-bold transition-colors cursor-pointer ${
                     stance === 'YES'
-                      ? 'bg-[#CCFF00] text-zinc-950'
-                      : 'bg-zinc-950/55 text-zinc-300 border border-white/10'
+                      ? 'bg-[#FEC70A] text-black'
+                      : 'bg-black/55 text-zinc-300 border border-white/10'
                   }`}
                 >
                   {yesLabel}
@@ -330,14 +330,14 @@ export default function CommentDrawer({
                 onChange={(e) => setCommentText(e.target.value)}
                 placeholder="Drop a take..."
                 enterKeyHint="send"
-                className="h-8 min-w-0 flex-1 rounded-lg border border-white/15 bg-zinc-950/45 px-2.5 text-xs text-zinc-50 placeholder:text-zinc-400 focus:border-[#CCFF00] focus:outline-none"
+                className="h-8 min-w-0 flex-1 rounded-lg border border-white/15 bg-black/50 px-2.5 text-xs text-[#FAF4EA] placeholder:text-zinc-400 focus:border-[#FEC70A] focus:outline-none"
               />
 
               <button
                 type="submit"
                 disabled={!commentText.trim()}
                 aria-label="Send comment"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#CCFF00] text-zinc-950 hover:bg-[#D9FF33] disabled:opacity-40 cursor-pointer"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FEC70A] text-black hover:bg-[#FFD646] disabled:opacity-40 cursor-pointer"
               >
                 <Send className="h-3.5 w-3.5" aria-hidden="true" />
               </button>

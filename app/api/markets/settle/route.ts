@@ -1,22 +1,25 @@
 import {withLive} from '@/lib/live/route';
 import {NextRequest, NextResponse} from 'next/server';
 import type {BidSide} from '@/lib/parimutuel';
-import {SESSION_COOKIE_NAME, settleServerMarket} from '@/lib/server-store';
-
-// Manual settlement is an operator action: markets settle automatically at close.
-function isAuthorized(req: NextRequest): boolean {
-  const key = process.env.ADMIN_API_KEY;
-  return Boolean(key) && req.headers.get('x-admin-key') === key;
-}
+import {settleServerMarket} from '@/lib/server-store';
+import {getVerifiedPlayerId, isSameOriginPost} from '@/lib/session-auth';
 
 async function POSTHandler(req: NextRequest) {
-  if (!isAuthorized(req)) {
+  // Manual settlement is an operator action: markets settle automatically at close.
+  const adminKey = process.env.ADMIN_API_KEY;
+  if (!adminKey || req.headers.get('x-admin-key') !== adminKey) {
     return NextResponse.json({ok: false, error: 'Unauthorized'}, {status: 401});
+  }
+  if (!isSameOriginPost(req)) {
+    return NextResponse.json(
+      {ok: false, error: 'Invalid request origin.'},
+      {status: 403}
+    );
   }
   try {
     const body = await req.json();
     const playerId =
-      req.cookies.get(SESSION_COOKIE_NAME)?.value ||
+      getVerifiedPlayerId(req) ||
       (typeof body.playerId === 'string' ? body.playerId : undefined);
     const marketId = String(body.marketId || '');
     const winningSide = body.winningSide as BidSide;

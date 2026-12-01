@@ -1,11 +1,11 @@
 import type {Metadata, Viewport} from 'next';
-import {Bricolage_Grotesque, DM_Sans, JetBrains_Mono} from 'next/font/google';
+import {Archivo, DM_Sans, JetBrains_Mono} from 'next/font/google';
 import './globals.css';
 import RegisterSW from '@/components/RegisterSW';
 
-const bricolage = Bricolage_Grotesque({
+const archivo = Archivo({
   subsets: ['latin'],
-  weight: ['600', '700'],
+  weight: ['600', '700', '800'],
   variable: '--font-display',
 });
 
@@ -27,17 +27,24 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: 'cover',
-  themeColor: '#09090b',
+  themeColor: '#000000',
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://swipe.810.one'),
   manifest: '/manifest.webmanifest',
-  appleWebApp: {capable: true, title: '810', statusBarStyle: 'black-translucent'},
-  icons: {apple: '/icons/180.png'},
   title: '810 - Culture Attention Markets',
   description:
     'Social attention markets for the creator economy and AI.',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: '810',
+  },
+  icons: {
+    icon: '/icon.svg',
+    apple: '/apple-touch-icon.png',
+  },
   openGraph: {
     title: '810 - Culture Attention Markets',
     description:
@@ -58,11 +65,11 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
     <html
       lang="en"
-      className={`${bricolage.variable} ${dmSans.variable} ${jetbrainsMono.variable} dark`}
+      className={`${archivo.variable} ${dmSans.variable} ${jetbrainsMono.variable} dark`}
     >
       <body
         suppressHydrationWarning
-        className="bg-zinc-950 text-zinc-50 font-sans antialiased selection:bg-[#CCFF00] selection:text-zinc-950 overflow-x-hidden"
+        className="bg-black text-[#FAF4EA] font-sans antialiased selection:bg-[#FEC70A] selection:text-black overflow-x-hidden"
       >
         {children}
         <RegisterSW />

@@ -27,11 +27,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
       rightLabel: 'Logan Paul',
     },
     pools: {
-      SC: {yes: 4820, no: 4190},
       CC: {yes: 1620000, no: 1410000},
     },
     creatorPool: {
-      scAmount: 450.5,
       ccAmount: 151500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-rivals-paul-810',
@@ -68,10 +66,11 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     subCategory: 'Creators',
     isOffTheClock: false,
     socialSource: 'IG Reels',
+    sourcePostUrl: 'https://www.instagram.com/p/Dd-UOeUC6rl/',
     question:
       '810 Viral Rivals: Bulin 47 vs Kevin Wai — whose Madrid “Dame Hombro” street clip gets more 24h likes?',
     resolutionCriteria:
-      'Head-to-head campaign settles right (Kevin Wai) if Kevin Wai’s POV street clip beats @bulin47oficial on 24h Reels likes; otherwise left (Bulin 47) wins.',
+      'Head-to-head campaign settles right (Kevin Wai) if Kevin Wai’s POV street clip beats @bulin47_oficial on 24h Reels likes; otherwise left (Bulin 47) wins.',
     metricLabel: 'Likes',
     currentMetricValue: 1920000,
     targetMetricValue: 2500000,
@@ -79,17 +78,16 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     status: 'LIVE',
     likesCount: 1920000,
     mediaKey: 'rival_creator_duel',
+    videoUrl: '/assets/bulin47_kevinwai_ig.mp4',
     fallbackGradient: 'from-rose-950 via-zinc-900 to-black',
     rivalsMatchup: {
       leftLabel: 'Bulin 47',
       rightLabel: 'Kevin Wai',
     },
     pools: {
-      SC: {yes: 3340, no: 2980},
       CC: {yes: 1120000, no: 990000},
     },
     creatorPool: {
-      scAmount: 316,
       ccAmount: 105500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-rivals-builn-810',
@@ -135,11 +133,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
       rightLabel: 'Ronaldo',
     },
     pools: {
-      SC: {yes: 6240, no: 5890},
       CC: {yes: 2150000, no: 2020000},
     },
     creatorPool: {
-      scAmount: 606.5,
       ccAmount: 208500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-rivals-goat-810',
@@ -167,6 +163,247 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     ],
   },
   {
+    id: 'mkt-whoop-rival-f1-duel',
+    handle: '@f1',
+    creatorName: 'Verstappen vs Norris · WHOOP Bio',
+    creatorRole: '810 WHOOP Rivals · Q3 Qualifying',
+    category: 'Viral Rivals',
+    subCategory: 'Athletes',
+    isOffTheClock: false,
+    socialSource: 'WHOOP Live',
+    question:
+      '810 WHOOP Rivals: Verstappen vs Norris — who spikes the higher Peak BPM on Q3’s final flying lap?',
+    resolutionCriteria:
+      'Settles right (Norris) if Lando Norris records a higher peak WHOOP heart rate (BPM) during Q3 Sector 2–3 than Max Verstappen; otherwise left (Verstappen) wins.',
+    metricLabel: 'BPM',
+    currentMetricValue: 184,
+    targetMetricValue: 192,
+    closesInSeconds: 13800,
+    status: 'LIVE',
+    likesCount: 2840000,
+    mediaKey: 'whoop_f1_rivals',
+    fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
+    rivalsMatchup: {
+      leftLabel: 'Verstappen',
+      rightLabel: 'Norris',
+    },
+    vitalsTelemetry: {
+      sourceLabel: 'WHOOP API · Qualifying Duel',
+      bpm: 184,
+      strain: 17.1,
+      recoveryPct: 88,
+      hrvMs: 79,
+      extraMetric: {
+        label: 'Cockpit',
+        value: '52°C',
+      },
+      rivalComparison: {
+        leftName: 'Verstappen',
+        leftBpm: 179,
+        leftStrain: 16.4,
+        leftRecoveryPct: 92,
+        rightName: 'Norris',
+        rightBpm: 184,
+        rightStrain: 17.1,
+        rightRecoveryPct: 88,
+      },
+    },
+    pools: {
+      CC: {yes: 1480000, no: 1390000},
+    },
+    creatorPool: {
+      ccAmount: 143500,
+      claimStatus: 'UNCLAIMED',
+      claimToken: 'claim-whoop-f1-rivals-810',
+      notified: false,
+    },
+    recentActivity: [
+      {id: 'wfr1', handle: '@paddock.bio', side: 'YES', amount: 25000, coin: 'CC', timeAgo: '5s'},
+      {id: 'wfr2', handle: '@apex.telemetry', side: 'NO', amount: 15000, coin: 'CC', timeAgo: '18s'},
+    ],
+    comments: [
+      {
+        id: 'cwfr1',
+        handle: '@paddock.bio',
+        text: 'Norris is already touching 184 BPM in Sector 1 under the floodlights.',
+        stance: 'YES',
+        timeAgo: '1m',
+      },
+      {
+        id: 'cwfr2',
+        handle: '@apex.telemetry',
+        text: 'Verstappen stays ice cold at 179 unless he catches traffic on out-lap.',
+        stance: 'NO',
+        timeAgo: '3m',
+      },
+    ],
+  },
+  {
+    id: 'mkt-whoop-f1-cockpit',
+    handle: '@lewishamilton.44',
+    creatorName: 'Lewis Hamilton · WHOOP Bio',
+    creatorRole: 'Formula 1 · Live Cockpit Telemetry',
+    category: 'Athletes',
+    subCategory: 'Events',
+    isOffTheClock: false,
+    socialSource: 'WHOOP Live',
+    question:
+      'WHOOP Live · F1 Cockpit: Will Lewis Hamilton spike past 186 BPM during Lap 1 chaos & safety car restart?',
+    resolutionCriteria:
+      'Settles YES if official WHOOP broadcast athlete telemetry records >= 186 BPM during the opening 5 laps or any safety car restart.',
+    metricLabel: 'BPM',
+    currentMetricValue: 176,
+    targetMetricValue: 186,
+    closesInSeconds: 16400,
+    status: 'LIVE',
+    likesCount: 2310000,
+    mediaKey: 'whoop_f1_cockpit',
+    fallbackGradient: 'from-lime-950 via-zinc-900 to-black',
+    vitalsTelemetry: {
+      sourceLabel: 'WHOOP 4.0 · F1 Bio',
+      bpm: 176,
+      strain: 16.8,
+      recoveryPct: 94,
+      hrvMs: 86,
+      extraMetric: {
+        label: 'Peak Load',
+        value: '5.1G',
+      },
+    },
+    pools: {
+      CC: {yes: 1320000, no: 690000},
+    },
+    creatorPool: {
+      ccAmount: 100500,
+      claimStatus: 'UNCLAIMED',
+      claimToken: 'claim-whoop-f1-cockpit-810',
+      notified: false,
+    },
+    recentActivity: [
+      {id: 'wfc1', handle: '@silverstone.44', side: 'YES', amount: 20000, coin: 'CC', timeAgo: '6s'},
+      {id: 'wfc2', handle: '@pitwall.data', side: 'NO', amount: 10000, coin: 'CC', timeAgo: '26s'},
+    ],
+    comments: [
+      {
+        id: 'cwfc1',
+        handle: '@silverstone.44',
+        text: '94% green recovery pre-race means he’s pushing flat out into Turn 1.',
+        stance: 'YES',
+        timeAgo: '2m',
+      },
+    ],
+  },
+  {
+    id: 'mkt-whoop-ant-event',
+    handle: '@anthonyedwards.ant',
+    creatorName: 'Anthony Edwards · WHOOP Bio',
+    creatorRole: 'Athletes · Live Court Strain',
+    category: 'Athletes',
+    subCategory: 'Off The Clock',
+    isOffTheClock: false,
+    socialSource: 'WHOOP Live',
+    question:
+      'WHOOP Live · Ant-Man Event: Will Anthony Edwards cross 19.4 Match Strain in tonight’s 4th-quarter duel?',
+    resolutionCriteria:
+      'Settles YES if Anthony Edwards’ synced WHOOP session reaches 19.4+ Day Strain before the final buzzer.',
+    metricLabel: 'Strain',
+    currentMetricValue: 17.9,
+    targetMetricValue: 19.4,
+    closesInSeconds: 11200,
+    status: 'LIVE',
+    likesCount: 2680000,
+    mediaKey: 'whoop_ant_arena',
+    fallbackGradient: 'from-cyan-950 via-zinc-900 to-black',
+    vitalsTelemetry: {
+      sourceLabel: 'WHOOP 4.0 · Court Bio',
+      bpm: 172,
+      strain: 17.9,
+      recoveryPct: 91,
+      hrvMs: 96,
+      extraMetric: {
+        label: 'Burn',
+        value: '2,840 Cal',
+      },
+    },
+    pools: {
+      CC: {yes: 1590000, no: 620000},
+    },
+    creatorPool: {
+      ccAmount: 110500,
+      claimStatus: 'UNCLAIMED',
+      claimToken: 'claim-whoop-ant-810',
+      notified: false,
+    },
+    recentActivity: [
+      {id: 'wae1', handle: '@wolves.tape', side: 'YES', amount: 25000, coin: 'CC', timeAgo: '4s'},
+      {id: 'wae2', handle: '@strain.lab', side: 'NO', amount: 5000, coin: 'CC', timeAgo: '29s'},
+    ],
+    comments: [
+      {
+        id: 'cwae1',
+        handle: '@wolves.tape',
+        text: 'Already at 17.9 Strain entering Q4 with 91% green recovery — clears 19.4 easily.',
+        stance: 'YES',
+        timeAgo: '1m',
+      },
+    ],
+  },
+  {
+    id: 'mkt-whoop-internet-invitational',
+    handle: '@foreplaypod',
+    creatorName: 'Internet Invitational · WHOOP Bio',
+    creatorRole: 'Events · $4M Finale Biometrics',
+    category: 'Events',
+    subCategory: 'Wellness',
+    isOffTheClock: false,
+    socialSource: 'WHOOP Live',
+    question:
+      'WHOOP Live · Internet Invitational ($4M Putt): Will the final-hole player spike past 158 BPM on the winning putt?',
+    resolutionCriteria:
+      'Settles YES if the synced WHOOP heart rate monitor on the final-group golfer hits >= 158 BPM during the 18th-green deciding putt.',
+    metricLabel: 'BPM',
+    currentMetricValue: 146,
+    targetMetricValue: 158,
+    closesInSeconds: 12600,
+    status: 'LIVE',
+    likesCount: 1580000,
+    mediaKey: 'internet_invitational_golf',
+    fallbackGradient: 'from-sky-950 via-zinc-900 to-black',
+    vitalsTelemetry: {
+      sourceLabel: 'WHOOP 4.0 · Pressure Bio',
+      bpm: 146,
+      strain: 12.6,
+      recoveryPct: 89,
+      hrvMs: 74,
+      extraMetric: {
+        label: 'HRV Shift',
+        value: '-22%',
+      },
+    },
+    pools: {
+      CC: {yes: 1180000, no: 590000},
+    },
+    creatorPool: {
+      ccAmount: 88500,
+      claimStatus: 'UNCLAIMED',
+      claimToken: 'claim-whoop-invitational-810',
+      notified: false,
+    },
+    recentActivity: [
+      {id: 'wii1', handle: '@bigcedar.bio', side: 'YES', amount: 15000, coin: 'CC', timeAgo: '7s'},
+      {id: 'wii2', handle: '@iceveins.golf', side: 'NO', amount: 10000, coin: 'CC', timeAgo: '32s'},
+    ],
+    comments: [
+      {
+        id: 'cwii1',
+        handle: '@bigcedar.bio',
+        text: 'Standing over a $4M 6-footer with 400 gallery phones out is guaranteed 160+ BPM.',
+        stance: 'YES',
+        timeAgo: '2m',
+      },
+    ],
+  },
+  {
     id: 'mkt-rholdn-amanda-reunion',
     handle: '@amandacronin',
     creatorName: 'RHOLDN · "Low Budget" Amanda',
@@ -188,11 +425,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'rholdn_reunion_amanda',
     fallbackGradient: 'from-fuchsia-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 5180, no: 2140},
       CC: {yes: 1740000, no: 710000},
     },
     creatorPool: {
-      scAmount: 366,
       ccAmount: 122500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-rholdn-amanda-810',
@@ -244,11 +479,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     videoUrl: '/assets/bricksbykhaled_rholdn_lego.mp4',
     fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 4210, no: 1940},
       CC: {yes: 1410000, no: 650000},
     },
     creatorPool: {
-      scAmount: 307.5,
       ccAmount: 103000,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-bricksbykhaled-810',
@@ -299,11 +532,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     videoUrl: '/assets/redbull_dance_your_style.mp4',
     fallbackGradient: 'from-red-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 4120, no: 1890},
       CC: {yes: 1380000, no: 620000},
     },
     creatorPool: {
-      scAmount: 300.5,
       ccAmount: 100000,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-redbulldance-810',
@@ -353,11 +584,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'wiz_khalifa_strava',
     fallbackGradient: 'from-orange-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 3290, no: 1440},
       CC: {yes: 1120000, no: 485000},
     },
     creatorPool: {
-      scAmount: 236.5,
       ccAmount: 80250,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-wiz-strava-810',
@@ -399,11 +628,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'steven_bartlett_podcast',
     fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 3110, no: 1520},
       CC: {yes: 1040000, no: 515000},
     },
     creatorPool: {
-      scAmount: 231.5,
       ccAmount: 77750,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-steven-doac-810',
@@ -445,11 +672,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'internet_invitational_golf',
     fallbackGradient: 'from-sky-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 3740, no: 1590},
       CC: {yes: 1260000, no: 530000},
     },
     creatorPool: {
-      scAmount: 266.5,
       ccAmount: 89500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-invitational-810',
@@ -500,11 +725,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'shopify_drop_packing',
     fallbackGradient: 'from-zinc-900 via-stone-900 to-black',
     pools: {
-      SC: {yes: 3420, no: 1490},
       CC: {yes: 1180000, no: 495000},
     },
     creatorPool: {
-      scAmount: 245.5,
       ccAmount: 83750,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-corteiz-shopify-810',
@@ -547,11 +770,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'amp_marathon_stream',
     fallbackGradient: 'from-violet-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 3890, no: 1620},
       CC: {yes: 1320000, no: 540000},
     },
     creatorPool: {
-      scAmount: 275.5,
       ccAmount: 93000,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-amp-live-810',
@@ -593,11 +814,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'stadium_ticket_sellout',
     fallbackGradient: 'from-blue-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 4210, no: 1740},
       CC: {yes: 1460000, no: 590000},
     },
     creatorPool: {
-      scAmount: 297.5,
       ccAmount: 102500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-badbunny-tix-810',
@@ -639,11 +858,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'netflix_premiere_night',
     fallbackGradient: 'from-red-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 3980, no: 1840},
       CC: {yes: 1340000, no: 635000},
     },
     creatorPool: {
-      scAmount: 291,
       ccAmount: 98750,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-netflix-views-810',
@@ -686,11 +903,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'imax_box_office_opening',
     fallbackGradient: 'from-amber-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 3640, no: 1920},
       CC: {yes: 1240000, no: 680000},
     },
     creatorPool: {
-      scAmount: 278,
       ccAmount: 96000,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-boxoffice-810',
@@ -732,11 +947,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'uk_studio_shazam_snippet',
     fallbackGradient: 'from-sky-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 2940, no: 1280},
       CC: {yes: 985000, no: 430000},
     },
     creatorPool: {
-      scAmount: 211,
       ccAmount: 70750,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-cench-shazam-810',
@@ -778,11 +991,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'snkrs_shock_drop_queue',
     fallbackGradient: 'from-stone-900 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 3560, no: 1410},
       CC: {yes: 1210000, no: 475000},
     },
     creatorPool: {
-      scAmount: 248.5,
       ccAmount: 84250,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-snkrs-drop-810',
@@ -824,11 +1035,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'gary_vee_nyc',
     fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 2450, no: 1180},
       CC: {yes: 820000, no: 390000},
     },
     creatorPool: {
-      scAmount: 181.5,
       ccAmount: 60500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-garyvee-810',
@@ -870,11 +1079,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'david_beckham_pitch',
     fallbackGradient: 'from-pink-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 4120, no: 1690},
       CC: {yes: 1390000, no: 540000},
     },
     creatorPool: {
-      scAmount: 290.5,
       ccAmount: 96500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-beckham-810',
@@ -916,11 +1123,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'rio_ferdinand_five',
     fallbackGradient: 'from-red-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 2680, no: 1340},
       CC: {yes: 890000, no: 445000},
     },
     creatorPool: {
-      scAmount: 201,
       ccAmount: 66750,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-rio-810',
@@ -962,11 +1167,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'travis_scott_stage',
     fallbackGradient: 'from-orange-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 4650, no: 1820},
       CC: {yes: 1540000, no: 590000},
     },
     creatorPool: {
-      scAmount: 323.5,
       ccAmount: 106500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-travis-810',
@@ -1008,11 +1211,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'snoop_dogg_sideline',
     fallbackGradient: 'from-blue-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 3420, no: 1290},
       CC: {yes: 1180000, no: 410000},
     },
     creatorPool: {
-      scAmount: 235.5,
       ccAmount: 79500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-snoop-810',
@@ -1054,11 +1255,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'alex_pereira_ufc',
     fallbackGradient: 'from-red-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 3980, no: 1410},
       CC: {yes: 1350000, no: 460000},
     },
     creatorPool: {
-      scAmount: 269.5,
       ccAmount: 90500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-poatan-810',
@@ -1100,11 +1299,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'shohei_ohtani_dodgers',
     fallbackGradient: 'from-blue-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 3560, no: 1320},
       CC: {yes: 1210000, no: 430000},
     },
     creatorPool: {
-      scAmount: 244,
       ccAmount: 82000,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-ohtani-810',
@@ -1146,11 +1343,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'gta6_wasted_parody',
     fallbackGradient: 'from-fuchsia-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 4120, no: 1890},
       CC: {yes: 1410000, no: 620000},
     },
     creatorPool: {
-      scAmount: 300.5,
       ccAmount: 101500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-wasted-810',
@@ -1192,11 +1387,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'arena_ticket_sellout',
     fallbackGradient: 'from-violet-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 3560, no: 1740},
       CC: {yes: 1180000, no: 590000},
     },
     creatorPool: {
-      scAmount: 265,
       ccAmount: 88500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-tickets-810',
@@ -1238,11 +1431,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'offcourt_basketball_padel',
     fallbackGradient: 'from-amber-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 2740, no: 1210},
       CC: {yes: 910000, no: 405000},
     },
     creatorPool: {
-      scAmount: 197.5,
       ccAmount: 65750,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-padel-810',
@@ -1284,11 +1475,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'redbull_alpine_stunt',
     fallbackGradient: 'from-blue-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 4320, no: 1560},
       CC: {yes: 1490000, no: 510000},
     },
     creatorPool: {
-      scAmount: 294,
       ccAmount: 100000,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-redbull-810',
@@ -1330,11 +1519,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'carabao_wembley_celebration',
     fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 2150, no: 980},
       CC: {yes: 740000, no: 330000},
     },
     creatorPool: {
-      scAmount: 156.5,
       ccAmount: 53500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-carabao-810',
@@ -1376,11 +1563,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'gta_leonida_aerial',
     fallbackGradient: 'from-orange-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 3940, no: 1680},
       CC: {yes: 1320000, no: 540000},
     },
     creatorPool: {
-      scAmount: 281,
       ccAmount: 93000,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-gta6map-810',
@@ -1430,11 +1615,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'kai_marathon_room',
     fallbackGradient: 'from-purple-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 4680, no: 2110},
       CC: {yes: 1580000, no: 710000},
     },
     creatorPool: {
-      scAmount: 339.5,
       ccAmount: 114500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-kaicenat-810',
@@ -1476,11 +1659,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'speed_shibuya_flip',
     fallbackGradient: 'from-rose-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 2980, no: 1340},
       CC: {yes: 980000, no: 410000},
     },
     creatorPool: {
-      scAmount: 216,
       ccAmount: 69500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-speed-810',
@@ -1522,11 +1703,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'gta_beach_boardwalk',
     fallbackGradient: 'from-pink-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 3250, no: 1920},
       CC: {yes: 1150000, no: 690000},
     },
     creatorPool: {
-      scAmount: 258.5,
       ccAmount: 92000,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-gta6npc-810',
@@ -1568,11 +1747,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'viral_bodega_shoot',
     fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 2190, no: 1480},
       CC: {yes: 760000, no: 495000},
     },
     creatorPool: {
-      scAmount: 183.5,
       ccAmount: 62750,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-sound-810',
@@ -1614,11 +1791,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'golf_sunset_green',
     fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 2450, no: 1120},
       CC: {yes: 840000, no: 385000},
     },
     creatorPool: {
-      scAmount: 178.5,
       ccAmount: 61250,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-golf-810',
@@ -1660,11 +1835,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'basketball_tunnel_fit',
     fallbackGradient: 'from-sky-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 3180, no: 1410},
       CC: {yes: 1090000, no: 470000},
     },
     creatorPool: {
-      scAmount: 229.5,
       ccAmount: 78000,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-nba-810',
@@ -1706,11 +1879,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'f1_night_pitlane',
     fallbackGradient: 'from-cyan-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 3740, no: 1690},
       CC: {yes: 1260000, no: 530000},
     },
     creatorPool: {
-      scAmount: 271.5,
       ccAmount: 89500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-f1-810',
@@ -1752,11 +1923,9 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'nascar_superspeedway_pack',
     fallbackGradient: 'from-amber-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 2310, no: 1180},
       CC: {yes: 790000, no: 410000},
     },
     creatorPool: {
-      scAmount: 174.5,
       ccAmount: 60000,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-nascar-810',
@@ -1798,19 +1967,17 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'gta_vice_highway',
     fallbackGradient: 'from-indigo-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 5420, no: 2180},
       CC: {yes: 1840000, no: 765000},
     },
     creatorPool: {
-      scAmount: 380,
       ccAmount: 130250,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-gta6-810',
       notified: false,
     },
     recentActivity: [
-      {id: 'g1', handle: '@vice.scout', side: 'YES', amount: 250, coin: 'SC', timeAgo: '8s'},
-      {id: 'g2', handle: '@frame.hunter', side: 'YES', amount: 120, coin: 'SC', timeAgo: '24s'},
+      {id: 'g1', handle: '@vice.scout', side: 'YES', amount: 250, coin: 'CC', timeAgo: '8s'},
+      {id: 'g2', handle: '@frame.hunter', side: 'YES', amount: 120, coin: 'CC', timeAgo: '24s'},
       {id: 'g3', handle: '@fade.alpha', side: 'NO', amount: 2000, coin: 'CC', timeAgo: '1m'},
     ],
     comments: [
@@ -1852,19 +2019,17 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'flag_football',
     fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 2460, no: 1180},
       CC: {yes: 785000, no: 364000},
     },
     creatorPool: {
-      scAmount: 182,
       ccAmount: 57450,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-flag-810',
       notified: false,
     },
     recentActivity: [
-      {id: 'fl1', handle: '@la28.watch', side: 'YES', amount: 140, coin: 'SC', timeAgo: '10s'},
-      {id: 'fl2', handle: '@turf.pulse', side: 'NO', amount: 75, coin: 'SC', timeAgo: '36s'},
+      {id: 'fl1', handle: '@la28.watch', side: 'YES', amount: 140, coin: 'CC', timeAgo: '10s'},
+      {id: 'fl2', handle: '@turf.pulse', side: 'NO', amount: 75, coin: 'CC', timeAgo: '36s'},
     ],
     comments: [
       {
@@ -1898,18 +2063,16 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'wellness_plunge',
     fallbackGradient: 'from-cyan-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 1940, no: 1090},
       CC: {yes: 620000, no: 335000},
     },
     creatorPool: {
-      scAmount: 151.5,
       ccAmount: 47750,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-wellness-810',
       notified: false,
     },
     recentActivity: [
-      {id: 'w1', handle: '@runclub.la', side: 'YES', amount: 95, coin: 'SC', timeAgo: '13s'},
+      {id: 'w1', handle: '@runclub.la', side: 'YES', amount: 95, coin: 'CC', timeAgo: '13s'},
       {id: 'w2', handle: '@sauna.crew', side: 'YES', amount: 1100, coin: 'CC', timeAgo: '45s'},
     ],
     comments: [
@@ -1944,19 +2107,17 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'mrbeast_vault',
     fallbackGradient: 'from-slate-900 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 4180, no: 1960},
       CC: {yes: 1420000, no: 680000},
     },
     creatorPool: {
-      scAmount: 307,
       ccAmount: 105000,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-mrbeast-810',
       notified: false,
     },
     recentActivity: [
-      {id: 'm1', handle: '@algo.watch', side: 'YES', amount: 150, coin: 'SC', timeAgo: '11s'},
-      {id: 'm2', handle: '@ctr.lab', side: 'NO', amount: 95, coin: 'SC', timeAgo: '39s'},
+      {id: 'm1', handle: '@algo.watch', side: 'YES', amount: 150, coin: 'CC', timeAgo: '11s'},
+      {id: 'm2', handle: '@ctr.lab', side: 'NO', amount: 95, coin: 'CC', timeAgo: '39s'},
       {id: 'm3', handle: '@shorts.king', side: 'YES', amount: 3500, coin: 'CC', timeAgo: '2m'},
     ],
     comments: [
@@ -1998,19 +2159,17 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'mma_locker',
     fallbackGradient: 'from-amber-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 2890, no: 1410},
       CC: {yes: 890000, no: 412000},
     },
     creatorPool: {
-      scAmount: 215,
       ccAmount: 65100,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-doumbe-810',
       notified: false,
     },
     recentActivity: [
-      {id: 'd1', handle: '@paris.mma', side: 'YES', amount: 180, coin: 'SC', timeAgo: '15s'},
-      {id: 'd2', handle: '@cage.clips', side: 'YES', amount: 65, coin: 'SC', timeAgo: '48s'},
+      {id: 'd1', handle: '@paris.mma', side: 'YES', amount: 180, coin: 'CC', timeAgo: '15s'},
+      {id: 'd2', handle: '@cage.clips', side: 'YES', amount: 65, coin: 'CC', timeAgo: '48s'},
       {id: 'd3', handle: '@split.decision', side: 'NO', amount: 1400, coin: 'CC', timeAgo: '2m'},
     ],
     comments: [
@@ -2052,19 +2211,17 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'boxing_walkout',
     fallbackGradient: 'from-neutral-900 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 3120, no: 2450},
       CC: {yes: 1080000, no: 825000},
     },
     creatorPool: {
-      scAmount: 278.5,
       ccAmount: 95250,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-jakepaul-810',
       notified: false,
     },
     recentActivity: [
-      {id: 'j1', handle: '@fight.night', side: 'YES', amount: 210, coin: 'SC', timeAgo: '12s'},
-      {id: 'j2', handle: '@ring.side', side: 'NO', amount: 140, coin: 'SC', timeAgo: '31s'},
+      {id: 'j1', handle: '@fight.night', side: 'YES', amount: 210, coin: 'CC', timeAgo: '12s'},
+      {id: 'j2', handle: '@ring.side', side: 'NO', amount: 140, coin: 'CC', timeAgo: '31s'},
       {id: 'j3', handle: '@main.card', side: 'NO', amount: 2500, coin: 'CC', timeAgo: '1m'},
     ],
     comments: [
@@ -2106,19 +2263,17 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'poppi_product',
     fallbackGradient: 'from-rose-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 1840, no: 1120},
       CC: {yes: 615000, no: 342000},
     },
     creatorPool: {
-      scAmount: 148,
       ccAmount: 47850,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-poppi-810',
       notified: false,
     },
     recentActivity: [
-      {id: 'p1', handle: '@pantry.tok', side: 'YES', amount: 90, coin: 'SC', timeAgo: '19s'},
-      {id: 'p2', handle: '@brand.pulse', side: 'NO', amount: 55, coin: 'SC', timeAgo: '52s'},
+      {id: 'p1', handle: '@pantry.tok', side: 'YES', amount: 90, coin: 'CC', timeAgo: '19s'},
+      {id: 'p2', handle: '@brand.pulse', side: 'NO', amount: 55, coin: 'CC', timeAgo: '52s'},
     ],
     comments: [
       {
@@ -2152,19 +2307,17 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'bloom_product',
     fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 1520, no: 1380},
       CC: {yes: 482000, no: 439000},
     },
     creatorPool: {
-      scAmount: 145,
       ccAmount: 46050,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-bloom-810',
       notified: false,
     },
     recentActivity: [
-      {id: 'bl1', handle: '@pilates.club', side: 'YES', amount: 75, coin: 'SC', timeAgo: '22s'},
-      {id: 'bl2', handle: '@matcha.daily', side: 'NO', amount: 60, coin: 'SC', timeAgo: '1m'},
+      {id: 'bl1', handle: '@pilates.club', side: 'YES', amount: 75, coin: 'CC', timeAgo: '22s'},
+      {id: 'bl2', handle: '@matcha.daily', side: 'NO', amount: 60, coin: 'CC', timeAgo: '1m'},
     ],
     comments: [
       {
@@ -2198,19 +2351,17 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'nude_project',
     fallbackGradient: 'from-stone-900 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 2340, no: 980},
       CC: {yes: 740000, no: 295000},
     },
     creatorPool: {
-      scAmount: 166,
       ccAmount: 51750,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-nudeproject-810',
       notified: false,
     },
     recentActivity: [
-      {id: 'np1', handle: '@madrid.fit', side: 'YES', amount: 110, coin: 'SC', timeAgo: '14s'},
-      {id: 'np2', handle: '@archive.eu', side: 'NO', amount: 45, coin: 'SC', timeAgo: '44s'},
+      {id: 'np1', handle: '@madrid.fit', side: 'YES', amount: 110, coin: 'CC', timeAgo: '14s'},
+      {id: 'np2', handle: '@archive.eu', side: 'NO', amount: 45, coin: 'CC', timeAgo: '44s'},
     ],
     comments: [
       {
@@ -2244,19 +2395,17 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'nil_sneaker',
     fallbackGradient: 'from-amber-950 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 2150, no: 1120},
       CC: {yes: 642000, no: 298000},
     },
     creatorPool: {
-      scAmount: 163.5,
       ccAmount: 47000,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-maya-810',
       notified: false,
     },
     recentActivity: [
-      {id: 'b1', handle: '@sole.archive', side: 'YES', amount: 250, coin: 'SC', timeAgo: '9s'},
-      {id: 'b2', handle: '@campus.insider', side: 'NO', amount: 90, coin: 'SC', timeAgo: '55s'},
+      {id: 'b1', handle: '@sole.archive', side: 'YES', amount: 250, coin: 'CC', timeAgo: '9s'},
+      {id: 'b2', handle: '@campus.insider', side: 'NO', amount: 90, coin: 'CC', timeAgo: '55s'},
     ],
     comments: [
       {
@@ -2290,19 +2439,17 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'athlete_tunnel',
     fallbackGradient: 'from-slate-900 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 1420, no: 880},
       CC: {yes: 485000, no: 312000},
     },
     creatorPool: {
-      scAmount: 115,
       ccAmount: 39850,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-marcus-810',
       notified: false,
     },
     recentActivity: [
-      {id: 'a1', handle: '@kobe.era', side: 'YES', amount: 120, coin: 'SC', timeAgo: '14s'},
-      {id: 'a2', handle: '@fade.zone', side: 'NO', amount: 75, coin: 'SC', timeAgo: '42s'},
+      {id: 'a1', handle: '@kobe.era', side: 'YES', amount: 120, coin: 'CC', timeAgo: '14s'},
+      {id: 'a2', handle: '@fade.zone', side: 'NO', amount: 75, coin: 'CC', timeAgo: '42s'},
     ],
     comments: [
       {
@@ -2336,19 +2483,17 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'festival_stage',
     fallbackGradient: 'from-stone-900 via-zinc-900 to-black',
     pools: {
-      SC: {yes: 3480, no: 1640},
       CC: {yes: 920000, no: 445000},
     },
     creatorPool: {
-      scAmount: 256,
       ccAmount: 68250,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-solstice-810',
       notified: false,
     },
     recentActivity: [
-      {id: 'f1', handle: '@desert.pass', side: 'YES', amount: 300, coin: 'SC', timeAgo: '6s'},
-      {id: 'f2', handle: '@front.rail', side: 'NO', amount: 120, coin: 'SC', timeAgo: '33s'},
+      {id: 'f1', handle: '@desert.pass', side: 'YES', amount: 300, coin: 'CC', timeAgo: '6s'},
+      {id: 'f2', handle: '@front.rail', side: 'NO', amount: 120, coin: 'CC', timeAgo: '33s'},
     ],
     comments: [
       {

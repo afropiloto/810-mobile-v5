@@ -112,7 +112,7 @@ export default function MarketsDirectoryView({
     <section className="w-full px-4 py-6 pb-6">
       <div className="flex flex-col justify-between gap-4 border-b border-white/10 pb-5">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-50">
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#F7DBB0]">
             810 Attention Markets
           </h1>
         </div>
@@ -129,14 +129,14 @@ export default function MarketsDirectoryView({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search creators, brands, topics..."
               aria-label="Search markets"
-              className="min-h-[44px] w-full rounded-xl border border-white/10 bg-zinc-900 pl-10 pr-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#100F12] pl-10 pr-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
             />
           </div>
 
           <button
             type="button"
             onClick={onOpenImportPost}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#CCFF00] px-4 text-xs font-bold text-zinc-950 hover:bg-[#D9FF33] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#FEC70A] px-4 text-xs font-bold text-black hover:bg-[#FFD646] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
           >
             <Link2 className="h-4 w-4" aria-hidden="true" />
             <span>Pull Social Post</span>
@@ -152,11 +152,11 @@ export default function MarketsDirectoryView({
           options={DIRECTORY_SORT_OPTIONS}
           prefix="Sort:"
           size="md"
-          accent="lime"
+          accent="gold"
           onChange={setSortBy}
           leadingIcon={
             <ArrowUpDown
-              className="h-3.5 w-3.5 text-[#CCFF00]"
+              className="h-3.5 w-3.5 text-[#FEC70A]"
               aria-hidden="true"
             />
           }
@@ -172,8 +172,8 @@ export default function MarketsDirectoryView({
               onClick={() => onSelectCategory(cat)}
               className={`min-h-[40px] rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 selectedCategory === cat
-                  ? 'bg-[#CCFF00] text-zinc-950'
-                  : 'bg-zinc-900 text-zinc-400 border border-white/10 hover:text-zinc-100'
+                  ? 'bg-[#FEC70A] text-black font-bold'
+                  : 'bg-[#100F12] text-zinc-400 border border-white/10 hover:text-[#FAF4EA]'
               }`}
             >
               {cat}
@@ -184,7 +184,7 @@ export default function MarketsDirectoryView({
 
       {/* Markets Grid */}
       {filtered.length === 0 ? (
-        <div className="mt-8 rounded-2xl border border-white/10 bg-zinc-900/50 p-10 text-center">
+        <div className="mt-8 rounded-2xl border border-white/10 bg-[#100F12] p-10 text-center">
           <p className="text-sm text-zinc-400">
             No markets match that search yet. Try switching channels.
           </p>
@@ -206,9 +206,9 @@ export default function MarketsDirectoryView({
             return (
               <article
                 key={market.id}
-                className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-zinc-900/60 hover:border-white/25 transition-colors"
+                className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-[#F7DBB0]/12 bg-[#100F12] hover:border-[#FEC70A]/40 transition-colors"
               >
-                <div className="relative h-44 w-full overflow-hidden bg-zinc-900">
+                <div className="relative h-44 w-full overflow-hidden bg-black">
                   <div
                     className={`absolute inset-0 bg-gradient-to-br ${market.fallbackGradient}`}
                   />
@@ -233,7 +233,7 @@ export default function MarketsDirectoryView({
                   )}
                   <div
                     aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/40 to-transparent"
+                    className="absolute inset-0 bg-gradient-to-t from-[#100F12] via-black/40 to-transparent"
                   />
                   <div className="relative z-10 flex items-center justify-between px-4 pt-3 text-xs font-medium text-zinc-200">
                     <span>
@@ -250,7 +250,7 @@ export default function MarketsDirectoryView({
 
                 <div className="flex flex-1 flex-col justify-between gap-4 p-4">
                   <div>
-                    <h2 className="font-display text-base font-bold leading-snug text-zinc-50 [text-wrap:balance]">
+                    <h2 className="font-display text-base font-bold leading-snug text-[#FAF4EA] [text-wrap:balance]">
                       {market.question}
                     </h2>
 
@@ -259,7 +259,7 @@ export default function MarketsDirectoryView({
                       <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-zinc-300">
                         <span className="inline-flex items-center gap-1">
                           <Activity
-                            className="h-3 w-3 text-[#CCFF00]"
+                            className="h-3 w-3 text-[#FEC70A]"
                             aria-hidden="true"
                           />
                           {formatMetricProgress(
@@ -269,14 +269,14 @@ export default function MarketsDirectoryView({
                             market.metricPrefix
                           )}
                         </span>
-                        <span className="text-[#CCFF00] font-bold">
+                        <span className="text-[#FEC70A] font-bold">
                           {metricPct.toFixed(0)}%
                         </span>
                       </div>
-                      <div className="h-1 w-full overflow-hidden rounded-full bg-zinc-800">
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-zinc-800/90">
                         <div
                           style={{width: `${metricPct}%`}}
-                          className="h-full bg-[#CCFF00]"
+                          className="h-full bg-gradient-to-r from-[#004ABA] via-[#ED0A2C] to-[#FEC70A]"
                         />
                       </div>
                     </div>
@@ -292,11 +292,11 @@ export default function MarketsDirectoryView({
 
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-3 text-xs font-mono font-bold tabular-nums min-w-0">
-                        <span className="text-[#FF2E93] truncate">
+                        <span className="text-[#FF4BA2] truncate">
                           {market.rivalsMatchup?.leftLabel ?? 'NO'}{' '}
                           {quote.currentNoPct.toFixed(0)}%
                         </span>
-                        <span className="text-[#CCFF00] truncate">
+                        <span className="text-[#FEC70A] truncate">
                           {market.rivalsMatchup?.rightLabel ?? 'YES'}{' '}
                           {quote.currentYesPct.toFixed(0)}%
                         </span>
@@ -305,7 +305,7 @@ export default function MarketsDirectoryView({
                       <button
                         type="button"
                         onClick={() => onOpenInFeed(market.id)}
-                        className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-zinc-100 px-3.5 text-xs font-bold text-zinc-950 hover:bg-[#CCFF00] transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-[#F7DBB0] px-3.5 text-xs font-bold text-black hover:bg-[#FEC70A] transition-colors cursor-pointer whitespace-nowrap"
                       >
                         <span>lockIn</span>
                         <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />

@@ -27,7 +27,6 @@ import {
 import {isLiveStoreMode} from './live/config';
 
 export interface AccountBalanceSnapshot {
-  scBalance: number;
   ccBalance: number;
   dailyClaimed: boolean;
 }
@@ -38,6 +37,8 @@ export interface PlayerRecord {
   account: AccountBalanceSnapshot;
   lastDailyClaimDate?: string;
   bids: UserBid[];
+  likedMarketIds?: string[];
+  followedHandles?: string[];
 }
 
 export interface AdminAuditEntry {
@@ -56,6 +57,8 @@ export type CreatorSocketEvent =
       bids: UserBid[];
       account: AccountBalanceSnapshot;
       session: PrivySession | null;
+      likedMarketIds: string[];
+      followedHandles: string[];
     }
   | {type: 'market_update'; market: AttentionMarket}
   | {type: 'market_created'; market: AttentionMarket}
@@ -70,7 +73,16 @@ export type CreatorSocketEvent =
 
 type SocketListener = (event: CreatorSocketEvent) => void;
 
+export interface OtpRecord {
+  codeHash: string;
+  expiresAt: number;
+  attempts: number;
+  handleHint?: string;
+}
+
 export interface StoreMeta {
+  /** Pending email sign-in codes (hashed), shared across serverless instances. */
+  otp?: Record<string, OtpRecord>;
   lastTickAt: number;
   openedSlots: string[];
   usedVideoIds: string[];
@@ -111,7 +123,6 @@ const BASE_LEADERBOARD: LeaderboardEntry[] = [
     handle: '@vice.scout',
     provider: 'TikTok',
     superfanTag: 'GTA VI · 11W Streak',
-    netSC: 1840,
     netCC: 48200,
     winRatePct: 86,
     streak: 11,
@@ -121,7 +132,6 @@ const BASE_LEADERBOARD: LeaderboardEntry[] = [
     handle: '@la28.watch',
     provider: 'Instagram',
     superfanTag: 'Flag Football · 8W Streak',
-    netSC: 1295,
     netCC: 34500,
     winRatePct: 81,
     streak: 8,
@@ -131,7 +141,6 @@ const BASE_LEADERBOARD: LeaderboardEntry[] = [
     handle: '@paris.mma',
     provider: 'Snapchat',
     superfanTag: 'Doumbé · 7W Streak',
-    netSC: 980,
     netCC: 29100,
     winRatePct: 78,
     streak: 7,
@@ -141,7 +150,6 @@ const BASE_LEADERBOARD: LeaderboardEntry[] = [
     handle: '@algo.watch',
     provider: 'Whop',
     superfanTag: 'MrBeast · 6W Streak',
-    netSC: 745,
     netCC: 21400,
     winRatePct: 74,
     streak: 6,
@@ -151,7 +159,6 @@ const BASE_LEADERBOARD: LeaderboardEntry[] = [
     handle: '@runclub.la',
     provider: 'Google',
     superfanTag: 'Wellness · 5W Streak',
-    netSC: 520,
     netCC: 16800,
     winRatePct: 71,
     streak: 5,
@@ -161,7 +168,6 @@ const BASE_LEADERBOARD: LeaderboardEntry[] = [
     handle: '@madrid.fit',
     provider: 'Instagram',
     superfanTag: 'Nude Project · 4W Streak',
-    netSC: 390,
     netCC: 12900,
     winRatePct: 68,
     streak: 4,
@@ -174,7 +180,6 @@ const BASE_LOSERBOARD: LeaderboardEntry[] = [
     handle: '@fade.alpha',
     provider: 'TikTok',
     superfanTag: 'Faded GTA 6 Trailer',
-    netSC: -1420,
     netCC: -42000,
     winRatePct: 19,
     streak: -6,
@@ -184,7 +189,6 @@ const BASE_LOSERBOARD: LeaderboardEntry[] = [
     handle: '@ring.side',
     provider: 'Snapchat',
     superfanTag: 'Faded Jake Paul Walkout',
-    netSC: -840,
     netCC: -24500,
     winRatePct: 24,
     streak: -4,
@@ -194,7 +198,6 @@ const BASE_LOSERBOARD: LeaderboardEntry[] = [
     handle: '@turf.pulse',
     provider: 'Whop',
     superfanTag: 'Faded Flag Overtime TD',
-    netSC: -615,
     netCC: -19800,
     winRatePct: 28,
     streak: -4,
@@ -204,7 +207,6 @@ const BASE_LOSERBOARD: LeaderboardEntry[] = [
     handle: '@ctr.lab',
     provider: 'Google',
     superfanTag: 'Faded MrBeast 12h Views',
-    netSC: -480,
     netCC: -15200,
     winRatePct: 31,
     streak: -3,
@@ -214,7 +216,6 @@ const BASE_LOSERBOARD: LeaderboardEntry[] = [
     handle: '@matcha.daily',
     provider: 'Instagram',
     superfanTag: 'Faded Bloom Shares',
-    netSC: -290,
     netCC: -9600,
     winRatePct: 35,
     streak: -2,
@@ -229,7 +230,6 @@ function createInitialMarketsCopy(): AttentionMarket[] {
   return INITIAL_MARKETS.map((m) => ({
     ...m,
     pools: {
-      SC: {...m.pools.SC},
       CC: {...m.pools.CC},
     },
     creatorPool: {...m.creatorPool},
@@ -258,7 +258,6 @@ function reconcileMarketsWithInitial(
       return {
         ...init,
         pools: {
-          SC: {...init.pools.SC},
           CC: {...init.pools.CC},
         },
         creatorPool: {...init.creatorPool},
@@ -275,18 +274,30 @@ function reconcileMarketsWithInitial(
       currentMetricValue: existing.currentMetricValue,
       likesCount: existing.likesCount,
       pools: {
-        SC: {...existing.pools.SC},
-        CC: {...existing.pools.CC},
+        CC: {...(existing.pools?.CC ?? init.pools.CC)},
       },
-      creatorPool: {...existing.creatorPool},
+      creatorPool: {
+        ...init.creatorPool,
+        ...existing.creatorPool,
+        ccAmount: existing.creatorPool?.ccAmount ?? init.creatorPool.ccAmount,
+      },
       recentActivity: [...existing.recentActivity],
       comments: [...existing.comments],
     };
   });
 
-  const extraAdminMarkets = persistedMarkets.filter(
-    (m) => !initialIds.has(m.id)
-  );
+  const extraAdminMarkets = persistedMarkets
+    .filter((m) => !initialIds.has(m.id))
+    .map((m) => ({
+      ...m,
+      pools: {
+        CC: {...(m.pools?.CC ?? {yes: 500000, no: 500000})},
+      },
+      creatorPool: {
+        ...m.creatorPool,
+        ccAmount: m.creatorPool?.ccAmount ?? 50000,
+      },
+    }));
 
   return [...mergedInitial, ...extraAdminMarkets];
 }
@@ -296,7 +307,6 @@ function createGuestPlayer(): PlayerRecord {
     playerId: 'guest',
     session: null,
     account: {
-      scBalance: 0,
       ccBalance: 25000,
       dailyClaimed: false,
     },
@@ -367,7 +377,6 @@ function getOrCreatePlayer(
         playerId: key,
         session: null,
         account: {
-          scBalance: 0,
           ccBalance: 25000,
           dailyClaimed: false,
         },
@@ -378,13 +387,53 @@ function getOrCreatePlayer(
   return refreshPlayerDailyStatus(store.players[key]);
 }
 
+function sanitizeRestoredPlayers(
+  rawPlayers?: Record<string, PlayerRecord>
+): Record<string, PlayerRecord> {
+  if (!rawPlayers) return {guest: createGuestPlayer()};
+  const cleaned: Record<string, PlayerRecord> = {};
+  for (const [id, rec] of Object.entries(rawPlayers)) {
+    if (!rec || typeof rec !== 'object') continue;
+    const rawAccount = (rec.account ?? {}) as unknown as Record<string, unknown>;
+    const legacyDaily =
+      typeof rawAccount.dailyClaimed === 'boolean'
+        ? rawAccount.dailyClaimed
+        : Boolean(rawAccount.amoeClaimed);
+    const rawBids = Array.isArray(rec.bids) ? rec.bids : [];
+    cleaned[id] = {
+      playerId: rec.playerId || id,
+      session: rec.session ?? null,
+      lastDailyClaimDate: rec.lastDailyClaimDate,
+      account: {
+        ccBalance:
+          typeof rawAccount.ccBalance === 'number' ? rawAccount.ccBalance : 25000,
+        dailyClaimed: legacyDaily,
+      },
+      bids: rawBids.map((b) => ({
+        ...b,
+        coin: 'CC',
+      })),
+      likedMarketIds: Array.isArray(rec.likedMarketIds)
+        ? rec.likedMarketIds.filter((x) => typeof x === 'string')
+        : [],
+      followedHandles: Array.isArray(rec.followedHandles)
+        ? rec.followedHandles.filter((x) => typeof x === 'string')
+        : [],
+    };
+  }
+  if (!cleaned.guest) {
+    cleaned.guest = createGuestPlayer();
+  }
+  return cleaned;
+}
+
 function getStore(): ServerStoreState {
   if (!globalThis.__810ServerStore) {
     const live = isLiveStoreMode();
     const restored = live ? null : loadFromDisk();
     globalThis.__810ServerStore = {
       markets: live ? [] : reconcileMarketsWithInitial(restored?.markets),
-      players: restored?.players ?? {guest: createGuestPlayer()},
+      players: sanitizeRestoredPlayers(restored?.players),
       auditLog: restored?.auditLog ?? [],
       listeners: new Set<SocketListener>(),
       meta: emptyMeta(),
@@ -407,11 +456,24 @@ function getStore(): ServerStoreState {
 
       for (const m of liveMarkets) {
         m.closesInSeconds = Math.max(0, m.closesInSeconds - 4);
-        const step = Math.max(10, Math.round(m.targetMetricValue * 0.00018));
-        m.currentMetricValue = Math.min(
-          Math.round(m.targetMetricValue * 1.15),
-          m.currentMetricValue + step
-        );
+        if (m.targetMetricValue <= 25) {
+          m.currentMetricValue = Number(
+            Math.min(21, m.currentMetricValue + 0.02).toFixed(2)
+          );
+        } else if (m.targetMetricValue <= 500) {
+          m.currentMetricValue = Number(
+            Math.min(
+              Math.round(m.targetMetricValue * 1.15),
+              m.currentMetricValue + 0.25
+            ).toFixed(1)
+          );
+        } else {
+          const step = Math.max(10, Math.round(m.targetMetricValue * 0.00018));
+          m.currentMetricValue = Math.min(
+            Math.round(m.targetMetricValue * 1.15),
+            m.currentMetricValue + step
+          );
+        }
         if (m.closesInSeconds === 0) {
           autoSettleIds.push({
             id: m.id,
@@ -430,28 +492,19 @@ function getStore(): ServerStoreState {
       const target =
         remainingLive[Math.floor(Math.random() * remainingLive.length)];
       const side: BidSide = Math.random() > 0.45 ? 'YES' : 'NO';
-      const coin: CoinType = Math.random() > 0.35 ? 'SC' : 'CC';
-      const amount =
-        coin === 'SC'
-          ? [5, 10, 20, 25][Math.floor(Math.random() * 4)]
-          : [2500, 5000, 10000, 25000][Math.floor(Math.random() * 4)];
+      const coin: CoinType = 'CC';
+      const amount = [2500, 5000, 10000, 25000][Math.floor(Math.random() * 4)];
       const handle =
         SIMULATED_CROWD_HANDLES[
           Math.floor(Math.random() * SIMULATED_CROWD_HANDLES.length)
         ];
 
-      if (side === 'YES') target.pools[coin].yes += amount;
-      else target.pools[coin].no += amount;
+      if (side === 'YES') target.pools.CC.yes += amount;
+      else target.pools.CC.no += amount;
 
-      if (coin === 'SC') {
-        target.creatorPool.scAmount = Number(
-          (target.creatorPool.scAmount + amount * 0.05).toFixed(2)
-        );
-      } else {
-        target.creatorPool.ccAmount = Math.round(
-          target.creatorPool.ccAmount + amount * 0.05
-        );
-      }
+      target.creatorPool.ccAmount = Math.round(
+        target.creatorPool.ccAmount + amount * 0.05
+      );
 
       target.recentActivity = [
         {
@@ -497,6 +550,8 @@ export function subscribeToCreatorSocket(
     bids: player.bids,
     account: player.account,
     session: player.session,
+    likedMarketIds: player.likedMarketIds ?? [],
+    followedHandles: player.followedHandles ?? [],
   });
   return () => {
     store.listeners.delete(listener);
@@ -534,21 +589,30 @@ export function upsertPrivyPlayerSession(params: {
   handle: string;
   provider: SocialProvider;
   displayName?: string;
+  email?: string;
+  authMethod?: PrivySession['authMethod'];
+  externalUserId?: string;
 }): PlayerRecord {
   const store = getStore();
   const rawHandle = params.handle.trim() || '@player.810';
   const normalizedHandle = rawHandle.startsWith('@')
     ? rawHandle
     : `@${rawHandle}`;
-  const playerId = `${params.provider.toLowerCase()}:${normalizedHandle.toLowerCase()}`;
+  const playerId = params.externalUserId
+    ? `privy:${params.externalUserId}`
+    : `${params.provider.toLowerCase()}:${normalizedHandle.toLowerCase()}`;
 
   const existing = store.players[playerId];
   const session: PrivySession = {
-    id: `privy-${params.provider.toLowerCase()}-${normalizedHandle.replace(/[^a-z0-9]/gi, '').toLowerCase()}`,
+    id:
+      params.externalUserId ||
+      `privy-${params.provider.toLowerCase()}-${normalizedHandle.replace(/[^a-z0-9]/gi, '').toLowerCase()}`,
     handle: normalizedHandle,
     provider: params.provider,
     displayName:
       params.displayName?.trim() || `${normalizedHandle} · ${params.provider}`,
+    email: params.email,
+    authMethod: params.authMethod ?? 'social',
   };
 
   if (existing) {
@@ -562,7 +626,6 @@ export function upsertPrivyPlayerSession(params: {
     playerId,
     session,
     account: {
-      scBalance: 0,
       ccBalance: 25000,
       dailyClaimed: false,
     },
@@ -573,6 +636,17 @@ export function upsertPrivyPlayerSession(params: {
   return created;
 }
 
+export function deletePlayerAccount(playerId?: string) {
+  if (!playerId || playerId === 'guest') return false;
+  const store = getStore();
+  if (store.players[playerId]) {
+    delete store.players[playerId];
+    persistToDisk(store);
+    return true;
+  }
+  return false;
+}
+
 export function getPlayerSessionState(playerId?: string) {
   const store = getStore();
   if (!playerId || !store.players[playerId] || !store.players[playerId].session) {
@@ -581,6 +655,8 @@ export function getPlayerSessionState(playerId?: string) {
       session: null as PrivySession | null,
       account: guest.account,
       bids: guest.bids,
+      likedMarketIds: guest.likedMarketIds ?? [],
+      followedHandles: guest.followedHandles ?? [],
     };
   }
   const player = refreshPlayerDailyStatus(store.players[playerId]);
@@ -588,6 +664,8 @@ export function getPlayerSessionState(playerId?: string) {
     session: player.session,
     account: player.account,
     bids: player.bids,
+    likedMarketIds: player.likedMarketIds ?? [],
+    followedHandles: player.followedHandles ?? [],
   };
 }
 
@@ -607,12 +685,10 @@ export function getLeaderboardSnapshot(params: {
     const settledBids = record.bids.filter((b) => b.settled && !b.voided);
     const wins = settledBids.filter((b) => b.won).length;
     const losses = settledBids.filter((b) => !b.won).length;
-    let netSC = 0;
     let netCC = 0;
     for (const bid of settledBids) {
       const delta = (bid.payout ?? 0) - bid.amount;
-      if (bid.coin === 'SC') netSC += delta;
-      else netCC += delta;
+      netCC += delta;
     }
 
     const totalSettled = wins + losses;
@@ -637,7 +713,6 @@ export function getLeaderboardSnapshot(params: {
         record.session?.provider ||
         'TikTok',
       superfanTag: `${wins}W - ${losses}L · Active Fan`,
-      netSC: Number(netSC.toFixed(2)),
       netCC: Math.round(netCC),
       winRatePct,
       streak: wins - losses,
@@ -657,7 +732,6 @@ export function getLeaderboardSnapshot(params: {
       handle: params.handle || '@you.810',
       provider: params.provider || 'TikTok',
       superfanTag: '0W - 0L · Active Fan',
-      netSC: 0,
       netCC: 0,
       winRatePct: 50,
       streak: 0,
@@ -827,9 +901,28 @@ export function addServerComment(params: {
   return {ok: true as const, comment, market};
 }
 
+export function toggleServerFollow(params: {
+  playerId?: string;
+  handle: string;
+  following: boolean;
+}) {
+  const store = getStore();
+  const player = getOrCreatePlayer(store, params.playerId);
+  const current = new Set(player.followedHandles ?? []);
+  if (params.following) {
+    current.add(params.handle);
+  } else {
+    current.delete(params.handle);
+  }
+  player.followedHandles = Array.from(current);
+  persistToDisk(store);
+  return {ok: true as const, followedHandles: player.followedHandles};
+}
+
 export function syncServerSocialMetric(params: {
+  playerId?: string;
   marketId: string;
-  action: 'like' | 'ingest';
+  action: 'like' | 'share' | 'ingest';
   likesDelta?: number;
   metricDelta?: number;
 }) {
@@ -847,6 +940,18 @@ export function syncServerSocialMetric(params: {
         0,
         market.currentMetricValue + delta
       );
+    }
+    const player = getOrCreatePlayer(store, params.playerId);
+    const likedSet = new Set(player.likedMarketIds ?? []);
+    if (delta > 0) {
+      likedSet.add(market.id);
+    } else {
+      likedSet.delete(market.id);
+    }
+    player.likedMarketIds = Array.from(likedSet);
+  } else if (params.action === 'share') {
+    if (market.metricLabel === 'Shares') {
+      market.currentMetricValue = Math.max(0, market.currentMetricValue + 1);
     }
   } else if (params.action === 'ingest') {
     market.currentMetricValue = Math.max(
@@ -895,7 +1000,7 @@ function collectStakes(
       else no += amount;
     }
   }
-  const totals = poolTotals(market.pools[coin], coin);
+  const totals = poolTotals(market.pools[coin]);
   const crowdYes = totals.yesStakes - yes;
   const crowdNo = totals.noStakes - no;
   if (crowdYes > 0n) stakes.push({id: `crowd-yes-${coin}`, userId: 'crowd', side: 'YES', amount: crowdYes});
@@ -908,13 +1013,10 @@ function collectStakes(
   return {stakes, owners};
 }
 
-function credit(player: PlayerRecord, coin: CoinType, micro: bigint) {
-  const amt = fromMicro(micro);
-  if (coin === 'SC') {
-    player.account.scBalance = Number((player.account.scBalance + amt).toFixed(6));
-  } else {
-    player.account.ccBalance = Number((player.account.ccBalance + amt).toFixed(6));
-  }
+function credit(player: PlayerRecord, micro: bigint) {
+  player.account.ccBalance = Number(
+    (player.account.ccBalance + fromMicro(micro)).toFixed(6)
+  );
 }
 
 /**
@@ -941,12 +1043,12 @@ export function settleServerMarket(
     return {ok: false as const, error: 'Market already settled.'};
   }
 
-  const paid: Record<CoinType, bigint> = {SC: 0n, CC: 0n};
+  const paid: Record<CoinType, bigint> = {CC: 0n};
   const voidedPools: string[] = [];
 
-  for (const coin of ['SC', 'CC'] as CoinType[]) {
+  for (const coin of ['CC'] as CoinType[]) {
     const {stakes, owners} = collectStakes(store, market, coin);
-    const totals = poolTotals(market.pools[coin], coin);
+    const totals = poolTotals(market.pools[coin]);
     const reason = voidReason(totals, flags);
 
     if (reason) {
@@ -954,7 +1056,7 @@ export function settleServerMarket(
       for (const r of res.refunds) {
         const o = owners.get(r.stakeId);
         if (!o) continue;
-        credit(o.player, coin, r.amount);
+        credit(o.player, r.amount);
         Object.assign(o.bid, {settled: true, voided: true, won: undefined, payout: fromMicro(r.amount)});
       }
       if (stakes.length > 0 || totals.seed > 0n) voidedPools.push(`${coin}:${reason}`);
@@ -966,7 +1068,7 @@ export function settleServerMarket(
     for (const [stakeId, o] of owners) {
       const payout = byStake.get(stakeId);
       if (payout) {
-        credit(o.player, coin, payout.net);
+        credit(o.player, payout.net);
         paid[coin] += payout.net;
       }
       Object.assign(o.bid, {
@@ -976,18 +1078,14 @@ export function settleServerMarket(
       });
     }
     const creatorFee = fromMicro(result.feeTotals.postCreator);
-    if (coin === 'SC') {
-      market.creatorPool.scAmount = Number((market.creatorPool.scAmount + creatorFee).toFixed(6));
-    } else {
-      market.creatorPool.ccAmount = Number((market.creatorPool.ccAmount + creatorFee).toFixed(6));
-    }
+    market.creatorPool.ccAmount = Number((market.creatorPool.ccAmount + creatorFee).toFixed(6));
   }
 
   // A market is "voided" when every pool that had activity voided.
   const allVoided =
     voidedPools.length > 0 &&
-    (['SC', 'CC'] as CoinType[]).every((c) => {
-      const t = poolTotals(market.pools[c], c);
+    (['CC'] as CoinType[]).every((c) => {
+      const t = poolTotals(market.pools[c]);
       return voidReason(t, flags) !== null;
     });
 
@@ -997,7 +1095,6 @@ export function settleServerMarket(
   market.voidReason = allVoided ? voidedPools.join(', ') : undefined;
   market.closesInSeconds = 0;
 
-  const scWon = fromMicro(paid.SC);
   const ccWon = fromMicro(paid.CC);
   store.auditLog.unshift({
     id: `aud-${Date.now()}`,
@@ -1007,7 +1104,7 @@ export function settleServerMarket(
     timestamp: new Date().toISOString(),
     details: allVoided
       ? `Voided (${market.voidReason}); all stakes refunded`
-      : `Settled ${winningSide} | ATTN paid: ${scWon.toFixed(2)}, AURA paid: ${ccWon.toFixed(2)}` +
+      : `Settled ${winningSide} | ATTN paid: ${ccWon.toFixed(2)}` +
         (voidedPools.length ? ` | voided pools: ${voidedPools.join(', ')}` : ''),
   });
 
@@ -1021,7 +1118,6 @@ export function settleServerMarket(
     market,
     bids: activePlayer.bids,
     account: activePlayer.account,
-    scWonTotal: Number(scWon.toFixed(2)),
     ccWonTotal: Math.round(ccWon),
   };
 }
@@ -1035,7 +1131,7 @@ export function voidServerMarket(
   return settleServerMarket(marketId, 'NO', undefined, actor, {[reason]: true});
 }
 
-export function processServerAmoe(params: {
+export function processDailyAttnAction(params: {
   playerId?: string;
   type: 'daily' | 'refill';
 }) {
@@ -1177,8 +1273,8 @@ export function exportStorePayload(): PersistedStorePayload {
 export function importStorePayload(payload: PersistedStorePayload | null) {
   const store = getStore();
   store.markets = payload?.markets ?? [];
-  store.players = payload?.players ?? {guest: createGuestPlayer()};
-  if (!store.players.guest) store.players.guest = createGuestPlayer();
+  // Same clean-up as offline restores: single ATTN coin, liked/followed lists.
+  store.players = sanitizeRestoredPlayers(payload?.players);
   store.auditLog = payload?.auditLog ?? [];
   store.meta = {...emptyMeta(), ...(payload?.meta ?? {})};
   liveDirty = false;
@@ -1244,4 +1340,27 @@ export function createImportedMarket(market: AttentionMarket) {
   persistToDisk(store);
   broadcast({type: 'market_created', market});
   return {ok: true as const, market, duplicate: false};
+}
+
+/** Map-like view over the pending email codes kept in the shared live state. */
+export function liveOtpStore() {
+  const meta = getStoreMeta();
+  if (!meta.otp) meta.otp = {};
+  const records = meta.otp;
+  // Drop expired codes so the saved state stays small.
+  const now = Date.now();
+  for (const [k, v] of Object.entries(records)) {
+    if (v.expiresAt < now) delete records[k];
+  }
+  return {
+    get: (k: string) => records[k],
+    set: (k: string, v: OtpRecord) => {
+      records[k] = v;
+      markDirty();
+    },
+    delete: (k: string) => {
+      delete records[k];
+      markDirty();
+    },
+  };
 }

@@ -4,6 +4,7 @@ import {useState} from 'react';
 import {ArrowUpRight, Link2, Sparkles, X, Zap} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import type {AttentionMarket} from '@/lib/parimutuel';
+import {SpectrumRule} from './BrandWordmark';
 
 interface PullSocialPostModalProps {
   isOpen: boolean;
@@ -85,20 +86,21 @@ export default function PullSocialPostModal({
             role="dialog"
             aria-modal="true"
             aria-label="Pull social media post into 810 feed"
-            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border-t sm:border border-white/15 bg-zinc-950/95 backdrop-blur-xl px-4 pb-6 pt-2.5 sm:p-5 shadow-2xl"
+            className="relative w-full sm:max-w-md overflow-hidden rounded-t-3xl sm:rounded-3xl border-t sm:border border-[#F7DBB0]/15 bg-[#09090B]/95 backdrop-blur-xl px-4 pb-6 pt-2.5 sm:p-5 shadow-2xl"
           >
+            <SpectrumRule className="absolute inset-x-0 top-0 opacity-85" />
             <div
               aria-hidden="true"
-              className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-700 sm:hidden"
+              className="mx-auto mb-3 mt-1 h-1 w-10 rounded-full bg-zinc-700 sm:hidden"
             />
 
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#CCFF00]/15 text-[#CCFF00]">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FEC70A]/15 text-[#FEC70A]">
                   <Link2 className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="font-display text-sm font-bold text-zinc-50">
+                  <h2 className="font-display text-sm font-bold text-[#F7DBB0]">
                     Pull Social Post
                   </h2>
                   <p className="text-[11px] text-zinc-400">
@@ -111,7 +113,7 @@ export default function PullSocialPostModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close pull post drawer"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:text-white cursor-pointer"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#100F12] text-zinc-300 hover:border-[#F7DBB0]/30 hover:text-[#FAF4EA] cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -134,7 +136,7 @@ export default function PullSocialPostModal({
                     setErrorText(null);
                   }}
                   placeholder="https://www.instagram.com/reels/Df9bZK6Nipf/"
-                  className="min-h-[44px] w-full rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-xs text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
                 />
               </div>
 
@@ -151,7 +153,7 @@ export default function PullSocialPostModal({
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
                   placeholder="Will this reel clear 5M views in 48h?"
-                  className="min-h-[42px] w-full rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-xs text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
                 />
               </div>
 
@@ -167,8 +169,8 @@ export default function PullSocialPostModal({
                       onClick={() => setTargetViews(p.value)}
                       className={`min-h-[36px] rounded-lg border font-mono text-xs font-bold cursor-pointer transition-colors ${
                         targetViews === p.value
-                          ? 'border-[#CCFF00]/60 bg-[#CCFF00]/15 text-[#CCFF00]'
-                          : 'border-white/10 bg-zinc-900 text-zinc-300'
+                          ? 'border-[#FEC70A]/60 bg-[#FEC70A]/15 text-[#FEC70A]'
+                          : 'border-white/10 bg-[#100F12] text-zinc-300 hover:border-[#F7DBB0]/30'
                       }`}
                     >
                       {p.label}
@@ -177,9 +179,9 @@ export default function PullSocialPostModal({
                 </div>
               </div>
 
-              <div className="flex items-start gap-2 rounded-xl border border-white/10 bg-zinc-900/50 px-3 py-2 text-[11px] text-zinc-400">
+              <div className="flex items-start gap-2 rounded-xl border border-white/10 bg-[#100F12]/80 px-3 py-2 text-[11px] text-zinc-400">
                 <Zap
-                  className="h-3.5 w-3.5 shrink-0 text-[#CCFF00] mt-0.5"
+                  className="h-3.5 w-3.5 shrink-0 text-[#FEC70A] mt-0.5"
                   aria-hidden="true"
                 />
                 <span>
@@ -189,13 +191,13 @@ export default function PullSocialPostModal({
               </div>
 
               {errorText && (
-                <p className="text-xs font-medium text-[#EF4444]">{errorText}</p>
+                <p className="text-xs font-medium text-[#FF5E73]">{errorText}</p>
               )}
 
               <button
                 type="submit"
                 disabled={loading}
-                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#CCFF00] px-4 text-sm font-bold text-zinc-950 hover:bg-[#D9FF33] disabled:opacity-50 active:scale-[0.98] transition-all cursor-pointer"
+                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#FEC70A] px-4 text-sm font-bold text-black hover:bg-[#FFD646] disabled:opacity-50 active:scale-[0.98] transition-all cursor-pointer"
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 <span>{loading ? 'Pulling Post...' : 'Launch in Feed'}</span>

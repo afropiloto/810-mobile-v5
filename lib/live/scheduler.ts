@@ -11,7 +11,7 @@ import {
 import {INITIAL_MARKETS} from '../initial-markets';
 import type {AttentionMarket} from '../parimutuel';
 import {MARKETS_PER_DAY, MARKET_DURATION_MS, TICK_MIN_INTERVAL_MS} from './config';
-import {SEED_AURA, SEED_SC, buildMarketFromVideo} from './market-factory';
+import {SEED_AURA, buildMarketFromVideo} from './market-factory';
 import {createYoutubeApi, type YtApi, type YtVideo} from './youtube';
 
 export interface TickResult {
@@ -104,7 +104,6 @@ export async function tickMarkets(opts?: {
   for (const m of getMarketsRaw()) {
     if (!m.youtubeVideoId || m.status !== 'LIVE' || m.pools.CC.seed !== undefined) continue;
     m.pools.CC = {yes: Math.max(0, m.pools.CC.yes - 5000), no: Math.max(0, m.pools.CC.no - 5000), seed: SEED_AURA};
-    m.pools.SC = {yes: Math.max(0, m.pools.SC.yes - 150), no: Math.max(0, m.pools.SC.no - 150), seed: SEED_SC};
     markDirty();
   }
 
@@ -206,7 +205,7 @@ function freshRound(template: AttentionMarket, round: number, nowMs: number): At
   return {
     ...template,
     id: round === 1 ? template.id : `${template.id}-r${round}`,
-    pools: {SC: {...template.pools.SC}, CC: {...template.pools.CC}},
+    pools: {CC: {...template.pools.CC}},
     creatorPool: {...template.creatorPool},
     recentActivity: template.recentActivity.map((a) => ({...a})),
     comments: template.comments.map((c) => ({...c})),

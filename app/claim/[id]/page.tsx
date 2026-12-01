@@ -14,8 +14,8 @@ export default async function CreatorClaimPage({
 
   if (!market) {
     return (
-      <main className="min-h-dvh bg-zinc-950 text-zinc-50 flex flex-col items-center justify-center p-6 text-center">
-        <h1 className="font-display text-2xl font-bold">
+      <main className="min-h-dvh bg-black text-[#FAF4EA] flex flex-col items-center justify-center p-6 text-center">
+        <h1 className="font-display text-2xl font-bold text-[#F7DBB0]">
           Creator claim link not found
         </h1>
         <p className="mt-2 text-sm text-zinc-400">
@@ -23,7 +23,7 @@ export default async function CreatorClaimPage({
         </p>
         <Link
           href="/"
-          className="mt-5 inline-flex min-h-[44px] items-center rounded-xl bg-[#CCFF00] px-5 text-xs font-bold text-zinc-950"
+          className="mt-5 inline-flex min-h-[44px] items-center rounded-xl bg-[#FEC70A] px-5 text-xs font-bold text-black hover:bg-[#FFD646]"
         >
           Back to 810
         </Link>

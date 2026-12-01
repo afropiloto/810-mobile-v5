@@ -1,11 +1,14 @@
 'use client';
 
 import {
+  Activity,
+  Apple,
   AudioLines,
   Chrome,
   Clapperboard,
   Ghost,
   Instagram,
+  Mail,
   Music2,
   Podcast,
   Radio,
@@ -163,6 +166,18 @@ export function HostSourceLogo({
     );
   }
 
+  if (source === 'WHOOP Live') {
+    return (
+      <span
+        title="Tracked via WHOOP Biometrics API"
+        aria-label="Tracked via WHOOP Biometrics API"
+        className={`${baseClass} bg-zinc-950 text-[#00F0B5] border border-[#00F0B5]/60`}
+      >
+        <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
   return (
     <span
       title="Hosted on TikTok"
@@ -184,6 +199,22 @@ export default function SocialBrandLogo({
       : 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg';
 
   const iconClass = size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4';
+
+  if (provider === 'Apple') {
+    return (
+      <span className={`${boxClass} bg-white text-zinc-950`}>
+        <Apple className={iconClass} aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (provider === 'Email') {
+    return (
+      <span className={`${boxClass} bg-[#FEC70A] text-black`}>
+        <Mail className={iconClass} aria-hidden="true" />
+      </span>
+    );
+  }
 
   if (provider === 'Snapchat') {
     return (

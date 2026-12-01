@@ -128,7 +128,9 @@ export default function AttentionMarketsApp() {
       markets: AttentionMarket[];
       bids: UserBid[];
       session?: PrivySession | null;
-      account?: {scBalance: number; ccBalance: number; dailyClaimed: boolean};
+      account?: {ccBalance: number; dailyClaimed: boolean};
+      likedMarketIds?: string[];
+      followedHandles?: string[];
     }) => {
       setMarkets(data.markets);
       setUserBids(data.bids);
@@ -136,6 +138,16 @@ export default function AttentionMarketsApp() {
       if (data.account) {
         setCcBalance(data.account.ccBalance);
         setDailyClaimed(data.account.dailyClaimed);
+      }
+      if (Array.isArray(data.likedMarketIds)) {
+        const nextLiked: Record<string, boolean> = {};
+        for (const id of data.likedMarketIds) nextLiked[id] = true;
+        setLikedIds(nextLiked);
+      }
+      if (Array.isArray(data.followedHandles)) {
+        const nextFollowed: Record<string, boolean> = {};
+        for (const h of data.followedHandles) nextFollowed[h] = true;
+        setFollowedCreators(nextFollowed);
       }
       setLoaded(true);
     },
@@ -386,12 +398,25 @@ export default function AttentionMarketsApp() {
     scrollToMarketIndex,
   ]);
 
-  const handleToggleFollow = (handle: string) => {
+  const handleToggleFollow = async (handle: string) => {
     const nextFollowing = !followedCreators[handle];
     setFollowedCreators((prev) => ({...prev, [handle]: nextFollowing}));
     showToast(
       nextFollowing ? `Following ${handle}` : `Unfollowed ${handle}`
     );
+    try {
+      await fetch('/api/social/metrics', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          action: 'follow',
+          handle,
+          following: nextFollowing,
+        }),
+      });
+    } catch {
+      // Non-fatal UI sync fallback
+    }
   };
 
   const handleToggleLike = async (marketId: string) => {
@@ -650,7 +675,7 @@ export default function AttentionMarketsApp() {
       ? `${privySession.provider.toLowerCase()}:${privySession.handle.toLowerCase()}`
       : undefined;
     try {
-      const res = await fetch('/api/amoe', {
+      const res = await fetch('/api/daily-attn', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({type: 'daily', playerId}),
@@ -673,7 +698,7 @@ export default function AttentionMarketsApp() {
       ? `${privySession.provider.toLowerCase()}:${privySession.handle.toLowerCase()}`
       : undefined;
     try {
-      const res = await fetch('/api/amoe', {
+      const res = await fetch('/api/daily-attn', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({type: 'refill', playerId}),
@@ -704,7 +729,7 @@ export default function AttentionMarketsApp() {
 
   return (
     <div
-      className={`mx-auto w-full max-w-[480px] bg-zinc-950 text-zinc-50 flex flex-col ${
+      className={`mx-auto w-full max-w-[480px] bg-black text-[#FAF4EA] flex flex-col ${
         activeView === 'feed'
           ? 'h-dvh overflow-hidden'
           : 'min-h-dvh pb-[var(--nav-h)]'
@@ -716,7 +741,7 @@ export default function AttentionMarketsApp() {
         attnBalance={ccBalance}
         privySession={privySession}
         onOpenLeaderboard={() => openLeaderboardWithTab('leaderboard')}
-        onOpenDailyDrop={() => openLeaderboardWithTab('amoe')}
+        onOpenDailyDrop={() => openLeaderboardWithTab('daily')}
         onOpenPrivyLogin={() => setPrivyModalOpen(true)}
       />
 
@@ -729,7 +754,7 @@ export default function AttentionMarketsApp() {
             exit={{opacity: 0, y: -12}}
             transition={{duration: 0.18}}
             role="status"
-            className="fixed top-14 left-1/2 -translate-x-1/2 z-50 rounded-xl border border-[#CCFF00]/40 bg-zinc-900/95 backdrop-blur-md px-4 py-2.5 text-xs font-semibold text-[#CCFF00] shadow-xl whitespace-nowrap"
+            className="fixed top-14 left-1/2 -translate-x-1/2 z-50 rounded-xl border border-[#FEC70A]/45 bg-[#100F12]/95 backdrop-blur-md px-4 py-2.5 text-xs font-semibold text-[#FEC70A] shadow-xl whitespace-nowrap"
           >
             {toastText}
           </motion.div>
@@ -775,7 +800,7 @@ export default function AttentionMarketsApp() {
                   <button
                     type="button"
                     onClick={() => setSelectedCategory('All')}
-                    className="mt-4 min-h-[44px] rounded-xl bg-[#CCFF00] px-4 text-xs font-bold text-zinc-950 cursor-pointer"
+                    className="mt-4 min-h-[44px] rounded-xl bg-[#FEC70A] px-4 text-xs font-bold text-black cursor-pointer"
                   >
                     Show All Markets
                   </button>
@@ -829,13 +854,13 @@ export default function AttentionMarketsApp() {
       {/* Mobile Bottom Tab Navigation (hugs the bottom edge) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 left-1/2 z-40 grid h-[var(--nav-h)] w-full max-w-[480px] -translate-x-1/2 grid-cols-4 items-end border-t border-white/10 bg-zinc-950/90 pb-[var(--nav-icon-pad)] backdrop-blur-md"
+        className="fixed bottom-0 left-1/2 z-40 grid h-[var(--nav-h)] w-full max-w-[480px] -translate-x-1/2 grid-cols-4 items-end border-t border-white/10 bg-black/95 pb-[var(--nav-icon-pad)] backdrop-blur-md"
       >
         <button
           type="button"
           onClick={() => setActiveView('feed')}
           className={`flex min-h-[40px] flex-col items-center justify-center gap-0.5 ${
-            activeView === 'feed' ? 'text-[#CCFF00]' : 'text-zinc-400'
+            activeView === 'feed' ? 'text-[#FEC70A]' : 'text-zinc-400'
           }`}
         >
           <Flame className="h-5 w-5" aria-hidden="true" />
@@ -846,7 +871,7 @@ export default function AttentionMarketsApp() {
           type="button"
           onClick={() => setActiveView('markets')}
           className={`flex min-h-[40px] flex-col items-center justify-center gap-0.5 ${
-            activeView === 'markets' ? 'text-[#CCFF00]' : 'text-zinc-400'
+            activeView === 'markets' ? 'text-[#FEC70A]' : 'text-zinc-400'
           }`}
         >
           <LayoutGrid className="h-5 w-5" aria-hidden="true" />
@@ -857,7 +882,7 @@ export default function AttentionMarketsApp() {
           type="button"
           onClick={() => setActiveView('my810s')}
           className={`flex min-h-[40px] flex-col items-center justify-center gap-0.5 ${
-            activeView === 'my810s' ? 'text-[#CCFF00]' : 'text-zinc-400'
+            activeView === 'my810s' ? 'text-[#FEC70A]' : 'text-zinc-400'
           }`}
         >
           <Trophy className="h-5 w-5" aria-hidden="true" />
@@ -869,7 +894,7 @@ export default function AttentionMarketsApp() {
         <button
           type="button"
           onClick={() => openLeaderboardWithTab('leaderboard')}
-          className="flex min-h-[40px] flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-[#CCFF00]"
+          className="flex min-h-[40px] flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-[#FEC70A]"
         >
           <Crown className="h-5 w-5" aria-hidden="true" />
           <span className="text-[10px] font-medium tracking-tight">
@@ -889,7 +914,7 @@ export default function AttentionMarketsApp() {
         privySession={privySession}
         onOpenPrivyLogin={() => setPrivyModalOpen(true)}
         onPlaceBid={handlePlaceBid}
-        onOpenDailyAttn={() => openLeaderboardWithTab('amoe')}
+        onOpenDailyAttn={() => openLeaderboardWithTab('daily')}
       />
 
       {/* Creator Pool Claim Link Modal */}
@@ -909,41 +934,47 @@ export default function AttentionMarketsApp() {
         activeCoin={activeCoin}
         isOpen={shareMarketId !== null}
         onClose={() => setShareMarketId(null)}
-        onShared={(label) => showToast(label)}
+        onShared={(label) => {
+          showToast(label);
+          if (shareMarketId) {
+            fetch('/api/social/metrics', {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({marketId: shareMarketId, action: 'share'}),
+            }).catch(() => {});
+          }
+        }}
       />
 
-      {/* Privy Social Login Modal */}
+      {/* Privy Social & Email OTP Account Modal */}
       <PrivyLoginModal
         isOpen={privyModalOpen}
         onClose={() => setPrivyModalOpen(false)}
         session={privySession}
-        onLoginSuccess={async (session) => {
-          try {
-            const res = await fetch('/api/auth/session', {
-              method: 'POST',
-              headers: {'Content-Type': 'application/json'},
-              body: JSON.stringify({
-                handle: session.handle,
-                provider: session.provider,
-                displayName: session.displayName,
-              }),
-            });
-            const data = await res.json();
-            if (res.ok && data.ok) {
-              setPrivySession(data.session);
-              setCcBalance(data.account.ccBalance);
-              setDailyClaimed(data.account.dailyClaimed);
-              setUserBids(data.bids);
-              showToast(
-                `Signed in via ${data.session.provider} as ${data.session.handle}`
-              );
-              return;
-            }
-          } catch {
-            // fallback
-          }
+        onAuthenticated={({
+          session,
+          account,
+          bids,
+          likedMarketIds,
+          followedHandles,
+        }) => {
           setPrivySession(session);
-          showToast(`Signed in via ${session.provider} as ${session.handle}`);
+          setCcBalance(account.ccBalance);
+          setDailyClaimed(account.dailyClaimed);
+          setUserBids(bids);
+          if (Array.isArray(likedMarketIds)) {
+            const nextLiked: Record<string, boolean> = {};
+            for (const id of likedMarketIds) nextLiked[id] = true;
+            setLikedIds(nextLiked);
+          }
+          if (Array.isArray(followedHandles)) {
+            const nextFollowed: Record<string, boolean> = {};
+            for (const h of followedHandles) nextFollowed[h] = true;
+            setFollowedCreators(nextFollowed);
+          }
+          showToast(
+            `Signed in via ${session.provider} as ${session.handle}`
+          );
         }}
         onLogout={async () => {
           try {
@@ -953,12 +984,37 @@ export default function AttentionMarketsApp() {
               setCcBalance(data.account.ccBalance);
               setDailyClaimed(data.account.dailyClaimed);
               setUserBids(data.bids);
+              const nextLiked: Record<string, boolean> = {};
+              for (const id of data.likedMarketIds ?? []) nextLiked[id] = true;
+              setLikedIds(nextLiked);
+              const nextFollowed: Record<string, boolean> = {};
+              for (const h of data.followedHandles ?? []) nextFollowed[h] = true;
+              setFollowedCreators(nextFollowed);
             }
           } catch {
             // ignore
           }
           setPrivySession(null);
           showToast('Signed out.');
+        }}
+        onDeleteAccount={async () => {
+          try {
+            const res = await fetch('/api/auth/session?deleteAccount=1', {
+              method: 'DELETE',
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+              setCcBalance(data.account.ccBalance);
+              setDailyClaimed(data.account.dailyClaimed);
+              setUserBids(data.bids);
+              setLikedIds({});
+              setFollowedCreators({});
+            }
+          } catch {
+            // ignore
+          }
+          setPrivySession(null);
+          showToast('Account & data deleted.');
         }}
       />
 
