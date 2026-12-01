@@ -1,5 +1,10 @@
 import {NextRequest, NextResponse} from 'next/server';
-import {getStateSnapshot, syncServerSocialMetric} from '@/lib/server-store';
+import {
+  getStateSnapshot,
+  syncServerSocialMetric,
+  toggleServerFollow,
+} from '@/lib/server-store';
+import {getVerifiedPlayerId, isSameOriginPost} from '@/lib/session-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,10 +43,44 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!isSameOriginPost(req)) {
+    return NextResponse.json(
+      {ok: false, error: 'Invalid request origin.'},
+      {status: 403}
+    );
+  }
+
   try {
     const body = await req.json();
+    const playerId =
+      getVerifiedPlayerId(req) ||
+      (typeof body.playerId === 'string' ? body.playerId : undefined);
+    const action =
+      body.action === 'ingest'
+        ? 'ingest'
+        : body.action === 'follow'
+          ? 'follow'
+          : body.action === 'share'
+            ? 'share'
+            : 'like';
+
+    if (action === 'follow') {
+      const handle = String(body.handle || '').trim();
+      if (!handle) {
+        return NextResponse.json(
+          {ok: false, error: 'handle is required.'},
+          {status: 400}
+        );
+      }
+      const result = toggleServerFollow({
+        playerId,
+        handle,
+        following: Boolean(body.following),
+      });
+      return NextResponse.json(result);
+    }
+
     const marketId = String(body.marketId || '');
-    const action = body.action === 'ingest' ? 'ingest' : 'like';
     const likesDelta =
       typeof body.likesDelta === 'number' ? body.likesDelta : undefined;
     const metricDelta =
@@ -55,6 +94,7 @@ export async function POST(req: NextRequest) {
     }
 
     const result = syncServerSocialMetric({
+      playerId,
       marketId,
       action,
       likesDelta,

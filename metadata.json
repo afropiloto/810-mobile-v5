@@ -1,6 +1,6 @@
 {
   "name": "LockIn",
-  "description": "Gen-Z TikTok-style mobile attention markets with dynamic parimutuel binary bids, off-the-clock athlete and NIL drops, and dual-coin AMOE rewards.",
+  "description": "Gen-Z TikTok-style mobile attention markets with dynamic parimutuel binary predictions across trending culture, athletes, NIL, creators, events, and brands using free-to-play ATTN.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

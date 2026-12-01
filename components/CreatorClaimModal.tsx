@@ -16,6 +16,7 @@ import {
 import {AnimatePresence, motion} from 'motion/react';
 import type {AttentionMarket} from '@/lib/parimutuel';
 import {formatCoinAmount} from '@/lib/parimutuel';
+import {SpectrumRule} from './BrandWordmark';
 import CustomSelect, {type SelectOption} from './CustomSelect';
 
 const DONATION_CAUSES = [
@@ -113,21 +114,22 @@ export default function CreatorClaimModal({
             role="dialog"
             aria-modal="true"
             aria-label={`Creator pool for ${market.handle}`}
-            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border-t sm:border border-white/15 bg-zinc-950/95 backdrop-blur-xl px-4 pb-6 pt-2.5 sm:p-5 shadow-2xl"
+            className="relative w-full sm:max-w-md overflow-hidden rounded-t-3xl sm:rounded-3xl border-t sm:border border-[#F7DBB0]/15 bg-[#09090B]/95 backdrop-blur-xl px-4 pb-6 pt-2.5 sm:p-5 shadow-2xl"
           >
+            <SpectrumRule className="absolute inset-x-0 top-0 opacity-85" />
             <div
               aria-hidden="true"
-              className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-700 sm:hidden"
+              className="mx-auto mb-3 mt-1 h-1 w-10 rounded-full bg-zinc-700 sm:hidden"
             />
 
             {/* Header */}
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#CCFF00]/15 text-[#CCFF00]">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FEC70A]/15 text-[#FEC70A]">
                   <Gift className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="font-display text-sm font-bold text-zinc-50 truncate">
+                  <h2 className="font-display text-sm font-bold text-[#F7DBB0] truncate">
                     {market.creatorName} Pool
                   </h2>
                   <p className="text-[11px] text-zinc-400 truncate">
@@ -140,30 +142,30 @@ export default function CreatorClaimModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close creator pool drawer"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:text-white cursor-pointer"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#100F12] text-zinc-300 hover:border-[#F7DBB0]/30 hover:text-[#FAF4EA] cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
             {/* Pool Balance Banner */}
-            <div className="mt-3.5 rounded-2xl border border-[#CCFF00]/25 bg-zinc-900/70 px-4 py-3">
+            <div className="mt-3.5 rounded-2xl border border-[#FEC70A]/25 bg-[#100F12] px-4 py-3">
               <div className="flex items-center justify-between text-[11px] text-zinc-400">
                 <span>Accrued Creator Pool</span>
                 <span
                   className={`font-mono font-bold ${
                     claimStatus === 'UNCLAIMED'
-                      ? 'text-[#CCFF00]'
+                      ? 'text-[#FEC70A]'
                       : claimStatus === 'DONATED'
-                        ? 'text-pink-400'
-                        : 'text-emerald-400'
+                        ? 'text-[#FF4BA2]'
+                        : 'text-[#F7DBB0]'
                   }`}
                 >
                   {claimStatus}
                 </span>
               </div>
               <div className="mt-1 font-mono tabular-nums">
-                <span className="text-xl font-bold text-[#CCFF00]">
+                <span className="text-xl font-bold text-[#FEC70A]">
                   {formatCoinAmount(ccAmount, 'CC')}
                 </span>
               </div>
@@ -172,8 +174,8 @@ export default function CreatorClaimModal({
             {/* Already Claimed / Donated State */}
             {claimStatus !== 'UNCLAIMED' ? (
               <div className="mt-3.5 space-y-3">
-                <div className="rounded-2xl border border-[#CCFF00]/35 bg-[#CCFF00]/10 p-4 space-y-1.5">
-                  <div className="flex items-center gap-2 text-sm font-bold text-[#CCFF00]">
+                <div className="rounded-2xl border border-[#FEC70A]/35 bg-[#FEC70A]/10 p-4 space-y-1.5">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#FEC70A]">
                     <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>
                       {claimStatus === 'CLAIMED'
@@ -191,11 +193,11 @@ export default function CreatorClaimModal({
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-xs font-bold text-zinc-100 hover:border-[#CCFF00] cursor-pointer"
+                  className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-xs font-bold text-[#FAF4EA] hover:border-[#FEC70A] cursor-pointer"
                 >
                   {copied ? (
                     <>
-                      <Check className="h-4 w-4 text-[#CCFF00]" aria-hidden="true" />
+                      <Check className="h-4 w-4 text-[#FEC70A]" aria-hidden="true" />
                       <span>Copied Receipt Link</span>
                     </>
                   ) : (
@@ -209,7 +211,7 @@ export default function CreatorClaimModal({
             ) : (
               <>
                 {/* Segmented Action Tabs: Claim | Donate | Link & Notify */}
-                <div className="mt-3.5 grid grid-cols-3 gap-1 rounded-xl bg-zinc-900 p-1 border border-white/10">
+                <div className="mt-3.5 grid grid-cols-3 gap-1 rounded-xl bg-[#100F12] p-1 border border-white/10">
                   <button
                     type="button"
                     onClick={() => {
@@ -218,8 +220,8 @@ export default function CreatorClaimModal({
                     }}
                     className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-colors cursor-pointer ${
                       activeTab === 'claim'
-                        ? 'bg-[#CCFF00] text-zinc-950'
-                        : 'text-zinc-400 hover:text-zinc-100'
+                        ? 'bg-[#FEC70A] text-black'
+                        : 'text-zinc-400 hover:text-[#FAF4EA]'
                     }`}
                   >
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -234,8 +236,8 @@ export default function CreatorClaimModal({
                     }}
                     className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-colors cursor-pointer ${
                       activeTab === 'donate'
-                        ? 'bg-[#FF2E93] text-zinc-950'
-                        : 'text-zinc-400 hover:text-zinc-100'
+                        ? 'bg-[#FF3D96] text-black'
+                        : 'text-zinc-400 hover:text-[#FAF4EA]'
                     }`}
                   >
                     <HeartHandshake className="h-3.5 w-3.5" aria-hidden="true" />
@@ -250,8 +252,8 @@ export default function CreatorClaimModal({
                     }}
                     className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-colors cursor-pointer ${
                       activeTab === 'share'
-                        ? 'bg-zinc-100 text-zinc-950'
-                        : 'text-zinc-400 hover:text-zinc-100'
+                        ? 'bg-[#F7DBB0] text-black'
+                        : 'text-zinc-400 hover:text-[#FAF4EA]'
                     }`}
                   >
                     <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
@@ -275,7 +277,7 @@ export default function CreatorClaimModal({
                         value={recipientHandle}
                         onChange={(e) => setRecipientHandle(e.target.value)}
                         placeholder={market.handle}
-                        className="min-h-[42px] w-full rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
+                        className="min-h-[42px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
                       />
                     </div>
 
@@ -283,7 +285,7 @@ export default function CreatorClaimModal({
                       type="button"
                       disabled={submitting}
                       onClick={() => void runAction('claim')}
-                      className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#CCFF00] px-4 text-sm font-bold text-zinc-950 hover:bg-[#D9FF33] active:scale-[0.98] disabled:opacity-50 transition-all cursor-pointer"
+                      className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#FEC70A] px-4 text-sm font-bold text-black hover:bg-[#FFD646] active:scale-[0.98] disabled:opacity-50 transition-all cursor-pointer"
                     >
                       <Sparkles className="h-4 w-4" aria-hidden="true" />
                       <span>
@@ -328,7 +330,7 @@ export default function CreatorClaimModal({
                         value={customCause}
                         onChange={(e) => setCustomCause(e.target.value)}
                         placeholder="e.g. Local Youth Track Club"
-                        className="min-h-[40px] w-full rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#FF2E93] focus:outline-none"
+                        className="min-h-[40px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-xs text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FF3D96] focus:outline-none"
                       />
                     </div>
 
@@ -336,7 +338,7 @@ export default function CreatorClaimModal({
                       type="button"
                       disabled={submitting}
                       onClick={() => void runAction('donate')}
-                      className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF2E93] px-4 text-sm font-bold text-zinc-950 hover:bg-[#FF5CA8] active:scale-[0.98] disabled:opacity-50 transition-all cursor-pointer"
+                      className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF3D96] px-4 text-sm font-bold text-black hover:bg-[#FF63AB] active:scale-[0.98] disabled:opacity-50 transition-all cursor-pointer"
                     >
                       <HeartHandshake className="h-4 w-4" aria-hidden="true" />
                       <span className="truncate">
@@ -357,17 +359,17 @@ export default function CreatorClaimModal({
                         readOnly
                         value={fullClaimUrl}
                         aria-label="Creator claim URL"
-                        className="min-h-[42px] flex-1 rounded-xl border border-white/15 bg-zinc-900 px-3 font-mono text-xs text-zinc-200 focus:outline-none"
+                        className="min-h-[42px] flex-1 rounded-xl border border-white/15 bg-[#100F12] px-3 font-mono text-xs text-zinc-200 focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={handleCopy}
-                        className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-xs font-bold text-zinc-100 hover:border-[#CCFF00] cursor-pointer whitespace-nowrap"
+                        className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-xs font-bold text-[#FAF4EA] hover:border-[#FEC70A] cursor-pointer whitespace-nowrap"
                       >
                         {copied ? (
                           <>
                             <Check
-                              className="h-4 w-4 text-[#CCFF00]"
+                              className="h-4 w-4 text-[#FEC70A]"
                               aria-hidden="true"
                             />
                             <span>Copied</span>
@@ -386,7 +388,7 @@ export default function CreatorClaimModal({
                         type="button"
                         disabled={market.creatorPool.notified || submitting}
                         onClick={() => void runAction('notify')}
-                        className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#CCFF00] px-3 text-xs font-bold text-zinc-950 hover:bg-[#D9FF33] disabled:opacity-50 cursor-pointer"
+                        className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#FEC70A] px-3 text-xs font-bold text-black hover:bg-[#FFD646] disabled:opacity-50 cursor-pointer"
                       >
                         <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>
@@ -399,7 +401,7 @@ export default function CreatorClaimModal({
                       <Link
                         href={claimPath}
                         onClick={onClose}
-                        className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-zinc-900 px-3 text-xs font-bold text-zinc-100 hover:border-white/30 whitespace-nowrap"
+                        className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#100F12] px-3 text-xs font-bold text-[#FAF4EA] hover:border-[#F7DBB0]/35 whitespace-nowrap"
                       >
                         <span>Full Page</span>
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -409,7 +411,7 @@ export default function CreatorClaimModal({
                 )}
 
                 {errorText && (
-                  <p className="mt-2.5 text-xs font-medium text-[#EF4444]">
+                  <p className="mt-2.5 text-xs font-medium text-[#FF5E73]">
                     {errorText}
                   </p>
                 )}

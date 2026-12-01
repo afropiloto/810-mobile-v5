@@ -93,8 +93,8 @@ export default function BidCelebrationOverlay({
             transition={{duration: 0.75, ease: [0.16, 1, 0.3, 1]}}
             className={`absolute h-44 w-44 rounded-full border-4 ${
               celebration.side === 'YES'
-                ? 'border-[#CCFF00]'
-                : 'border-[#FF2E93]'
+                ? 'border-[#FEC70A]'
+                : 'border-[#FF3D96]'
             }`}
           />
 
@@ -130,37 +130,37 @@ export default function BidCelebrationOverlay({
               transition={{type: 'spring', damping: 20, stiffness: 380}}
               className={`relative rounded-2xl border px-5 py-3.5 shadow-2xl backdrop-blur-xl ${
                 celebration.side === 'YES'
-                  ? 'border-[#CCFF00]/70 bg-zinc-950/90 shadow-[#CCFF00]/20'
-                  : 'border-[#FF2E93]/70 bg-zinc-950/90 shadow-[#FF2E93]/20'
+                  ? 'border-[#FEC70A]/75 bg-black/90 shadow-[#FEC70A]/20'
+                  : 'border-[#FF3D96]/75 bg-black/90 shadow-[#FF3D96]/20'
               }`}
             >
               <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold uppercase tracking-wider">
                 <Zap
                   className={`h-4 w-4 ${
                     celebration.side === 'YES'
-                      ? 'text-[#CCFF00]'
-                      : 'text-[#FF2E93]'
+                      ? 'text-[#FEC70A]'
+                      : 'text-[#FF4BA2]'
                   }`}
                   aria-hidden="true"
                 />
                 <span
                   className={
                     celebration.side === 'YES'
-                      ? 'text-[#CCFF00]'
-                      : 'text-[#FF2E93]'
+                      ? 'text-[#FEC70A]'
+                      : 'text-[#FF4BA2]'
                   }
                 >
                   LOCKED IN · {celebration.sideLabel}
                 </span>
               </div>
 
-              <div className="mt-1 text-center font-mono text-lg font-extrabold tabular-nums text-white">
+              <div className="mt-1 text-center font-mono text-lg font-extrabold tabular-nums text-[#FAF4EA]">
                 {formatCoinAmount(celebration.amount, celebration.coin)}{' '}
                 <span
                   className={
                     celebration.side === 'YES'
-                      ? 'text-[#CCFF00]'
-                      : 'text-[#FF2E93]'
+                      ? 'text-[#FEC70A]'
+                      : 'text-[#FF4BA2]'
                   }
                 >
                   @ {celebration.projectedMult.toFixed(2)}x
@@ -169,7 +169,7 @@ export default function BidCelebrationOverlay({
 
               <div className="mt-0.5 text-center font-mono text-[11px] font-semibold tabular-nums text-zinc-300">
                 Est. payout{' '}
-                <span className="text-white">
+                <span className="text-[#F7DBB0]">
                   {formatCoinAmount(celebration.projectedPayout, celebration.coin)}
                 </span>
               </div>

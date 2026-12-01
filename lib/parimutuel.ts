@@ -1,13 +1,15 @@
-export type CoinType = 'SC' | 'CC';
+export type CoinType = 'CC';
 
 export type BidSide = 'YES' | 'NO';
 
 export type SocialProvider =
-  | 'Snapchat'
-  | 'Instagram'
+  | 'Apple'
   | 'Google'
+  | 'TikTok'
+  | 'Instagram'
+  | 'Snapchat'
   | 'Whop'
-  | 'TikTok';
+  | 'Email';
 
 export type MarketCategory =
   | 'All'
@@ -38,7 +40,11 @@ export type AttentionMetricLabel =
   | 'Netflix Views'
   | 'Box Office'
   | 'Shazams'
-  | 'Entries';
+  | 'Entries'
+  | 'BPM'
+  | 'Strain'
+  | 'Recovery %'
+  | 'HRV ms';
 
 export interface CrowdActivityItem {
   id: string;
@@ -63,7 +69,6 @@ export interface PoolPair {
 }
 
 export interface CreatorPoolState {
-  scAmount: number;
   ccAmount: number;
   claimStatus: 'UNCLAIMED' | 'CLAIMED' | 'DONATED';
   claimToken: string;
@@ -93,7 +98,8 @@ export interface AttentionMarket {
     | 'Netflix'
     | 'Box Office'
     | 'Shazam'
-    | 'SNKRS';
+    | 'SNKRS'
+    | 'WHOOP Live';
   question: string;
   resolutionCriteria: string;
   metricLabel: AttentionMetricLabel;
@@ -110,7 +116,6 @@ export interface AttentionMarket {
   videoUrl?: string;
   fallbackGradient: string;
   pools: {
-    SC: PoolPair;
     CC: PoolPair;
   };
   creatorPool: CreatorPoolState;
@@ -118,8 +123,31 @@ export interface AttentionMarket {
     leftLabel: string;
     rightLabel: string;
   };
+  vitalsTelemetry?: BiometricVitalsTelemetry;
   recentActivity: CrowdActivityItem[];
   comments: MarketComment[];
+}
+
+export interface BiometricVitalsTelemetry {
+  sourceLabel: string;
+  bpm: number;
+  strain: number;
+  recoveryPct: number;
+  hrvMs: number;
+  extraMetric?: {
+    label: string;
+    value: string;
+  };
+  rivalComparison?: {
+    leftName: string;
+    leftBpm: number;
+    leftStrain: number;
+    leftRecoveryPct: number;
+    rightName: string;
+    rightBpm: number;
+    rightStrain: number;
+    rightRecoveryPct: number;
+  };
 }
 
 export interface UserBid {
@@ -142,6 +170,8 @@ export interface PrivySession {
   handle: string;
   provider: SocialProvider;
   displayName: string;
+  email?: string;
+  authMethod?: 'privy_jwt' | 'email_otp' | 'social';
 }
 
 export interface LeaderboardEntry {
@@ -149,7 +179,6 @@ export interface LeaderboardEntry {
   handle: string;
   provider: SocialProvider;
   superfanTag: string;
-  netSC: number;
   netCC: number;
   winRatePct: number;
   streak: number;
@@ -252,7 +281,7 @@ export function formatCompactCount(num: number): string {
   if (num >= 1_000) {
     return `${(num / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
   }
-  return String(num);
+  return Number.isInteger(num) ? String(num) : num.toFixed(1);
 }
 
 export function formatMetricProgress(

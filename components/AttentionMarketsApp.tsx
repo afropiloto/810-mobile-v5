@@ -28,6 +28,7 @@ import BidCelebrationOverlay, {
   playLockInChime,
 } from './BidCelebrationOverlay';
 import BidSlipPanel from './BidSlipPanel';
+import {SpectrumRule} from './BrandWordmark';
 import CreatorClaimModal from './CreatorClaimModal';
 import CustomSelect, {type SelectOption} from './CustomSelect';
 import LeaderboardDrawer, {type LeaderboardTab} from './LeaderboardDrawer';
@@ -190,6 +191,16 @@ export default function AttentionMarketsApp() {
           if (data.account) {
             setCcBalance(data.account.ccBalance);
             setDailyClaimed(data.account.dailyClaimed);
+          }
+          if (Array.isArray(data.likedMarketIds)) {
+            const nextLiked: Record<string, boolean> = {};
+            for (const id of data.likedMarketIds) nextLiked[id] = true;
+            setLikedIds(nextLiked);
+          }
+          if (Array.isArray(data.followedHandles)) {
+            const nextFollowed: Record<string, boolean> = {};
+            for (const h of data.followedHandles) nextFollowed[h] = true;
+            setFollowedCreators(nextFollowed);
           }
         } else if (data.type === 'market_created' && data.market) {
           setMarkets((prev) =>
@@ -378,12 +389,25 @@ export default function AttentionMarketsApp() {
     scrollToMarketIndex,
   ]);
 
-  const handleToggleFollow = (handle: string) => {
+  const handleToggleFollow = async (handle: string) => {
     const nextFollowing = !followedCreators[handle];
     setFollowedCreators((prev) => ({...prev, [handle]: nextFollowing}));
     showToast(
       nextFollowing ? `Following ${handle}` : `Unfollowed ${handle}`
     );
+    try {
+      await fetch('/api/social/metrics', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          action: 'follow',
+          handle,
+          following: nextFollowing,
+        }),
+      });
+    } catch {
+      // Non-fatal UI sync fallback
+    }
   };
 
   const handleToggleLike = async (marketId: string) => {
@@ -657,7 +681,7 @@ export default function AttentionMarketsApp() {
       setUserBids(data.bids);
       setCcBalance(data.account.ccBalance);
 
-      const wonTotal = (data.ccWonTotal ?? 0) + (data.scWonTotal ?? 0);
+      const wonTotal = data.ccWonTotal ?? 0;
       if (wonTotal > 0) {
         showToast(
           `Settled ${winningSide} — Won ${formatCoinAmount(wonTotal, 'CC')}`
@@ -676,7 +700,7 @@ export default function AttentionMarketsApp() {
       ? `${privySession.provider.toLowerCase()}:${privySession.handle.toLowerCase()}`
       : undefined;
     try {
-      const res = await fetch('/api/amoe', {
+      const res = await fetch('/api/daily-attn', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({type: 'daily', playerId}),
@@ -699,7 +723,7 @@ export default function AttentionMarketsApp() {
       ? `${privySession.provider.toLowerCase()}:${privySession.handle.toLowerCase()}`
       : undefined;
     try {
-      const res = await fetch('/api/amoe', {
+      const res = await fetch('/api/daily-attn', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({type: 'refill', playerId}),
@@ -735,7 +759,7 @@ export default function AttentionMarketsApp() {
 
   return (
     <div
-      className={`bg-zinc-950 text-zinc-50 flex flex-col ${
+      className={`bg-black text-[#FAF4EA] flex flex-col ${
         activeView === 'feed'
           ? 'fixed inset-0 overflow-hidden lg:static lg:h-auto lg:min-h-dvh lg:overflow-visible'
           : 'min-h-dvh pb-16 lg:pb-0'
@@ -747,7 +771,7 @@ export default function AttentionMarketsApp() {
         attnBalance={ccBalance}
         privySession={privySession}
         onOpenLeaderboard={() => openLeaderboardWithTab('leaderboard')}
-        onOpenDailyDrop={() => openLeaderboardWithTab('amoe')}
+        onOpenDailyDrop={() => openLeaderboardWithTab('daily')}
         onOpenPrivyLogin={() => setPrivyModalOpen(true)}
       />
 
@@ -760,7 +784,7 @@ export default function AttentionMarketsApp() {
             exit={{opacity: 0, y: -12}}
             transition={{duration: 0.18}}
             role="status"
-            className="fixed top-14 lg:top-20 left-1/2 -translate-x-1/2 z-50 rounded-xl border border-[#CCFF00]/40 bg-zinc-900/95 backdrop-blur-md px-4 py-2.5 text-xs font-semibold text-[#CCFF00] shadow-xl whitespace-nowrap"
+            className="fixed top-14 lg:top-20 left-1/2 -translate-x-1/2 z-50 rounded-xl border border-[#FEC70A]/45 bg-[#100F12]/95 backdrop-blur-md px-4 py-2.5 text-xs font-semibold text-[#FEC70A] shadow-xl whitespace-nowrap"
           >
             {toastText}
           </motion.div>
@@ -794,7 +818,7 @@ export default function AttentionMarketsApp() {
             {/* Desktop Left Rail */}
             <aside className="hidden lg:flex flex-col gap-6 sticky top-20 z-30">
               <div className="space-y-3">
-                <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-zinc-50 [text-wrap:balance]">
+                <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-[#F7DBB0] [text-wrap:balance]">
                   Social attention, priced live.
                 </h1>
                 <p className="text-sm leading-relaxed text-zinc-400">
@@ -824,7 +848,7 @@ export default function AttentionMarketsApp() {
                     }}
                     leadingIcon={
                       <ArrowUpDown
-                        className="h-3 w-3 text-[#CCFF00]"
+                        className="h-3 w-3 text-[#FEC70A]"
                         aria-hidden="true"
                       />
                     }
@@ -843,8 +867,8 @@ export default function AttentionMarketsApp() {
                       }}
                       className={`flex min-h-[36px] items-center justify-between rounded-xl px-3.5 text-sm font-medium text-left transition-colors cursor-pointer ${
                         selectedCategory === cat
-                          ? 'bg-zinc-900 text-[#CCFF00] border border-white/10 font-semibold'
-                          : 'text-zinc-400 hover:bg-zinc-900/50 hover:text-zinc-100'
+                          ? 'bg-[#100F12] text-[#FEC70A] border border-[#FEC70A]/30 font-semibold'
+                          : 'text-zinc-400 hover:bg-[#100F12]/70 hover:text-[#FAF4EA]'
                       }`}
                     >
                       <span>{cat}</span>
@@ -852,7 +876,7 @@ export default function AttentionMarketsApp() {
                         cat === 'Off The Clock' ||
                         cat === 'Trending Culture') && (
                         <Flame
-                          className="h-3.5 w-3.5 text-amber-400"
+                          className="h-3.5 w-3.5 text-[#FC7705]"
                           aria-hidden="true"
                         />
                       )}
@@ -861,54 +885,57 @@ export default function AttentionMarketsApp() {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-zinc-900/60 p-4 space-y-3">
-                <div className="flex items-center justify-between text-xs">
-                  <button
-                    type="button"
-                    onClick={() => openLeaderboardWithTab('leaderboard')}
-                    className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 hover:text-[#CCFF00] cursor-pointer"
-                  >
-                    <Crown
-                      className="h-3.5 w-3.5 text-[#CCFF00]"
-                      aria-hidden="true"
-                    />
-                    <span>Leaderboard</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openLeaderboardWithTab('amoe')}
-                    className="font-semibold text-[#CCFF00] hover:underline cursor-pointer"
-                  >
-                    Daily ATTN
-                  </button>
-                </div>
+              <div className="overflow-hidden rounded-2xl border border-[#F7DBB0]/15 bg-[#100F12]">
+                <SpectrumRule />
+                <div className="p-4 space-y-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <button
+                      type="button"
+                      onClick={() => openLeaderboardWithTab('leaderboard')}
+                      className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 hover:text-[#FEC70A] cursor-pointer"
+                    >
+                      <Crown
+                        className="h-3.5 w-3.5 text-[#FEC70A]"
+                        aria-hidden="true"
+                      />
+                      <span>Leaderboard</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openLeaderboardWithTab('daily')}
+                      className="font-semibold text-[#FEC70A] hover:underline cursor-pointer"
+                    >
+                      Daily ATTN
+                    </button>
+                  </div>
 
-                <button
-                  type="button"
-                  onClick={() => openLeaderboardWithTab('amoe')}
-                  className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 border border-[#CCFF00]/45 bg-[#CCFF00]/10 text-[#CCFF00] text-xs font-mono tabular-nums cursor-pointer hover:bg-[#CCFF00]/15 transition-colors"
-                >
-                  <span className="inline-flex items-center gap-1.5 font-sans font-semibold">
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    ATTN Balance
-                  </span>
-                  <span className="font-bold">
-                    {Math.round(ccBalance).toLocaleString()} ATTN
-                  </span>
-                </button>
-
-                <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <span className="text-[11px] text-zinc-400">
-                    Free-to-play · Zero buy-in
-                  </span>
                   <button
                     type="button"
-                    onClick={() => setPullPostOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-zinc-950/70 px-2.5 py-1 text-[11px] font-semibold text-zinc-200 hover:border-[#CCFF00]/50 hover:text-[#CCFF00] transition-colors cursor-pointer"
+                    onClick={() => openLeaderboardWithTab('daily')}
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 border border-[#FEC70A]/45 bg-[#FEC70A]/10 text-[#FEC70A] text-xs font-mono tabular-nums cursor-pointer hover:bg-[#FEC70A]/15 transition-colors"
                   >
-                    <Link2 className="h-3 w-3" aria-hidden="true" />
-                    Pull Post
+                    <span className="inline-flex items-center gap-1.5 font-sans font-semibold">
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      ATTN Balance
+                    </span>
+                    <span className="font-bold">
+                      {Math.round(ccBalance).toLocaleString()} ATTN
+                    </span>
                   </button>
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <span className="text-[11px] text-zinc-400">
+                      Free-to-play · Zero buy-in
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPullPostOpen(true)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-zinc-200 hover:border-[#FEC70A]/55 hover:text-[#FEC70A] transition-colors cursor-pointer"
+                    >
+                      <Link2 className="h-3 w-3" aria-hidden="true" />
+                      Pull Post
+                    </button>
+                  </div>
                 </div>
               </div>
             </aside>
@@ -916,14 +943,14 @@ export default function AttentionMarketsApp() {
             {/* Center Stage: TikTok 9:16 Vertical Snap-Scroll Feed */}
             <div className="relative mx-auto w-full lg:max-w-[440px] flex-1 min-h-0 flex flex-col lg:block lg:flex-none">
               {filteredMarkets.length === 0 ? (
-                <div className="flex flex-1 min-h-0 lg:h-[calc(100dvh-112px)] flex-col items-center justify-center rounded-none lg:rounded-3xl border border-white/10 bg-zinc-900/50 p-8 text-center">
-                  <p className="font-display text-lg font-bold text-zinc-200">
+                <div className="flex flex-1 min-h-0 lg:h-[calc(100dvh-112px)] flex-col items-center justify-center rounded-none lg:rounded-3xl border border-white/10 bg-[#100F12] p-8 text-center">
+                  <p className="font-display text-lg font-bold text-[#FAF4EA]">
                     No posts in {selectedCategory}
                   </p>
                   <button
                     type="button"
                     onClick={() => setSelectedCategory('All')}
-                    className="mt-4 min-h-[44px] rounded-xl bg-[#CCFF00] px-4 text-xs font-bold text-zinc-950 cursor-pointer"
+                    className="mt-4 min-h-[44px] rounded-xl bg-[#FEC70A] px-4 text-xs font-bold text-black cursor-pointer"
                   >
                     Show All Markets
                   </button>
@@ -1002,20 +1029,23 @@ export default function AttentionMarketsApp() {
             </div>
 
             {/* Desktop Right Rail: Live Dynamic Parimutuel Bid Slip */}
-            <aside className="hidden lg:block sticky top-20 rounded-3xl border border-white/10 bg-zinc-900/60 p-5">
-              {activeMarket && (
-                <BidSlipPanel
-                  market={activeMarket}
-                  selectedSide={selectedSide}
-                  onChangeSide={setSelectedSide}
-                  attnBalance={ccBalance}
-                  privySession={privySession}
-                  onOpenPrivyLogin={() => setPrivyModalOpen(true)}
-                  onPlaceBid={handlePlaceBid}
-                  onSettleMarket={handleSettleMarket}
-                  onOpenDailyAttn={() => openLeaderboardWithTab('amoe')}
-                />
-              )}
+            <aside className="hidden lg:block sticky top-20 overflow-hidden rounded-3xl border border-[#F7DBB0]/15 bg-[#100F12]">
+              <SpectrumRule />
+              <div className="p-5">
+                {activeMarket && (
+                  <BidSlipPanel
+                    market={activeMarket}
+                    selectedSide={selectedSide}
+                    onChangeSide={setSelectedSide}
+                    attnBalance={ccBalance}
+                    privySession={privySession}
+                    onOpenPrivyLogin={() => setPrivyModalOpen(true)}
+                    onPlaceBid={handlePlaceBid}
+                    onSettleMarket={handleSettleMarket}
+                    onOpenDailyAttn={() => openLeaderboardWithTab('daily')}
+                  />
+                )}
+              </div>
             </aside>
           </div>
         </main>
@@ -1028,13 +1058,13 @@ export default function AttentionMarketsApp() {
           activeView === 'feed'
             ? 'shrink-0'
             : 'fixed bottom-0 left-0 right-0'
-        } z-40 grid min-h-[52px] grid-cols-4 items-center border-t border-white/10 bg-zinc-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden`}
+        } z-40 grid min-h-[52px] grid-cols-4 items-center border-t border-white/10 bg-black/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden`}
       >
         <button
           type="button"
           onClick={() => setActiveView('feed')}
           className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 ${
-            activeView === 'feed' ? 'text-[#CCFF00]' : 'text-zinc-400'
+            activeView === 'feed' ? 'text-[#FEC70A]' : 'text-zinc-400'
           }`}
         >
           <Flame className="h-5 w-5" aria-hidden="true" />
@@ -1045,7 +1075,7 @@ export default function AttentionMarketsApp() {
           type="button"
           onClick={() => setActiveView('markets')}
           className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 ${
-            activeView === 'markets' ? 'text-[#CCFF00]' : 'text-zinc-400'
+            activeView === 'markets' ? 'text-[#FEC70A]' : 'text-zinc-400'
           }`}
         >
           <LayoutGrid className="h-5 w-5" aria-hidden="true" />
@@ -1056,7 +1086,7 @@ export default function AttentionMarketsApp() {
           type="button"
           onClick={() => setActiveView('my810s')}
           className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 ${
-            activeView === 'my810s' ? 'text-[#CCFF00]' : 'text-zinc-400'
+            activeView === 'my810s' ? 'text-[#FEC70A]' : 'text-zinc-400'
           }`}
         >
           <Trophy className="h-5 w-5" aria-hidden="true" />
@@ -1068,7 +1098,7 @@ export default function AttentionMarketsApp() {
         <button
           type="button"
           onClick={() => openLeaderboardWithTab('leaderboard')}
-          className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-[#CCFF00]"
+          className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-[#FEC70A]"
         >
           <Crown className="h-5 w-5" aria-hidden="true" />
           <span className="text-[10px] font-medium tracking-tight">
@@ -1088,7 +1118,7 @@ export default function AttentionMarketsApp() {
         privySession={privySession}
         onOpenPrivyLogin={() => setPrivyModalOpen(true)}
         onPlaceBid={handlePlaceBid}
-        onOpenDailyAttn={() => openLeaderboardWithTab('amoe')}
+        onOpenDailyAttn={() => openLeaderboardWithTab('daily')}
       />
 
       {/* Creator Pool Claim Link Modal */}
@@ -1108,41 +1138,47 @@ export default function AttentionMarketsApp() {
         activeCoin={activeCoin}
         isOpen={shareMarketId !== null}
         onClose={() => setShareMarketId(null)}
-        onShared={(label) => showToast(label)}
+        onShared={(label) => {
+          showToast(label);
+          if (shareMarketId) {
+            fetch('/api/social/metrics', {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({marketId: shareMarketId, action: 'share'}),
+            }).catch(() => {});
+          }
+        }}
       />
 
-      {/* Privy Social Login Modal */}
+      {/* Privy Social & Email OTP Account Modal */}
       <PrivyLoginModal
         isOpen={privyModalOpen}
         onClose={() => setPrivyModalOpen(false)}
         session={privySession}
-        onLoginSuccess={async (session) => {
-          try {
-            const res = await fetch('/api/auth/session', {
-              method: 'POST',
-              headers: {'Content-Type': 'application/json'},
-              body: JSON.stringify({
-                handle: session.handle,
-                provider: session.provider,
-                displayName: session.displayName,
-              }),
-            });
-            const data = await res.json();
-            if (res.ok && data.ok) {
-              setPrivySession(data.session);
-              setCcBalance(data.account.ccBalance);
-              setDailyClaimed(data.account.dailyClaimed);
-              setUserBids(data.bids);
-              showToast(
-                `Signed in via ${data.session.provider} as ${data.session.handle}`
-              );
-              return;
-            }
-          } catch {
-            // fallback
-          }
+        onAuthenticated={({
+          session,
+          account,
+          bids,
+          likedMarketIds,
+          followedHandles,
+        }) => {
           setPrivySession(session);
-          showToast(`Signed in via ${session.provider} as ${session.handle}`);
+          setCcBalance(account.ccBalance);
+          setDailyClaimed(account.dailyClaimed);
+          setUserBids(bids);
+          if (Array.isArray(likedMarketIds)) {
+            const nextLiked: Record<string, boolean> = {};
+            for (const id of likedMarketIds) nextLiked[id] = true;
+            setLikedIds(nextLiked);
+          }
+          if (Array.isArray(followedHandles)) {
+            const nextFollowed: Record<string, boolean> = {};
+            for (const h of followedHandles) nextFollowed[h] = true;
+            setFollowedCreators(nextFollowed);
+          }
+          showToast(
+            `Signed in via ${session.provider} as ${session.handle}`
+          );
         }}
         onLogout={async () => {
           try {
@@ -1152,12 +1188,37 @@ export default function AttentionMarketsApp() {
               setCcBalance(data.account.ccBalance);
               setDailyClaimed(data.account.dailyClaimed);
               setUserBids(data.bids);
+              const nextLiked: Record<string, boolean> = {};
+              for (const id of data.likedMarketIds ?? []) nextLiked[id] = true;
+              setLikedIds(nextLiked);
+              const nextFollowed: Record<string, boolean> = {};
+              for (const h of data.followedHandles ?? []) nextFollowed[h] = true;
+              setFollowedCreators(nextFollowed);
             }
           } catch {
             // ignore
           }
           setPrivySession(null);
           showToast('Signed out.');
+        }}
+        onDeleteAccount={async () => {
+          try {
+            const res = await fetch('/api/auth/session?deleteAccount=1', {
+              method: 'DELETE',
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+              setCcBalance(data.account.ccBalance);
+              setDailyClaimed(data.account.dailyClaimed);
+              setUserBids(data.bids);
+              setLikedIds({});
+              setFollowedCreators({});
+            }
+          } catch {
+            // ignore
+          }
+          setPrivySession(null);
+          showToast('Account & data deleted.');
         }}
       />
 

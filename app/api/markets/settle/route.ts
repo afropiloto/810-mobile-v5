@@ -1,12 +1,19 @@
 import {NextRequest, NextResponse} from 'next/server';
 import type {BidSide} from '@/lib/parimutuel';
-import {SESSION_COOKIE_NAME, settleServerMarket} from '@/lib/server-store';
+import {settleServerMarket} from '@/lib/server-store';
+import {getVerifiedPlayerId, isSameOriginPost} from '@/lib/session-auth';
 
 export async function POST(req: NextRequest) {
+  if (!isSameOriginPost(req)) {
+    return NextResponse.json(
+      {ok: false, error: 'Invalid request origin.'},
+      {status: 403}
+    );
+  }
   try {
     const body = await req.json();
     const playerId =
-      req.cookies.get(SESSION_COOKIE_NAME)?.value ||
+      getVerifiedPlayerId(req) ||
       (typeof body.playerId === 'string' ? body.playerId : undefined);
     const marketId = String(body.marketId || '');
     const winningSide = body.winningSide as BidSide;

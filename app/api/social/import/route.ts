@@ -107,27 +107,53 @@ export async function POST(req: NextRequest) {
     }
 
     const socialSource = detectSocialSource(host);
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5500);
-
-    let html = '';
-    try {
-      const res = await fetch(parsedUrl.toString(), {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
-          Accept: 'text/html,application/xhtml+xml',
-        },
-        redirect: 'follow',
-        signal: controller.signal,
-      });
-      if (res.ok) {
-        html = await res.text();
+    const fetchPageHtml = async (userAgent: string) => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      try {
+        const res = await fetch(parsedUrl.toString(), {
+          headers: {
+            'User-Agent': userAgent,
+            Accept: 'text/html,application/xhtml+xml',
+          },
+          redirect: 'follow',
+          signal: controller.signal,
+        });
+        return res.ok ? await res.text() : '';
+      } catch {
+        return '';
+      } finally {
+        clearTimeout(timeoutId);
       }
-    } catch {
-      // Fall back gracefully if social site rate-limits
-    } finally {
-      clearTimeout(timeoutId);
+    };
+
+    let html = await fetchPageHtml(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+    );
+
+    const extractMp4Candidates = (rawHtml: string) => {
+      const unescaped = rawHtml
+        .replace(/\\\//g, '/')
+        .replace(/\\u0025/g, '%')
+        .replace(/\\u0026/g, '&');
+      const rawMatches =
+        unescaped.match(/https?:\/\/[^"'\s<>\\]+\.mp4[^"'\s<>\\]*/gi) || [];
+      return rawMatches
+        .map((raw) =>
+          decodeHtmlEntities(raw).split('\\u003c')[0].split('<')[0]
+        )
+        .filter((u) => /^https?:\/\//i.test(u));
+    };
+
+    let cleanedMp4s = extractMp4Candidates(html);
+    if (socialSource === 'IG Reels' && cleanedMp4s.length === 0) {
+      const botHtml = await fetchPageHtml(
+        'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)'
+      );
+      if (botHtml) {
+        if (!html) html = botHtml;
+        cleanedMp4s = extractMp4Candidates(botHtml);
+      }
     }
 
     const ogImage =
@@ -171,17 +197,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Extract & cache progressive MP4 video when available (e.g. Instagram Reels)
+    // Extract & cache progressive MP4 video when available (e.g. Instagram Reels/Posts)
     let videoUrl: string | undefined;
-    const rawMp4Matches = html.match(/https?:[^"'\s<>]+\.mp4[^"'\s<>]*/gi) || [];
-    const cleanedMp4s = rawMp4Matches
-      .map((raw) =>
-        decodeHtmlEntities(raw.replace(/\\\//g, '/').replace(/\\u0025/g, '%'))
-          .split('\\u003c')[0]
-          .split('<')[0]
-      )
-      .filter((u) => /^https?:\/\//i.test(u));
-
     const progressiveVideoCandidate =
       cleanedMp4s.find((u) => u.includes('_nc_vs=')) ||
       (ogVideo && /\.mp4/i.test(ogVideo) ? ogVideo : undefined) ||
@@ -253,11 +270,9 @@ export async function POST(req: NextRequest) {
       videoUrl,
       fallbackGradient: 'from-purple-950 via-zinc-900 to-black',
       pools: {
-        SC: {yes: 1000, no: 1000},
         CC: {yes: 500000, no: 500000},
       },
       creatorPool: {
-        scAmount: 50,
         ccAmount: 50000,
         claimStatus: 'UNCLAIMED',
         claimToken: `claim-${slug}`,

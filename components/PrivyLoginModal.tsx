@@ -1,24 +1,55 @@
 'use client';
 
-import {useId, useState} from 'react';
-import {ShieldCheck, X} from 'lucide-react';
-import type {PrivySession, SocialProvider} from '@/lib/parimutuel';
+import {useState} from 'react';
+import Link from 'next/link';
+import {KeyRound, Mail, ShieldCheck, Trash2, X} from 'lucide-react';
+import type {
+  AttentionMarket,
+  PrivySession,
+  SocialProvider,
+  UserBid,
+} from '@/lib/parimutuel';
+import BrandWordmark, {SpectrumRule} from './BrandWordmark';
 import SocialBrandLogo from './SocialBrandLogo';
+
+interface AuthenticatedPayload {
+  session: PrivySession;
+  account: {
+    ccBalance: number;
+    dailyClaimed: boolean;
+  };
+  bids: UserBid[];
+  likedMarketIds?: string[];
+  followedHandles?: string[];
+}
 
 interface PrivyLoginModalProps {
   isOpen: boolean;
   onClose: () => void;
   session: PrivySession | null;
-  onLoginSuccess: (session: PrivySession) => void;
+  onAuthenticated: (payload: AuthenticatedPayload) => void;
   onLogout: () => void;
+  onDeleteAccount: () => Promise<void>;
 }
 
 const SOCIAL_PROVIDERS: {
-  provider: SocialProvider;
+  provider: Exclude<SocialProvider, 'Email'>;
   label: string;
   defaultHandle: string;
   displayName: string;
 }[] = [
+  {
+    provider: 'Apple',
+    label: 'Continue with Apple',
+    defaultHandle: '@alex.apple',
+    displayName: 'Alex · Apple',
+  },
+  {
+    provider: 'Google',
+    label: 'Continue with Google',
+    defaultHandle: '@alex.810',
+    displayName: 'Alex · Google',
+  },
   {
     provider: 'TikTok',
     label: 'Continue with TikTok',
@@ -38,12 +69,6 @@ const SOCIAL_PROVIDERS: {
     displayName: 'Alex · Snapchat',
   },
   {
-    provider: 'Google',
-    label: 'Continue with Google',
-    defaultHandle: '@alex.810',
-    displayName: 'Alex · Google',
-  },
-  {
     provider: 'Whop',
     label: 'Continue with Whop',
     defaultHandle: '@alex.whop',
@@ -51,19 +76,103 @@ const SOCIAL_PROVIDERS: {
   },
 ];
 
+// Kept for type import parity if needed
+export type _UnusedMarketType = AttentionMarket;
+
 export default function PrivyLoginModal({
   isOpen,
   onClose,
   session,
-  onLoginSuccess,
+  onAuthenticated,
   onLogout,
+  onDeleteAccount,
 }: PrivyLoginModalProps) {
+  const [authTab, setAuthTab] = useState<'email' | 'social'>('email');
   const [customHandle, setCustomHandle] = useState('');
-  const instanceId = useId();
+  const [email, setEmail] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [previewOtpHint, setPreviewOtpHint] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorText, setErrorText] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSocialLogin = (item: (typeof SOCIAL_PROVIDERS)[number]) => {
+  const handleRequestOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setErrorText(null);
+    try {
+      const res = await fetch('/api/auth/otp', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          email: email.trim(),
+          handle: customHandle.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setErrorText(data.error || 'Could not send verification code.');
+      } else {
+        setOtpSent(true);
+        if (data.delivery === 'beta_preview' && data.previewCode) {
+          setPreviewOtpHint(String(data.previewCode));
+        } else {
+          setPreviewOtpHint(null);
+        }
+      }
+    } catch {
+      setErrorText('Network error sending code.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setErrorText(null);
+    try {
+      const cleanHandle = customHandle.trim();
+      const res = await fetch('/api/auth/session', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          mode: 'email_otp',
+          provider: 'Email',
+          email: email.trim(),
+          code: otpCode.trim(),
+          handle: cleanHandle || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setErrorText(data.error || 'Verification failed.');
+      } else {
+        onAuthenticated({
+          session: data.session,
+          account: data.account,
+          bids: data.bids,
+        });
+        setEmail('');
+        setOtpCode('');
+        setOtpSent(false);
+        setPreviewOtpHint(null);
+        setCustomHandle('');
+        onClose();
+      }
+    } catch {
+      setErrorText('Network error verifying code.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSocialLogin = async (item: (typeof SOCIAL_PROVIDERS)[number]) => {
+    setSubmitting(true);
+    setErrorText(null);
     const clean = customHandle.trim();
     const formattedHandle = clean
       ? clean.startsWith('@')
@@ -71,117 +180,340 @@ export default function PrivyLoginModal({
         : `@${clean}`
       : item.defaultHandle;
 
-    onLoginSuccess({
-      id: `privy-${item.provider.toLowerCase()}-${instanceId}`,
-      handle: formattedHandle,
-      provider: item.provider,
-      displayName: clean ? `${formattedHandle} · ${item.provider}` : item.displayName,
-    });
-    setCustomHandle('');
-    onClose();
+    try {
+      const res = await fetch('/api/auth/session', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          mode: 'social',
+          provider: item.provider,
+          handle: formattedHandle,
+          displayName: clean
+            ? `${formattedHandle} · ${item.provider}`
+            : item.displayName,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setErrorText(data.error || 'Could not complete sign in.');
+      } else {
+        onAuthenticated({
+          session: data.session,
+          account: data.account,
+          bids: data.bids,
+        });
+        setCustomHandle('');
+        onClose();
+      }
+    } catch {
+      setErrorText('Network error signing in.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Social Login"
+      aria-label="Account Sign In"
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
     >
-      <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border border-white/10 bg-zinc-950 p-5 sm:p-6 shadow-2xl">
-        <div
-          aria-hidden="true"
-          className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-zinc-700 sm:hidden"
-        />
+      <div className="w-full sm:max-w-md max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-[#F7DBB0]/15 bg-[#09090B] shadow-2xl">
+        <SpectrumRule />
+        <div className="p-5 sm:p-6">
+          <div
+            aria-hidden="true"
+            className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-zinc-700 sm:hidden"
+          />
 
-        <div className="flex items-center justify-between border-b border-white/10 pb-4">
-          <div>
-            <h2 className="font-display text-xl font-bold text-zinc-50">
-              {session ? 'Social Account' : 'Sign in to 810'}
-            </h2>
-            <p className="mt-0.5 text-xs text-zinc-400">
-              {session
-                ? 'Your social account is connected for 810 lockIns & rankings'
-                : 'One-tap social login · Instant 810 account'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close sign in"
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:text-white cursor-pointer"
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </div>
-
-        {session ? (
-          <div className="mt-5 space-y-4">
-            <div className="flex items-center gap-3.5 rounded-2xl border border-white/10 bg-zinc-900/70 p-4">
-              <SocialBrandLogo provider={session.provider} />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-zinc-100 truncate">
-                  {session.handle}
-                </p>
-                <p className="text-xs text-zinc-400">
-                  Signed in with {session.provider}
-                </p>
-              </div>
+          <div className="flex items-center justify-between border-b border-white/10 pb-4">
+            <div>
+              <BrandWordmark size="sm" className="mb-1.5" />
+              <h2 className="font-display text-lg font-extrabold text-[#F7DBB0]">
+                {session ? 'Your 810 Account' : 'Sign in to 810'}
+              </h2>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                {session
+                  ? 'Verified session · Synced predictions & rankings'
+                  : 'Email verification, Apple & social login'}
+              </p>
             </div>
-
             <button
               type="button"
-              onClick={() => {
-                onLogout();
-                onClose();
-              }}
-              className="flex min-h-[46px] w-full items-center justify-center rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 text-sm font-bold text-[#EF4444] hover:bg-[#EF4444]/20 cursor-pointer"
+              onClick={onClose}
+              aria-label="Close sign in"
+              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/10 bg-[#100F12] text-zinc-300 hover:text-white cursor-pointer"
             >
-              Sign Out
+              <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
-        ) : (
-          <div className="mt-5 space-y-4">
-            <div>
-              <label
-                htmlFor="privy-social-handle"
-                className="block text-xs font-medium text-zinc-400 mb-1.5"
+
+          {session ? (
+            <div className="mt-5 space-y-4">
+              <div className="flex items-center gap-3.5 rounded-2xl border border-white/10 bg-[#100F12] p-4">
+                <SocialBrandLogo provider={session.provider} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-[#FAF4EA] truncate">
+                    {session.handle}
+                  </p>
+                  <p className="text-xs text-zinc-400 truncate">
+                    {session.email
+                      ? `${session.email} · Verified`
+                      : `Connected via ${session.provider}`}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onLogout();
+                  onClose();
+                }}
+                className="flex min-h-[46px] w-full items-center justify-center rounded-xl border border-white/15 bg-[#100F12] text-sm font-bold text-[#FAF4EA] hover:bg-zinc-800 cursor-pointer"
               >
-                Your handle (optional)
-              </label>
-              <input
-                id="privy-social-handle"
-                type="text"
-                value={customHandle}
-                onChange={(e) => setCustomHandle(e.target.value)}
-                placeholder="@yourhandle"
-                className="min-h-[44px] w-full rounded-xl border border-white/15 bg-zinc-900 px-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCFF00] focus:outline-none"
-              />
-            </div>
+                Sign Out
+              </button>
 
-            <div className="space-y-2">
-              {SOCIAL_PROVIDERS.map((item) => (
+              {/* In-App Account Deletion (Required by Apple App Store 5.1.1 & Google Play) */}
+              {!confirmDelete ? (
                 <button
-                  key={item.provider}
                   type="button"
-                  onClick={() => handleSocialLogin(item)}
-                  className="flex min-h-[48px] w-full items-center justify-between rounded-xl border border-white/10 bg-zinc-900 px-3.5 text-sm font-semibold text-zinc-100 hover:border-white/30 hover:bg-zinc-800/80 active:scale-[0.99] transition-all cursor-pointer"
+                  onClick={() => setConfirmDelete(true)}
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#ED0A2C]/35 bg-[#ED0A2C]/10 text-xs font-bold text-[#FF5E73] hover:bg-[#ED0A2C]/20 cursor-pointer"
                 >
-                  <span className="inline-flex items-center gap-3">
-                    <SocialBrandLogo provider={item.provider} />
-                    <span>{item.label}</span>
-                  </span>
-                  <span className="text-xs text-zinc-500">Instant</span>
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  <span>Delete Account &amp; Data</span>
                 </button>
-              ))}
+              ) : (
+                <div className="rounded-2xl border border-[#ED0A2C]/45 bg-[#ED0A2C]/10 p-3.5 space-y-2.5">
+                  <p className="text-xs text-zinc-200 leading-relaxed">
+                    Permanently remove your 810 account, balance, and prediction
+                    history?
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(false)}
+                      className="min-h-[40px] rounded-xl border border-white/15 bg-[#100F12] text-xs font-semibold text-zinc-200 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await onDeleteAccount();
+                        setConfirmDelete(false);
+                        onClose();
+                      }}
+                      className="min-h-[40px] rounded-xl bg-[#ED0A2C] text-xs font-bold text-white cursor-pointer"
+                    >
+                      Confirm Delete
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
+          ) : (
+            <div className="mt-4 space-y-4">
+              {/* Switch between Email OTP & Social Providers */}
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-[#100F12] p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthTab('email');
+                    setErrorText(null);
+                  }}
+                  className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    authTab === 'email'
+                      ? 'bg-[#FEC70A] text-black'
+                      : 'text-zinc-400 hover:text-[#FAF4EA]'
+                  }`}
+                >
+                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Email Code</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthTab('social');
+                    setErrorText(null);
+                  }}
+                  className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    authTab === 'social'
+                      ? 'bg-[#FEC70A] text-black'
+                      : 'text-zinc-400 hover:text-[#FAF4EA]'
+                  }`}
+                >
+                  <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Apple &amp; Social</span>
+                </button>
+              </div>
 
-            <div className="flex items-center justify-center gap-1.5 pt-1 text-[11px] text-zinc-500">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Instant social login · Verified handle</span>
+              <div>
+                <label
+                  htmlFor="privy-social-handle"
+                  className="block text-xs font-medium text-zinc-400 mb-1"
+                >
+                  Display handle (optional)
+                </label>
+                <input
+                  id="privy-social-handle"
+                  type="text"
+                  value={customHandle}
+                  onChange={(e) => setCustomHandle(e.target.value)}
+                  placeholder="@yourhandle"
+                  className="min-h-[42px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
+                />
+              </div>
+
+              {authTab === 'email' ? (
+                !otpSent ? (
+                  <form onSubmit={handleRequestOtp} className="space-y-3">
+                    <div>
+                      <label
+                        htmlFor="privy-email-input"
+                        className="block text-xs font-medium text-zinc-400 mb-1"
+                      >
+                        Email address
+                      </label>
+                      <input
+                        id="privy-email-input"
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          setErrorText(null);
+                        }}
+                        placeholder="you@domain.com"
+                        className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
+                      />
+                    </div>
+                    {errorText && (
+                      <p className="text-xs font-medium text-[#FF5E73]">
+                        {errorText}
+                      </p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="flex min-h-[46px] w-full items-center justify-center rounded-xl bg-[#FEC70A] px-4 text-sm font-bold text-black hover:bg-[#FFD646] disabled:opacity-50 cursor-pointer"
+                    >
+                      {submitting ? 'Sending Code...' : 'Send 6-Digit Code'}
+                    </button>
+                  </form>
+                ) : (
+                  <form onSubmit={handleVerifyOtp} className="space-y-3">
+                    <div className="rounded-xl border border-white/10 bg-[#100F12] px-3.5 py-2.5 text-xs text-zinc-300">
+                      Code sent to <strong className="text-[#FAF4EA]">{email}</strong>
+                      {previewOtpHint && (
+                        <div className="mt-1 font-mono font-bold text-[#FEC70A]">
+                          Beta preview code: {previewOtpHint}
+                        </div>
+                      )}
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="privy-otp-code"
+                        className="block text-xs font-medium text-zinc-400 mb-1"
+                      >
+                        6-digit verification code
+                      </label>
+                      <input
+                        id="privy-otp-code"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]{6}"
+                        maxLength={6}
+                        required
+                        value={otpCode}
+                        onChange={(e) => {
+                          setOtpCode(e.target.value);
+                          setErrorText(null);
+                        }}
+                        placeholder="123456"
+                        className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 font-mono text-base tracking-[0.3em] text-[#FAF4EA] placeholder:text-zinc-600 focus:border-[#FEC70A] focus:outline-none"
+                      />
+                    </div>
+                    {errorText && (
+                      <p className="text-xs font-medium text-[#FF5E73]">
+                        {errorText}
+                      </p>
+                    )}
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOtpSent(false);
+                          setOtpCode('');
+                          setPreviewOtpHint(null);
+                        }}
+                        className="min-h-[44px] rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-xs font-semibold text-zinc-300 cursor-pointer"
+                      >
+                        Back
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="flex-1 min-h-[44px] rounded-xl bg-[#FEC70A] px-4 text-sm font-bold text-black hover:bg-[#FFD646] disabled:opacity-50 cursor-pointer"
+                      >
+                        {submitting ? 'Verifying...' : 'Verify & Sign In'}
+                      </button>
+                    </div>
+                  </form>
+                )
+              ) : (
+                <div className="space-y-2">
+                  {errorText && (
+                    <p className="text-xs font-medium text-[#FF5E73]">
+                      {errorText}
+                    </p>
+                  )}
+                  {SOCIAL_PROVIDERS.map((item) => (
+                    <button
+                      key={item.provider}
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => handleSocialLogin(item)}
+                      className="flex min-h-[46px] w-full items-center justify-between rounded-xl border border-white/10 bg-[#100F12] px-3.5 text-sm font-semibold text-[#FAF4EA] hover:border-[#F7DBB0]/30 hover:bg-zinc-800/80 active:scale-[0.99] disabled:opacity-50 transition-all cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-3">
+                        <SocialBrandLogo provider={item.provider} />
+                        <span>{item.label}</span>
+                      </span>
+                      <span className="text-xs text-zinc-500">Connect</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3.5 text-[11px] text-zinc-500">
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#FEC70A]" aria-hidden="true" />
+              <span>Signed session · Zero buy-in</span>
+            </span>
+            <div className="flex items-center gap-3">
+              <Link
+                href="/privacy"
+                onClick={onClose}
+                className="hover:text-zinc-200 underline"
+              >
+                Privacy
+              </Link>
+              <Link
+                href="/terms"
+                onClick={onClose}
+                className="hover:text-zinc-200 underline"
+              >
+                Terms
+              </Link>
             </div>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );

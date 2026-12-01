@@ -35,7 +35,7 @@ export default function My810sView({
     <section className="mx-auto w-full max-w-4xl px-4 py-6 pb-24 lg:pb-12">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/10 pb-5">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-50">
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#F7DBB0]">
             My 810s
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
@@ -47,27 +47,27 @@ export default function My810sView({
         <div className="flex items-center gap-4 text-xs font-mono tabular-nums">
           <div>
             <span className="text-zinc-500">Live </span>
-            <span className="font-bold text-zinc-100">{liveCount}</span>
+            <span className="font-bold text-[#FAF4EA]">{liveCount}</span>
           </div>
           <span aria-hidden="true" className="text-zinc-700">
             ·
           </span>
           <div>
             <span className="text-zinc-500">Won </span>
-            <span className="font-bold text-[#CCFF00]">{wonCount}</span>
+            <span className="font-bold text-[#FEC70A]">{wonCount}</span>
           </div>
           <span aria-hidden="true" className="text-zinc-700">
             ·
           </span>
           <div>
             <span className="text-zinc-500">Lost </span>
-            <span className="font-bold text-[#EF4444]">{lostCount}</span>
+            <span className="font-bold text-[#ED0A2C]">{lostCount}</span>
           </div>
         </div>
       </div>
 
       {/* Interactive Filter Tabs: All / Live / Won / Lost */}
-      <div className="mt-5 inline-flex items-center gap-1 rounded-xl bg-zinc-900 p-1 border border-white/10">
+      <div className="mt-5 inline-flex items-center gap-1 rounded-xl bg-[#100F12] p-1 border border-white/10">
         {(
           [
             {id: 'all', label: `All (${bids.length})`},
@@ -82,8 +82,8 @@ export default function My810sView({
             onClick={() => setFilter(tab.id)}
             className={`min-h-[38px] rounded-lg px-3.5 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
               filter === tab.id
-                ? 'bg-zinc-100 text-zinc-950'
-                : 'text-zinc-400 hover:text-zinc-100'
+                ? 'bg-[#F7DBB0] text-black font-bold'
+                : 'text-zinc-400 hover:text-[#FAF4EA]'
             }`}
           >
             {tab.label}
@@ -92,9 +92,9 @@ export default function My810sView({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="mt-8 rounded-2xl border border-white/10 bg-zinc-900/50 p-8 text-center">
+        <div className="mt-8 rounded-2xl border border-white/10 bg-[#100F12] p-8 text-center">
           <Trophy className="mx-auto h-8 w-8 text-zinc-600" aria-hidden="true" />
-          <h2 className="mt-3 font-display text-lg font-bold text-zinc-200">
+          <h2 className="mt-3 font-display text-lg font-bold text-[#FAF4EA]">
             No {filter === 'all' ? '' : filter} 810s yet
           </h2>
           <p className="mt-1 text-sm text-zinc-400">
@@ -102,7 +102,7 @@ export default function My810sView({
           </p>
         </div>
       ) : (
-        <div className="mt-5 divide-y divide-white/10 rounded-2xl border border-white/10 bg-zinc-900/50">
+        <div className="mt-5 divide-y divide-white/10 rounded-2xl border border-white/10 bg-[#100F12]">
           {filtered.map((bid) => {
             const market = markets.find((m) => m.id === bid.marketId);
             const livePool = market?.pools[bid.coin];
@@ -141,8 +141,8 @@ export default function My810sView({
                     <span
                       className={
                         bid.side === 'YES'
-                          ? 'font-bold text-[#CCFF00]'
-                          : 'font-bold text-[#FF2E93]'
+                          ? 'font-bold text-[#FEC70A]'
+                          : 'font-bold text-[#FF4BA2]'
                       }
                     >
                       {bid.side}
@@ -155,7 +155,7 @@ export default function My810sView({
                     <span>{bid.createdAt}</span>
                   </div>
 
-                  <p className="font-display text-base font-semibold text-zinc-100">
+                  <p className="font-display text-base font-semibold text-[#FAF4EA]">
                     {bid.marketQuestion}
                   </p>
                 </div>
@@ -164,14 +164,14 @@ export default function My810sView({
                   <div className="text-left sm:text-right font-mono tabular-nums">
                     {bid.settled ? (
                       bid.won ? (
-                        <div className="flex items-center gap-1.5 text-sm font-bold text-[#CCFF00]">
+                        <div className="flex items-center gap-1.5 text-sm font-bold text-[#FEC70A]">
                           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                           <span>
                             Won +{formatCoinAmount(estReturn, bid.coin)}
                           </span>
                         </div>
                       ) : (
-                        <div className="flex items-center gap-1.5 text-sm font-bold text-[#EF4444]">
+                        <div className="flex items-center gap-1.5 text-sm font-bold text-[#FF5E73]">
                           <XCircle className="h-4 w-4" aria-hidden="true" />
                           <span>Lost</span>
                         </div>
@@ -182,7 +182,7 @@ export default function My810sView({
                           <Clock className="h-3 w-3" aria-hidden="true" />
                           <span>Live · {currentMult.toFixed(2)}x</span>
                         </div>
-                        <div className="text-sm font-bold text-zinc-100">
+                        <div className="text-sm font-bold text-[#FAF4EA]">
                           Est. {formatCoinAmount(estReturn, bid.coin)}
                         </div>
                       </>
@@ -193,7 +193,7 @@ export default function My810sView({
                     type="button"
                     onClick={() => onJumpToMarket(bid.marketId)}
                     aria-label="Open market in feed"
-                    className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:border-white/25 hover:text-white cursor-pointer"
+                    className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/10 bg-black text-zinc-300 hover:border-[#FEC70A]/45 hover:text-[#FEC70A] cursor-pointer"
                   >
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </button>

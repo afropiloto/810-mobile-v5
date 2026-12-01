@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="112" fill="#000000"/>
+  <rect x="16" y="16" width="480" height="480" rx="98" fill="none" stroke="#F7DBB0" stroke-opacity="0.16" stroke-width="5"/>
+  <g transform="translate(36, 178)">
+    <polygon points="48,14 218,14 206,36 35,36" fill="#FEC70A"/>
+    <polygon points="32,42 202,42 190,64 19,64" fill="#FC7705"/>
+    <polygon points="16,70 186,70 174,92 3,92" fill="#ED0A2C"/>
+    <polygon points="12,98 170,98 158,120 0,120" fill="#D50385"/>
+    <polygon points="8,126 154,126 142,148 -4,148" fill="#004ABA"/>
+  </g>
+  <text x="308" y="324" text-anchor="middle" transform="skewX(-16)" transform-origin="308 260" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-weight="900" font-size="188" letter-spacing="-10" fill="#F7DBB0">810</text>
+</svg>

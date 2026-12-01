@@ -18,7 +18,7 @@ interface CustomSelectProps<T extends string = string> {
   leadingIcon?: React.ReactNode;
   prefix?: string;
   size?: 'compact' | 'header' | 'md' | 'lg';
-  accent?: 'subtle' | 'lime';
+  accent?: 'subtle' | 'lime' | 'gold';
   align?: 'left' | 'right';
   fullWidth?: boolean;
   iconOnly?: boolean;
@@ -79,14 +79,15 @@ export default function CustomSelect<T extends string = string>({
           ? 'min-h-[36px] rounded-lg px-2 text-[11px]'
           : 'min-h-[30px] rounded-xl px-2.5 text-xs';
 
-  const toneClasses =
-    accent === 'lime'
-      ? open
-        ? 'border-[#CCFF00] bg-zinc-900 text-[#CCFF00]'
-        : 'border-[#CCFF00]/35 bg-zinc-900 text-[#CCFF00] hover:border-[#CCFF00]'
-      : open
-        ? 'border-[#CCFF00]/70 bg-zinc-900 text-zinc-50'
-        : 'border-white/15 bg-zinc-900 text-zinc-100 hover:border-white/30';
+  const isGold = accent === 'lime' || accent === 'gold';
+
+  const toneClasses = isGold
+    ? open
+      ? 'border-[#FEC70A] bg-[#100F12] text-[#FEC70A]'
+      : 'border-[#FEC70A]/40 bg-[#100F12] text-[#FEC70A] hover:border-[#FEC70A]'
+    : open
+      ? 'border-[#FEC70A]/75 bg-[#100F12] text-[#FAF4EA]'
+      : 'border-white/15 bg-[#100F12] text-[#FAF4EA] hover:border-[#F7DBB0]/35';
 
   const triggerLabel =
     size === 'header' && selectedOption?.shortLabel
@@ -111,7 +112,7 @@ export default function CustomSelect<T extends string = string>({
         onClick={() => setOpen((prev) => !prev)}
         className={`flex items-center ${
           iconOnly ? 'justify-center' : 'justify-between gap-1.5'
-        } border font-semibold whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] ${
+        } border font-semibold whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FEC70A] ${
           fullWidth ? 'w-full' : ''
         } ${sizeClasses} ${toneClasses}`}
       >
@@ -136,7 +137,7 @@ export default function CustomSelect<T extends string = string>({
             </span>
             <ChevronDown
               className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
-                accent === 'lime' ? 'text-[#CCFF00]' : 'text-zinc-400'
+                isGold ? 'text-[#FEC70A]' : 'text-zinc-400'
               } ${open ? 'rotate-180' : ''}`}
               aria-hidden="true"
             />
@@ -154,7 +155,7 @@ export default function CustomSelect<T extends string = string>({
             animate={{opacity: 1, y: 0, scale: 1}}
             exit={{opacity: 0, y: -4, scale: 0.98}}
             transition={{duration: 0.14, ease: [0.16, 1, 0.3, 1]}}
-            className={`absolute top-full mt-1.5 z-50 rounded-2xl border border-white/15 bg-zinc-950/95 backdrop-blur-xl p-1.5 shadow-2xl shadow-black/80 ${
+            className={`absolute top-full mt-1.5 z-50 rounded-2xl border border-[#F7DBB0]/15 bg-[#09090B]/95 backdrop-blur-xl p-1.5 shadow-2xl shadow-black/85 ${
               fullWidth ? 'left-0 right-0' : 'min-w-[172px]'
             } ${align === 'right' ? 'right-0' : 'left-0'}`}
           >
@@ -170,14 +171,14 @@ export default function CustomSelect<T extends string = string>({
                     }}
                     className={`flex w-full min-h-[38px] items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-[#CCFF00]/15 text-[#CCFF00] font-bold'
-                        : 'text-zinc-300 font-medium hover:bg-white/[0.06] hover:text-zinc-50'
+                        ? 'bg-[#FEC70A]/15 text-[#FEC70A] font-bold'
+                        : 'text-zinc-300 font-medium hover:bg-white/[0.06] hover:text-[#FAF4EA]'
                     }`}
                   >
                     <span className="truncate">{opt.label}</span>
                     {isSelected && (
                       <Check
-                        className="h-3.5 w-3.5 shrink-0 text-[#CCFF00]"
+                        className="h-3.5 w-3.5 shrink-0 text-[#FEC70A]"
                         aria-hidden="true"
                       />
                     )}

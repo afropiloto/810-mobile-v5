@@ -113,7 +113,7 @@ export default function QuickLockInDrawer({
             role="dialog"
             aria-modal="true"
             aria-label="Quick lockIn amount"
-            className="w-full max-w-[440px] rounded-t-3xl border-t border-x border-white/15 bg-zinc-950 px-4 pb-6 pt-2.5 shadow-2xl"
+            className="w-full max-w-[440px] rounded-t-3xl border-t border-x border-[#F7DBB0]/15 bg-[#09090B] px-4 pb-6 pt-2.5 shadow-2xl"
           >
             <div
               aria-hidden="true"
@@ -122,13 +122,13 @@ export default function QuickLockInDrawer({
 
             {/* Top Strip: Side Toggle + Free-Play Badge + Close */}
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1 rounded-xl bg-zinc-900 p-0.5 border border-white/10">
+              <div className="flex items-center gap-1 rounded-xl bg-[#100F12] p-0.5 border border-white/10">
                 <button
                   type="button"
                   onClick={() => onChangeSide('NO')}
                   className={`min-h-[34px] rounded-lg px-2.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                     selectedSide === 'NO'
-                      ? 'bg-[#FF2E93] text-zinc-950'
+                      ? 'bg-[#FF3D96] text-black'
                       : 'text-zinc-400 hover:text-zinc-100'
                   }`}
                 >
@@ -140,7 +140,7 @@ export default function QuickLockInDrawer({
                   onClick={() => onChangeSide('YES')}
                   className={`min-h-[34px] rounded-lg px-2.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                     selectedSide === 'YES'
-                      ? 'bg-[#CCFF00] text-zinc-950'
+                      ? 'bg-[#FEC70A] text-black'
                       : 'text-zinc-400 hover:text-zinc-100'
                   }`}
                 >
@@ -150,7 +150,7 @@ export default function QuickLockInDrawer({
               </div>
 
               <div className="flex items-center gap-1.5">
-                <span className="rounded-lg border border-[#CCFF00]/30 bg-[#CCFF00]/10 px-2 py-1 font-mono text-[10px] font-bold text-[#CCFF00]">
+                <span className="rounded-lg border border-[#FEC70A]/35 bg-[#FEC70A]/10 px-2 py-1 font-mono text-[10px] font-bold text-[#FEC70A]">
                   FREE PLAY · ATTN
                 </span>
 
@@ -158,7 +158,7 @@ export default function QuickLockInDrawer({
                   type="button"
                   onClick={onClose}
                   aria-label="Close amount drawer"
-                  className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-300"
+                  className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border border-white/10 bg-[#100F12] text-zinc-300"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -184,9 +184,9 @@ export default function QuickLockInDrawer({
                       setErrorText(null);
                     }}
                     aria-label="Amount in ATTN"
-                    className="w-full min-h-[44px] rounded-xl border border-white/15 bg-zinc-900 px-3.5 pr-16 font-mono text-base font-bold tabular-nums text-zinc-50 focus:border-[#CCFF00] focus:outline-none"
+                    className="w-full min-h-[44px] rounded-xl border border-white/15 bg-[#100F12] px-3.5 pr-16 font-mono text-base font-bold tabular-nums text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none"
                   />
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-[#CCFF00]">
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-[#FEC70A]">
                     ATTN
                   </span>
                 </div>
@@ -195,7 +195,7 @@ export default function QuickLockInDrawer({
                   <div className="text-zinc-400">
                     Bal {formatCoinAmount(attnBalance, 'CC')}
                   </div>
-                  <div className="font-bold text-[#CCFF00]">
+                  <div className="font-bold text-[#FEC70A]">
                     Est. {formatCoinAmount(quote.projectedPayout, 'CC')}
                   </div>
                 </div>
@@ -212,8 +212,8 @@ export default function QuickLockInDrawer({
                     }}
                     className={`min-h-[36px] rounded-lg border text-xs font-mono font-bold tabular-nums transition-colors cursor-pointer ${
                       parsedStake === preset
-                        ? 'border-[#CCFF00]/60 bg-[#CCFF00]/15 text-[#CCFF00]'
-                        : 'border-white/10 bg-zinc-900 text-zinc-300 hover:border-white/25'
+                        ? 'border-[#FEC70A]/65 bg-[#FEC70A]/15 text-[#FEC70A]'
+                        : 'border-white/10 bg-[#100F12] text-zinc-300 hover:border-white/25'
                     }`}
                   >
                     {preset >= 1000 ? `${preset / 1000}K` : preset}
@@ -222,7 +222,7 @@ export default function QuickLockInDrawer({
               </div>
 
               {errorText && (
-                <div className="flex items-center justify-between text-xs font-medium text-[#EF4444]">
+                <div className="flex items-center justify-between text-xs font-medium text-[#FF5E73]">
                   <span>{errorText}</span>
                   <button
                     type="button"
@@ -230,7 +230,7 @@ export default function QuickLockInDrawer({
                       onClose();
                       onOpenDailyAttn();
                     }}
-                    className="font-bold text-[#CCFF00] underline cursor-pointer"
+                    className="font-bold text-[#FEC70A] underline cursor-pointer"
                   >
                     Claim Daily ATTN
                   </button>
@@ -244,7 +244,7 @@ export default function QuickLockInDrawer({
                     onClose();
                     onOpenPrivyLogin();
                   }}
-                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#CCFF00] px-4 text-sm font-bold text-zinc-950 active:scale-[0.98] transition-all cursor-pointer"
+                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#FEC70A] px-4 text-sm font-bold text-black active:scale-[0.98] transition-all cursor-pointer"
                 >
                   <LogIn className="h-4 w-4" aria-hidden="true" />
                   <span>Sign in to lockIn</span>
@@ -255,8 +255,8 @@ export default function QuickLockInDrawer({
                   disabled={market.status === 'SETTLED' || submitting}
                   className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-all cursor-pointer disabled:opacity-45 active:scale-[0.98] ${
                     selectedSide === 'YES'
-                      ? 'bg-[#CCFF00] text-zinc-950 hover:bg-[#D9FF33]'
-                      : 'bg-[#FF2E93] text-zinc-950 hover:bg-[#FF5CA8]'
+                      ? 'bg-[#FEC70A] text-black hover:bg-[#FFD646]'
+                      : 'bg-[#FF3D96] text-black hover:bg-[#FF63AB]'
                   }`}
                 >
                   <span>

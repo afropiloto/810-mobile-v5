@@ -1,46 +1,119 @@
 import {NextRequest, NextResponse} from 'next/server';
-import type {SocialProvider} from '@/lib/parimutuel';
+import type {PrivySession, SocialProvider} from '@/lib/parimutuel';
 import {
+  deletePlayerAccount,
   getPlayerSessionState,
   SESSION_COOKIE_NAME,
   upsertPrivyPlayerSession,
 } from '@/lib/server-store';
+import {
+  buildCookieOptions,
+  getVerifiedPlayerId,
+  isSameOriginPost,
+  signPlayerId,
+  verifyEmailOtpChallenge,
+  verifyPrivyAccessToken,
+} from '@/lib/session-auth';
 
 export const dynamic = 'force-dynamic';
 
 const VALID_PROVIDERS: SocialProvider[] = [
-  'Snapchat',
-  'Instagram',
+  'Apple',
   'Google',
-  'Whop',
   'TikTok',
+  'Instagram',
+  'Snapchat',
+  'Whop',
+  'Email',
 ];
 
 export async function GET(req: NextRequest) {
-  const playerId = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const playerId = getVerifiedPlayerId(req);
   const state = getPlayerSessionState(playerId);
-  return NextResponse.json({ok: true, ...state});
+  return NextResponse.json({
+    ok: true,
+    privyConfigured: Boolean(process.env.NEXT_PUBLIC_PRIVY_APP_ID),
+    ...state,
+  });
 }
 
 export async function POST(req: NextRequest) {
+  if (!isSameOriginPost(req)) {
+    return NextResponse.json(
+      {ok: false, error: 'Invalid request origin.'},
+      {status: 403}
+    );
+  }
+
   try {
     const body = await req.json();
-    const provider = body.provider as SocialProvider;
-    const handle = String(body.handle || '').trim();
+    const mode = (body.mode as string) || 'social';
+    const provider = (body.provider as SocialProvider) || 'TikTok';
+    const handleInput = String(body.handle || '').trim();
     const displayName =
       typeof body.displayName === 'string' ? body.displayName : undefined;
+    const emailInput =
+      typeof body.email === 'string' ? body.email.trim().toLowerCase() : undefined;
 
     if (!VALID_PROVIDERS.includes(provider)) {
       return NextResponse.json(
-        {ok: false, error: 'Unsupported social login provider.'},
+        {ok: false, error: 'Unsupported login provider.'},
         {status: 400}
       );
     }
 
+    let authMethod: PrivySession['authMethod'] = 'social';
+    let externalUserId: string | undefined;
+    let resolvedHandle = handleInput;
+
+    if (mode === 'privy_token') {
+      const token = String(body.privyToken || '').trim();
+      const verified = await verifyPrivyAccessToken(token);
+      if (!verified) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              'Privy token could not be verified. Check NEXT_PUBLIC_PRIVY_APP_ID and PRIVY_VERIFICATION_KEY / PRIVY_APP_SECRET.',
+          },
+          {status: 401}
+        );
+      }
+      externalUserId = verified.userId;
+      authMethod = 'privy_jwt';
+    } else if (mode === 'email_otp') {
+      const code = String(body.code || '').trim();
+      if (!emailInput) {
+        return NextResponse.json(
+          {ok: false, error: 'Email is required.'},
+          {status: 400}
+        );
+      }
+      const otpCheck = verifyEmailOtpChallenge(emailInput, code);
+      if (!otpCheck.ok) {
+        return NextResponse.json(
+          {ok: false, error: otpCheck.error},
+          {status: 401}
+        );
+      }
+      authMethod = 'email_otp';
+      const localPart = emailInput.split('@')[0].replace(/[^a-z0-9._]/gi, '');
+      if (!resolvedHandle) {
+        resolvedHandle = otpCheck.handleHint || `@${localPart || 'player'}`;
+      }
+    } else {
+      if (!resolvedHandle) {
+        resolvedHandle = `@alex.${provider.toLowerCase()}`;
+      }
+    }
+
     const player = upsertPrivyPlayerSession({
-      handle: handle || `@alex.${provider.toLowerCase()}`,
+      handle: resolvedHandle,
       provider,
       displayName,
+      email: emailInput,
+      authMethod,
+      externalUserId,
     });
 
     const response = NextResponse.json({
@@ -50,12 +123,11 @@ export async function POST(req: NextRequest) {
       bids: player.bids,
     });
 
-    response.cookies.set(SESSION_COOKIE_NAME, player.playerId, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 30,
-    });
+    response.cookies.set(
+      SESSION_COOKIE_NAME,
+      signPlayerId(player.playerId),
+      buildCookieOptions(req, 60 * 60 * 24 * 30)
+    );
 
     return response;
   } catch {
@@ -66,16 +138,25 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(req: NextRequest) {
+  if (!isSameOriginPost(req)) {
+    return NextResponse.json(
+      {ok: false, error: 'Invalid request origin.'},
+      {status: 403}
+    );
+  }
+
+  const deleteAccount = req.nextUrl.searchParams.get('deleteAccount') === '1';
+  if (deleteAccount) {
+    const playerId = getVerifiedPlayerId(req);
+    deletePlayerAccount(playerId);
+  }
+
   const response = NextResponse.json({
     ok: true,
+    deleted: deleteAccount,
     ...getPlayerSessionState(undefined),
   });
-  response.cookies.set(SESSION_COOKIE_NAME, '', {
-    httpOnly: true,
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 0,
-  });
+  response.cookies.set(SESSION_COOKIE_NAME, '', buildCookieOptions(req, 0));
   return response;
 }

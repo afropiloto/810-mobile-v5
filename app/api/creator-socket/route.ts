@@ -1,13 +1,11 @@
 import {NextRequest} from 'next/server';
-import {
-  SESSION_COOKIE_NAME,
-  subscribeToCreatorSocket,
-} from '@/lib/server-store';
+import {subscribeToCreatorSocket} from '@/lib/server-store';
+import {getVerifiedPlayerId} from '@/lib/session-auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  const playerId = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const playerId = getVerifiedPlayerId(req);
   const encoder = new TextEncoder();
   let unsubscribe: (() => void) | null = null;
   let heartbeat: ReturnType<typeof setInterval> | null = null;

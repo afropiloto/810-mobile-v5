@@ -1,0 +1,73 @@
+import {NextRequest, NextResponse} from 'next/server';
+import {
+  createEmailOtpChallenge,
+  isSameOriginPost,
+} from '@/lib/session-auth';
+
+export const dynamic = 'force-dynamic';
+
+export async function POST(req: NextRequest) {
+  if (!isSameOriginPost(req)) {
+    return NextResponse.json(
+      {ok: false, error: 'Invalid request origin.'},
+      {status: 403}
+    );
+  }
+
+  try {
+    const body = await req.json();
+    const email = String(body.email || '').trim().toLowerCase();
+    const handleHint =
+      typeof body.handle === 'string' ? body.handle.trim() : undefined;
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json(
+        {ok: false, error: 'Enter a valid email address.'},
+        {status: 400}
+      );
+    }
+
+    const {code, expiresAt} = createEmailOtpChallenge(email, handleHint);
+    const resendApiKey = process.env.RESEND_API_KEY;
+    const emailFrom = process.env.EMAIL_FROM || '810 Auth <noreply@810.app>';
+
+    if (resendApiKey) {
+      try {
+        const sendRes = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${resendApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: emailFrom,
+            to: [email],
+            subject: `Your 810 verification code: ${code}`,
+            text: `Enter ${code} in 810 to verify your account. This code expires in 10 minutes.`,
+          }),
+        });
+        if (sendRes.ok) {
+          return NextResponse.json({
+            ok: true,
+            delivery: 'email',
+            expiresAt,
+          });
+        }
+      } catch {
+        // Fall through to beta verification hint below if email provider fails
+      }
+    }
+
+    return NextResponse.json({
+      ok: true,
+      delivery: 'beta_preview',
+      previewCode: code,
+      expiresAt,
+    });
+  } catch {
+    return NextResponse.json(
+      {ok: false, error: 'Invalid JSON request.'},
+      {status: 400}
+    );
+  }
+}
