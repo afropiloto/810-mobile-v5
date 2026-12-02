@@ -57,6 +57,11 @@ import bricksByKhaledLegoImg from '@/src/assets/images/bricksbykhaled_rholdn_leg
 import whoopF1CockpitImg from '@/src/assets/images/whoop_f1_cockpit_1795497993407.jpg';
 import whoopAntArenaImg from '@/src/assets/images/whoop_ant_arena_1795497993981.jpg';
 import whoopF1RivalsImg from '@/src/assets/images/whoop_f1_rivals_1795497993777.jpg';
+import hyroxStravaCampaignImg from '@/src/assets/images/hyrox_strava_campaign_1796176836954.jpg';
+import higgsfieldCreatorCampaignImg from '@/src/assets/images/higgsfield_creator_campaign_1796176837444.jpg';
+import joshuaFuryHypeImg from '@/src/assets/images/joshua_fury_exact_1796215048482.jpg';
+import paulCedricXmaseveImg from '@/src/assets/images/paul_cedric_xmaseve_exact_1796215050335.jpg';
+import misfitsBoxingDec18Img from '@/src/assets/images/misfits_boxing_dec18_1796176839396.jpg';
 
 export const MARKET_MEDIA: Record<string, StaticImageData> = {
   athlete_tunnel: athleteTunnelImg,
@@ -116,4 +121,9 @@ export const MARKET_MEDIA: Record<string, StaticImageData> = {
   whoop_f1_cockpit: whoopF1CockpitImg,
   whoop_ant_arena: whoopAntArenaImg,
   whoop_f1_rivals: whoopF1RivalsImg,
+  hyrox_strava_campaign: hyroxStravaCampaignImg,
+  higgsfield_creator_campaign: higgsfieldCreatorCampaignImg,
+  joshua_fury_hype: joshuaFuryHypeImg,
+  paul_cedric_xmaseve: paulCedricXmaseveImg,
+  misfits_boxing_dec18: misfitsBoxingDec18Img,
 };

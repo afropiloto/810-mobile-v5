@@ -65,6 +65,12 @@ function getCreatorSocialUrl(
   if (source === 'Ticket Drop') {
     return `https://www.ticketmaster.com/search?q=${encodeURIComponent(clean)}`;
   }
+  if (source === 'Strava') {
+    return `https://www.strava.com/clubs/${encodeURIComponent(clean)}`;
+  }
+  if (source === 'Higgsfield') {
+    return `https://www.instagram.com/${clean}/`;
+  }
   return `https://www.tiktok.com/@${clean}`;
 }
 

@@ -6,6 +6,7 @@ import {
   AudioLines,
   Chrome,
   Clapperboard,
+  Flame,
   Ghost,
   Instagram,
   Mail,
@@ -13,6 +14,7 @@ import {
   Podcast,
   Radio,
   ShoppingBag,
+  Sparkles,
   Ticket,
   Tv,
   Twitch,
@@ -174,6 +176,30 @@ export function HostSourceLogo({
         className={`${baseClass} bg-zinc-950 text-[#00F0B5] border border-[#00F0B5]/60`}
       >
         <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (source === 'Strava') {
+    return (
+      <span
+        title="Tracked via Strava Club & Challenge"
+        aria-label="Tracked via Strava Club & Challenge"
+        className={`${baseClass} bg-[#FC4C02] text-white`}
+      >
+        <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (source === 'Higgsfield') {
+    return (
+      <span
+        title="Tracked via Higgsfield AI Creator Campaign"
+        aria-label="Tracked via Higgsfield AI Creator Campaign"
+        className={`${baseClass} bg-[#100F12] text-[#FEC70A] border border-[#FEC70A]/60`}
+      >
+        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
       </span>
     );
   }
