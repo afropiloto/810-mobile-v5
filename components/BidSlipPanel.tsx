@@ -2,7 +2,6 @@
 
 import {useState} from 'react';
 import {
-  Activity,
   ArrowUpRight,
   CheckCircle2,
   Gavel,
@@ -21,6 +20,7 @@ import {
   formatCoinAmount,
   formatMetricProgress,
 } from '@/lib/parimutuel';
+import {HostSourceLogo} from './SocialBrandLogo';
 
 interface BidSlipPanelProps {
   market: AttentionMarket;
@@ -128,7 +128,7 @@ export default function BidSlipPanel({
       <div className="rounded-xl border border-white/10 bg-[#100F12] p-3 space-y-2">
         <div className="flex items-center justify-between text-xs font-mono tabular-nums">
           <span className="inline-flex items-center gap-1.5 font-semibold text-[#FAF4EA]">
-            <Activity className="h-3.5 w-3.5 text-[#FEC70A]" aria-hidden="true" />
+            <HostSourceLogo source={market.socialSource} />
             <span>
               {formatMetricProgress(
                 market.currentMetricValue,

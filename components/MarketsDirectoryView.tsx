@@ -3,7 +3,6 @@
 import {useState} from 'react';
 import Image from 'next/image';
 import {
-  Activity,
   ArrowUpDown,
   ArrowUpRight,
   Clock,
@@ -23,6 +22,7 @@ import {
   formatMetricProgress,
 } from '@/lib/parimutuel';
 import CustomSelect, {type SelectOption} from './CustomSelect';
+import {HostSourceLogo} from './SocialBrandLogo';
 
 type DirectorySort = 'hot' | 'ending' | 'pool' | 'progress';
 
@@ -256,20 +256,19 @@ export default function MarketsDirectoryView({
 
                     {/* Card Market Status Bar */}
                     <div className="mt-3 space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-zinc-300">
-                        <span className="inline-flex items-center gap-1">
-                          <Activity
-                            className="h-3 w-3 text-[#FEC70A]"
-                            aria-hidden="true"
-                          />
-                          {formatMetricProgress(
-                            market.currentMetricValue,
-                            market.targetMetricValue,
-                            market.metricLabel,
-                            market.metricPrefix
-                          )}
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-zinc-300">
+                        <span className="inline-flex items-center gap-1.5 min-w-0">
+                          <HostSourceLogo source={market.socialSource} />
+                          <span className="truncate">
+                            {formatMetricProgress(
+                              market.currentMetricValue,
+                              market.targetMetricValue,
+                              market.metricLabel,
+                              market.metricPrefix
+                            )}
+                          </span>
                         </span>
-                        <span className="text-[#FEC70A] font-bold">
+                        <span className="shrink-0 text-[#FEC70A] font-bold">
                           {metricPct.toFixed(0)}%
                         </span>
                       </div>

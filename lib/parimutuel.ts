@@ -113,7 +113,9 @@ export interface AttentionMarket {
     | 'Box Office'
     | 'Shazam'
     | 'SNKRS'
-    | 'WHOOP Live';
+    | 'WHOOP Live'
+    | 'Strava'
+    | 'Higgsfield';
   question: string;
   resolutionCriteria: string;
   metricLabel: AttentionMetricLabel;
