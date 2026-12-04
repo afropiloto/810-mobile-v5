@@ -261,6 +261,17 @@ function syncWithMarketsFile(nowMs: number, result: TickResult) {
   }
 }
 
+/**
+ * Add markets that are new in lib/initial-markets.ts (and apply edits to existing ones).
+ * Runs on every request rather than only on the throttled tick, so a new deployment
+ * picks up new markets straight away even if another instance ticked a moment ago.
+ */
+export function syncMarketsFromFile(nowMs: number = Date.now()): string[] {
+  const result: TickResult = {opened: [], resolved: [], refreshed: 0};
+  syncWithMarketsFile(nowMs, result);
+  return result.opened;
+}
+
 function runSampleMarkets(nowMs: number, result: TickResult) {
   syncWithMarketsFile(nowMs, result);
   const markets = getMarketsRaw();

@@ -6,7 +6,7 @@ import {
 } from '../server-store';
 import {isLiveStoreMode} from './config';
 import {dbGet, dbPut} from './db';
-import {tickMarkets} from './scheduler';
+import {syncMarketsFromFile, tickMarkets} from './scheduler';
 
 // One instance can serve several requests at once, but the in-memory store is a
 // single shared object. Run the load -> mutate -> save sections one at a time so
@@ -41,6 +41,7 @@ async function runWithState<T>(
     refreshMarketClocks(Date.now());
     if (opts?.tick !== false) {
       try {
+        syncMarketsFromFile();
         await tickMarkets();
       } catch (err) {
         // A failed refresh must never block users, but do leave a trace.
