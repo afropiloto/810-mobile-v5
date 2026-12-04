@@ -35,6 +35,7 @@ import {
 } from '@/lib/parimutuel';
 import CommentDrawer from './CommentDrawer';
 import {HostSourceLogo} from './SocialBrandLogo';
+import StravaCourseHud from './StravaCourseHud';
 import VitalsTelemetryHud from './VitalsTelemetryHud';
 
 interface PostMarketCardProps {
@@ -405,6 +406,14 @@ export default function PostMarketCard({
             metricLabel={market.metricLabel}
             currentMetricValue={market.currentMetricValue}
             vitalTick={vitalTick}
+          />
+        )}
+
+        {/* On-Screen Strava Course Mini-Map & Event Status HUD */}
+        {market.stravaTelemetry && (
+          <StravaCourseHud
+            telemetry={market.stravaTelemetry}
+            isActive={isActive}
           />
         )}
       </div>

@@ -124,8 +124,28 @@ export interface AttentionMarket {
     rightLabel: string;
   };
   vitalsTelemetry?: BiometricVitalsTelemetry;
+  stravaTelemetry?: StravaCourseTelemetry;
   recentActivity: CrowdActivityItem[];
   comments: MarketComment[];
+}
+
+export interface StravaCourseCheckpoint {
+  name: string;
+  split: string;
+  status: 'done' | 'active' | 'upcoming';
+}
+
+export interface StravaCourseTelemetry {
+  sourceLabel: string;
+  eventPhase: string;
+  routeTitle: string;
+  distanceLabel: string;
+  paceLabel: string;
+  clubOrElevLabel: string;
+  clubOrElevHeading: string;
+  progressPct: number;
+  routePoints: [number, number][];
+  checkpoints: StravaCourseCheckpoint[];
 }
 
 export interface BiometricVitalsTelemetry {
