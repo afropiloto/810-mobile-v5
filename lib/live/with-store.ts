@@ -42,8 +42,9 @@ async function runWithState<T>(
     if (opts?.tick !== false) {
       try {
         await tickMarkets();
-      } catch {
-        // A failed refresh must never block users.
+      } catch (err) {
+        // A failed refresh must never block users, but do leave a trace.
+        console.error('[live] tickMarkets failed:', err instanceof Error ? err.stack : err);
       }
     }
     const result = await fn();

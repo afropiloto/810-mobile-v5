@@ -243,6 +243,7 @@ function syncWithMarketsFile(nowMs: number, result: TickResult) {
     markets.push(next);
     result.opened.push(next.id);
     markDirty();
+    console.log('[live] opened new market from file:', next.id);
   }
   const templates = new Map(INITIAL_MARKETS.map((m) => [m.id, m]));
   for (const m of markets) {
