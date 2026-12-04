@@ -19,6 +19,7 @@ import {
   calculateParimutuelQuote,
   formatCoinAmount,
   formatMetricProgress,
+  getSideDisplayLabel,
 } from '@/lib/parimutuel';
 import {HostSourceLogo} from './SocialBrandLogo';
 
@@ -331,13 +332,10 @@ export default function BidSlipPanel({
                 ? `Settled (${market.outcome})`
                 : submitting
                   ? 'Locking in...'
-                  : `lockIn ${parsedStake.toLocaleString('en-US')} ATTN on ${
-                      market.rivalsMatchup
-                        ? selectedSide === 'YES'
-                          ? market.rivalsMatchup.rightLabel
-                          : market.rivalsMatchup.leftLabel
-                        : selectedSide
-                    }`}
+                  : `lockIn ${parsedStake.toLocaleString('en-US')} ATTN on ${getSideDisplayLabel(
+                      market,
+                      selectedSide
+                    )}`}
             </span>
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </button>

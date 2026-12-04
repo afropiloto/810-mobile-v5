@@ -8,6 +8,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
+import {filterAndSortMarkets, type MarketSort} from '@/lib/market-filters';
 import type {
   AttentionMarket,
   BidSide,
@@ -16,7 +17,11 @@ import type {
   PrivySession,
   UserBid,
 } from '@/lib/parimutuel';
-import {formatCoinAmount} from '@/lib/parimutuel';
+import {
+  formatCoinAmount,
+  getSideDisplayLabel,
+  toBooleanLookup,
+} from '@/lib/parimutuel';
 import BidCelebrationOverlay, {
   type BidCelebrationEvent,
   playLockInChime,
@@ -31,8 +36,6 @@ import PullSocialPostModal from './PullSocialPostModal';
 import QuickLockInDrawer from './QuickLockInDrawer';
 import ShareMarketModal from './ShareMarketModal';
 import TopHeader, {type AppView} from './TopHeader';
-
-type MarketSort = 'hot' | 'ending' | 'pool' | 'progress';
 
 export default function AttentionMarketsApp() {
   const [markets, setMarkets] = useState<AttentionMarket[]>([]);
@@ -279,41 +282,15 @@ export default function AttentionMarketsApp() {
     return () => clearInterval(timer);
   }, []);
 
-  const filteredMarkets = useMemo(() => {
-    const filtered = markets.filter((m) => {
-      if (m.status !== 'LIVE') return false;
-      if (selectedCategory === 'All') return true;
-      if (selectedCategory === 'Off The Clock') {
-        return m.category === 'Off The Clock' || m.isOffTheClock;
-      }
-      return (
-        m.category === selectedCategory || m.subCategory === selectedCategory
-      );
-    });
-
-    if (sortBy === 'hot') return filtered;
-
-    return [...filtered].sort((a, b) => {
-      if (sortBy === 'ending') {
-        if (a.status !== b.status) return a.status === 'LIVE' ? -1 : 1;
-        return a.closesInSeconds - b.closesInSeconds;
-      }
-      if (sortBy === 'pool') {
-        const poolA = a.pools[activeCoin].yes + a.pools[activeCoin].no;
-        const poolB = b.pools[activeCoin].yes + b.pools[activeCoin].no;
-        return poolB - poolA;
-      }
-      const pctA =
-        a.targetMetricValue > 0
-          ? a.currentMetricValue / a.targetMetricValue
-          : 0;
-      const pctB =
-        b.targetMetricValue > 0
-          ? b.currentMetricValue / b.targetMetricValue
-          : 0;
-      return pctB - pctA;
-    });
-  }, [markets, selectedCategory, sortBy, activeCoin]);
+  const filteredMarkets = useMemo(
+    () =>
+      filterAndSortMarkets(markets, {
+        category: selectedCategory,
+        sortBy,
+        activeCoin,
+      }),
+    [markets, selectedCategory, sortBy, activeCoin]
+  );
 
   const activeMarket = useMemo(() => {
     return (
@@ -453,11 +430,7 @@ export default function AttentionMarketsApp() {
     setSelectedSide(side);
     if (source === 'swipe') {
       const target = markets.find((m) => m.id === marketId);
-      const sideLabel = target?.rivalsMatchup
-        ? side === 'YES'
-          ? target.rivalsMatchup.rightLabel
-          : target.rivalsMatchup.leftLabel
-        : side;
+      const sideLabel = target ? getSideDisplayLabel(target, side) : side;
       showToast(
         side === 'YES'
           ? `Swiped right · lockIn ${sideLabel} selected`
@@ -638,10 +611,8 @@ export default function AttentionMarketsApp() {
       );
       setUserBids((prev) => [data.bid, ...prev]);
 
-      const sideLabel = data.market?.rivalsMatchup
-        ? side === 'YES'
-          ? data.market.rivalsMatchup.rightLabel
-          : data.market.rivalsMatchup.leftLabel
+      const sideLabel = data.market
+        ? getSideDisplayLabel(data.market, side)
         : side;
 
       playLockInChime(side);
@@ -963,14 +934,10 @@ export default function AttentionMarketsApp() {
           setDailyClaimed(account.dailyClaimed);
           setUserBids(bids);
           if (Array.isArray(likedMarketIds)) {
-            const nextLiked: Record<string, boolean> = {};
-            for (const id of likedMarketIds) nextLiked[id] = true;
-            setLikedIds(nextLiked);
+            setLikedIds(toBooleanLookup(likedMarketIds));
           }
           if (Array.isArray(followedHandles)) {
-            const nextFollowed: Record<string, boolean> = {};
-            for (const h of followedHandles) nextFollowed[h] = true;
-            setFollowedCreators(nextFollowed);
+            setFollowedCreators(toBooleanLookup(followedHandles));
           }
           showToast(
             `Signed in via ${session.provider} as ${session.handle}`
@@ -984,12 +951,8 @@ export default function AttentionMarketsApp() {
               setCcBalance(data.account.ccBalance);
               setDailyClaimed(data.account.dailyClaimed);
               setUserBids(data.bids);
-              const nextLiked: Record<string, boolean> = {};
-              for (const id of data.likedMarketIds ?? []) nextLiked[id] = true;
-              setLikedIds(nextLiked);
-              const nextFollowed: Record<string, boolean> = {};
-              for (const h of data.followedHandles ?? []) nextFollowed[h] = true;
-              setFollowedCreators(nextFollowed);
+              setLikedIds(toBooleanLookup(data.likedMarketIds));
+              setFollowedCreators(toBooleanLookup(data.followedHandles));
             }
           } catch {
             // ignore

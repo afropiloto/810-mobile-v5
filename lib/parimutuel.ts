@@ -113,9 +113,7 @@ export interface AttentionMarket {
     | 'Box Office'
     | 'Shazam'
     | 'SNKRS'
-    | 'WHOOP Live'
-    | 'Strava'
-    | 'Higgsfield';
+    | 'WHOOP Live';
   question: string;
   resolutionCriteria: string;
   metricLabel: AttentionMetricLabel;
@@ -155,8 +153,28 @@ export interface AttentionMarket {
     rightLabel: string;
   };
   vitalsTelemetry?: BiometricVitalsTelemetry;
+  stravaTelemetry?: StravaCourseTelemetry;
   recentActivity: CrowdActivityItem[];
   comments: MarketComment[];
+}
+
+export interface StravaCourseCheckpoint {
+  name: string;
+  split: string;
+  status: 'done' | 'active' | 'upcoming';
+}
+
+export interface StravaCourseTelemetry {
+  sourceLabel: string;
+  eventPhase: string;
+  routeTitle: string;
+  distanceLabel: string;
+  paceLabel: string;
+  clubOrElevLabel: string;
+  clubOrElevHeading: string;
+  progressPct: number;
+  routePoints: [number, number][];
+  checkpoints: StravaCourseCheckpoint[];
 }
 
 export interface BiometricVitalsTelemetry {
@@ -364,4 +382,23 @@ export function formatCountdown(totalSeconds: number): string {
     return `${hrs}h ${pad(mins)}m ${pad(secs)}s`;
   }
   return `${pad(mins)}:${pad(secs)}`;
+}
+
+export function toBooleanLookup(items?: string[]): Record<string, boolean> {
+  const map: Record<string, boolean> = {};
+  if (!items) return map;
+  for (const item of items) {
+    map[item] = true;
+  }
+  return map;
+}
+
+export function getSideDisplayLabel(
+  market: Pick<AttentionMarket, 'rivalsMatchup'>,
+  side: BidSide
+): string {
+  if (!market.rivalsMatchup) return side;
+  return side === 'YES'
+    ? market.rivalsMatchup.rightLabel
+    : market.rivalsMatchup.leftLabel;
 }
