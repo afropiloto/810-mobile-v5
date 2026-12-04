@@ -9,6 +9,12 @@ import {
   Link2,
   Search,
 } from 'lucide-react';
+import {
+  filterAndSortMarkets,
+  MARKET_CATEGORIES,
+  MARKET_SORT_OPTIONS,
+  type MarketSort,
+} from '@/lib/market-filters';
 import {MARKET_MEDIA} from '@/lib/market-media';
 import type {
   AttentionMarket,
@@ -21,31 +27,8 @@ import {
   formatCountdown,
   formatMetricProgress,
 } from '@/lib/parimutuel';
-import CustomSelect, {type SelectOption} from './CustomSelect';
+import CustomSelect from './CustomSelect';
 import {HostSourceLogo} from './SocialBrandLogo';
-
-type DirectorySort = 'hot' | 'ending' | 'pool' | 'progress';
-
-const DIRECTORY_SORT_OPTIONS: SelectOption<DirectorySort>[] = [
-  {value: 'hot', label: 'Hot'},
-  {value: 'ending', label: 'Ending Soon'},
-  {value: 'pool', label: 'Top Pool'},
-  {value: 'progress', label: 'Near Goal'},
-];
-
-const CATEGORIES: MarketCategory[] = [
-  'All',
-  'Viral Rivals',
-  'Trending Culture',
-  'Off The Clock',
-  'Wellness',
-  'Flag Football',
-  'Athletes',
-  'NIL',
-  'Creators',
-  'Events',
-  'Brands',
-];
 
 interface MarketsDirectoryViewProps {
   markets: AttentionMarket[];
@@ -65,48 +48,14 @@ export default function MarketsDirectoryView({
   onOpenImportPost,
 }: MarketsDirectoryViewProps) {
   const [query, setQuery] = useState('');
-  const [sortBy, setSortBy] = useState<DirectorySort>('hot');
+  const [sortBy, setSortBy] = useState<MarketSort>('hot');
 
-  const filtered = markets
-    .filter((m) => {
-      const matchesCategory =
-        selectedCategory === 'All' ||
-        m.category === selectedCategory ||
-        m.subCategory === selectedCategory ||
-        (selectedCategory === 'Off The Clock' && m.isOffTheClock);
-
-      const q = query.trim().toLowerCase();
-      const matchesSearch =
-        !q ||
-        m.question.toLowerCase().includes(q) ||
-        m.handle.toLowerCase().includes(q) ||
-        m.creatorName.toLowerCase().includes(q) ||
-        m.category.toLowerCase().includes(q) ||
-        m.subCategory.toLowerCase().includes(q) ||
-        Boolean(
-          m.rivalsMatchup?.leftLabel.toLowerCase().includes(q) ||
-            m.rivalsMatchup?.rightLabel.toLowerCase().includes(q)
-        );
-
-      return matchesCategory && matchesSearch;
-    })
-    .sort((a, b) => {
-      if (sortBy === 'ending') {
-        if (a.status !== b.status) return a.status === 'LIVE' ? -1 : 1;
-        return a.closesInSeconds - b.closesInSeconds;
-      }
-      if (sortBy === 'pool') {
-        const poolA = a.pools[activeCoin].yes + a.pools[activeCoin].no;
-        const poolB = b.pools[activeCoin].yes + b.pools[activeCoin].no;
-        return poolB - poolA;
-      }
-      if (sortBy === 'progress') {
-        const pctA = a.currentMetricValue / Math.max(1, a.targetMetricValue);
-        const pctB = b.currentMetricValue / Math.max(1, b.targetMetricValue);
-        return pctB - pctA;
-      }
-      return 0;
-    });
+  const filtered = filterAndSortMarkets(markets, {
+    category: selectedCategory,
+    sortBy,
+    query,
+    activeCoin,
+  });
 
   return (
     <section className="mx-auto w-full max-w-6xl px-4 py-6 pb-24 lg:pb-12">
@@ -149,7 +98,7 @@ export default function MarketsDirectoryView({
         <CustomSelect
           ariaLabel="Sort directory markets"
           value={sortBy}
-          options={DIRECTORY_SORT_OPTIONS}
+          options={MARKET_SORT_OPTIONS}
           prefix="Sort:"
           size="md"
           accent="gold"
@@ -165,7 +114,7 @@ export default function MarketsDirectoryView({
         <div className="h-5 w-px bg-white/10 shrink-0" aria-hidden="true" />
 
         <div className="flex flex-1 items-center gap-1.5 overflow-x-auto no-scrollbar">
-          {CATEGORIES.map((cat) => (
+          {MARKET_CATEGORIES.map((cat) => (
             <button
               key={cat}
               type="button"
@@ -213,6 +162,7 @@ export default function MarketsDirectoryView({
                     className={`absolute inset-0 bg-gradient-to-br ${market.fallbackGradient}`}
                   />
                   {market.externalMediaUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- dynamic runtime-imported media URL
                     <img
                       src={market.externalMediaUrl}
                       alt={market.question}

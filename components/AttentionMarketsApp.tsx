@@ -1,19 +1,11 @@
 'use client';
 
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {
-  ArrowUpDown,
-  ChevronDown,
-  ChevronUp,
-  Crown,
-  Flame,
-  LayoutGrid,
-  Link2,
-  Sparkles,
-  Trophy,
-} from 'lucide-react';
+import {ChevronDown, ChevronUp} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
+import {useCreatorSocket} from '@/hooks/useCreatorSocket';
 import {INITIAL_MARKETS, INITIAL_USER_BIDS} from '@/lib/initial-markets';
+import {filterAndSortMarkets, type MarketSort} from '@/lib/market-filters';
 import type {
   AttentionMarket,
   BidSide,
@@ -22,7 +14,11 @@ import type {
   PrivySession,
   UserBid,
 } from '@/lib/parimutuel';
-import {formatCoinAmount} from '@/lib/parimutuel';
+import {
+  formatCoinAmount,
+  getSideDisplayLabel,
+  toBooleanLookup,
+} from '@/lib/parimutuel';
 import BidCelebrationOverlay, {
   type BidCelebrationEvent,
   playLockInChime,
@@ -30,9 +26,10 @@ import BidCelebrationOverlay, {
 import BidSlipPanel from './BidSlipPanel';
 import {SpectrumRule} from './BrandWordmark';
 import CreatorClaimModal from './CreatorClaimModal';
-import CustomSelect, {type SelectOption} from './CustomSelect';
+import DesktopLeftRail from './DesktopLeftRail';
 import LeaderboardDrawer, {type LeaderboardTab} from './LeaderboardDrawer';
 import MarketsDirectoryView from './MarketsDirectoryView';
+import MobileBottomNav from './MobileBottomNav';
 import My810sView from './My810sView';
 import PostMarketCard from './PostMarketCard';
 import PrivyLoginModal from './PrivyLoginModal';
@@ -40,29 +37,6 @@ import PullSocialPostModal from './PullSocialPostModal';
 import QuickLockInDrawer from './QuickLockInDrawer';
 import ShareMarketModal from './ShareMarketModal';
 import TopHeader, {type AppView} from './TopHeader';
-
-const FEED_CATEGORIES: MarketCategory[] = [
-  'All',
-  'Viral Rivals',
-  'Trending Culture',
-  'Off The Clock',
-  'Wellness',
-  'Flag Football',
-  'Athletes',
-  'NIL',
-  'Creators',
-  'Events',
-  'Brands',
-];
-
-type MarketSort = 'hot' | 'ending' | 'pool' | 'progress';
-
-const SORT_OPTIONS: SelectOption<MarketSort>[] = [
-  {value: 'hot', label: 'Hot', shortLabel: 'Hot'},
-  {value: 'ending', label: 'Ending Soon', shortLabel: 'Ending'},
-  {value: 'pool', label: 'Top Pool', shortLabel: 'Pool'},
-  {value: 'progress', label: 'Near Goal', shortLabel: 'Goal'},
-];
 
 export default function AttentionMarketsApp() {
   const [markets, setMarkets] = useState<AttentionMarket[]>(INITIAL_MARKETS);
@@ -175,87 +149,62 @@ export default function AttentionMarketsApp() {
     }
   }, []);
 
-  // Connect to Creator Socket SSE stream + initial backend state
-  useEffect(() => {
-    const es = new EventSource('/api/creator-socket');
-
-    es.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.type === 'snapshot') {
-          setMarkets(data.markets);
-          setUserBids(data.bids);
-          if (data.session) {
-            setPrivySession(data.session);
-          }
-          if (data.account) {
-            setCcBalance(data.account.ccBalance);
-            setDailyClaimed(data.account.dailyClaimed);
-          }
-          if (Array.isArray(data.likedMarketIds)) {
-            const nextLiked: Record<string, boolean> = {};
-            for (const id of data.likedMarketIds) nextLiked[id] = true;
-            setLikedIds(nextLiked);
-          }
-          if (Array.isArray(data.followedHandles)) {
-            const nextFollowed: Record<string, boolean> = {};
-            for (const h of data.followedHandles) nextFollowed[h] = true;
-            setFollowedCreators(nextFollowed);
-          }
-        } else if (data.type === 'market_created' && data.market) {
-          setMarkets((prev) =>
-            prev.some((m) => m.id === data.market.id)
-              ? prev
-              : [data.market, ...prev]
-          );
-        } else if (
-          data.type === 'market_update' ||
-          data.type === 'creator_claim_update'
-        ) {
-          setMarkets((prev) =>
-            prev.map((m) => (m.id === data.market.id ? data.market : m))
-          );
-        } else if (data.type === 'new_comment') {
-          setMarkets((prev) =>
-            prev.map((m) => {
-              if (m.id !== data.marketId) return m;
-              if (m.comments.some((c) => c.id === data.comment.id)) return m;
-              const optIndex = m.comments.findIndex(
-                (c) =>
-                  c.id.startsWith('opt-') &&
-                  c.handle === data.comment.handle &&
-                  c.text === data.comment.text
-              );
-              if (optIndex !== -1) {
-                const updated = [...m.comments];
-                updated[optIndex] = data.comment;
-                return {...m, comments: updated};
-              }
-              return {...m, comments: [data.comment, ...m.comments]};
-            })
-          );
-        } else if (data.type === 'social_sync') {
-          setMarkets((prev) =>
-            prev.map((m) =>
-              m.id === data.marketId
-                ? {
-                    ...m,
-                    currentMetricValue: data.currentMetricValue,
-                    likesCount: data.likesCount,
-                  }
-                : m
-            )
-          );
-        }
-      } catch {
-        // Ignore malformed socket frames
+  useCreatorSocket({
+    onSnapshot: (data) => {
+      setMarkets(data.markets);
+      setUserBids(data.bids);
+      if (data.session) {
+        setPrivySession(data.session);
       }
-    };
-
-    return () => {
-      es.close();
-    };
-  }, []);
+      if (data.account) {
+        setCcBalance(data.account.ccBalance);
+        setDailyClaimed(data.account.dailyClaimed);
+      }
+      if (Array.isArray(data.likedMarketIds)) {
+        setLikedIds(toBooleanLookup(data.likedMarketIds));
+      }
+      if (Array.isArray(data.followedHandles)) {
+        setFollowedCreators(toBooleanLookup(data.followedHandles));
+      }
+    },
+    onMarketCreated: (market) => {
+      setMarkets((prev) =>
+        prev.some((m) => m.id === market.id) ? prev : [market, ...prev]
+      );
+    },
+    onMarketUpdated: (market) => {
+      setMarkets((prev) =>
+        prev.map((m) => (m.id === market.id ? market : m))
+      );
+    },
+    onNewComment: (marketId, comment) => {
+      setMarkets((prev) =>
+        prev.map((m) => {
+          if (m.id !== marketId) return m;
+          if (m.comments.some((c) => c.id === comment.id)) return m;
+          const optIndex = m.comments.findIndex(
+            (c) =>
+              c.id.startsWith('opt-') &&
+              c.handle === comment.handle &&
+              c.text === comment.text
+          );
+          if (optIndex !== -1) {
+            const updated = [...m.comments];
+            updated[optIndex] = comment;
+            return {...m, comments: updated};
+          }
+          return {...m, comments: [comment, ...m.comments]};
+        })
+      );
+    },
+    onSocialSync: (marketId, currentMetricValue, likesCount) => {
+      setMarkets((prev) =>
+        prev.map((m) =>
+          m.id === marketId ? {...m, currentMetricValue, likesCount} : m
+        )
+      );
+    },
+  });
 
   // Local 1-second smooth countdown display tick
   useEffect(() => {
@@ -271,40 +220,15 @@ export default function AttentionMarketsApp() {
     return () => clearInterval(timer);
   }, []);
 
-  const filteredMarkets = useMemo(() => {
-    const filtered = markets.filter((m) => {
-      if (selectedCategory === 'All') return true;
-      if (selectedCategory === 'Off The Clock') {
-        return m.category === 'Off The Clock' || m.isOffTheClock;
-      }
-      return (
-        m.category === selectedCategory || m.subCategory === selectedCategory
-      );
-    });
-
-    if (sortBy === 'hot') return filtered;
-
-    return [...filtered].sort((a, b) => {
-      if (sortBy === 'ending') {
-        if (a.status !== b.status) return a.status === 'LIVE' ? -1 : 1;
-        return a.closesInSeconds - b.closesInSeconds;
-      }
-      if (sortBy === 'pool') {
-        const poolA = a.pools[activeCoin].yes + a.pools[activeCoin].no;
-        const poolB = b.pools[activeCoin].yes + b.pools[activeCoin].no;
-        return poolB - poolA;
-      }
-      const pctA =
-        a.targetMetricValue > 0
-          ? a.currentMetricValue / a.targetMetricValue
-          : 0;
-      const pctB =
-        b.targetMetricValue > 0
-          ? b.currentMetricValue / b.targetMetricValue
-          : 0;
-      return pctB - pctA;
-    });
-  }, [markets, selectedCategory, sortBy, activeCoin]);
+  const filteredMarkets = useMemo(
+    () =>
+      filterAndSortMarkets(markets, {
+        category: selectedCategory,
+        sortBy,
+        activeCoin,
+      }),
+    [markets, selectedCategory, sortBy, activeCoin]
+  );
 
   const activeMarket = useMemo(() => {
     return (
@@ -444,11 +368,7 @@ export default function AttentionMarketsApp() {
     setSelectedSide(side);
     if (source === 'swipe') {
       const target = markets.find((m) => m.id === marketId);
-      const sideLabel = target?.rivalsMatchup
-        ? side === 'YES'
-          ? target.rivalsMatchup.rightLabel
-          : target.rivalsMatchup.leftLabel
-        : side;
+      const sideLabel = target ? getSideDisplayLabel(target, side) : side;
       showToast(
         side === 'YES'
           ? `Swiped right · lockIn ${sideLabel} selected`
@@ -631,10 +551,8 @@ export default function AttentionMarketsApp() {
       );
       setUserBids((prev) => [data.bid, ...prev]);
 
-      const sideLabel = data.market?.rivalsMatchup
-        ? side === 'YES'
-          ? data.market.rivalsMatchup.rightLabel
-          : data.market.rivalsMatchup.leftLabel
+      const sideLabel = data.market
+        ? getSideDisplayLabel(data.market, side)
         : side;
 
       playLockInChime(side);
@@ -815,130 +733,25 @@ export default function AttentionMarketsApp() {
         <main className="mx-auto w-full max-w-[1440px] flex-1 min-h-0 flex flex-col px-0 lg:px-6 lg:py-5">
           {/* Desktop 3-Column Command Layout | Mobile Full-Bleed Vertical Reel */}
           <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[260px_minmax(0,1fr)_380px] lg:gap-8 lg:items-start">
-            {/* Desktop Left Rail */}
-            <aside className="hidden lg:flex flex-col gap-6 sticky top-20 z-30">
-              <div className="space-y-3">
-                <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-[#F7DBB0] [text-wrap:balance]">
-                  Social attention, priced live.
-                </h1>
-                <p className="text-sm leading-relaxed text-zinc-400">
-                  Swipe trending culture, Wellness, Flag Football, Off The Clock
-                  athletes, NIL drops, and brands. Climb the Superfan
-                  Leaderboard.
-                </p>
-              </div>
-
-              <div className="border-t border-white/10 pt-5 space-y-2">
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-xs font-semibold text-zinc-400">
-                    Channels
-                  </span>
-                  <CustomSelect
-                    ariaLabel="Sort markets"
-                    value={sortBy}
-                    options={SORT_OPTIONS}
-                    prefix="Sort:"
-                    align="right"
-                    size="compact"
-                    onChange={(val) => {
-                      setSortBy(val);
-                      if (feedContainerRef.current) {
-                        feedContainerRef.current.scrollTop = 0;
-                      }
-                    }}
-                    leadingIcon={
-                      <ArrowUpDown
-                        className="h-3 w-3 text-[#FEC70A]"
-                        aria-hidden="true"
-                      />
-                    }
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  {FEED_CATEGORIES.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => {
-                        setSelectedCategory(cat);
-                        if (feedContainerRef.current) {
-                          feedContainerRef.current.scrollTop = 0;
-                        }
-                      }}
-                      className={`flex min-h-[36px] items-center justify-between rounded-xl px-3.5 text-sm font-medium text-left transition-colors cursor-pointer ${
-                        selectedCategory === cat
-                          ? 'bg-[#100F12] text-[#FEC70A] border border-[#FEC70A]/30 font-semibold'
-                          : 'text-zinc-400 hover:bg-[#100F12]/70 hover:text-[#FAF4EA]'
-                      }`}
-                    >
-                      <span>{cat}</span>
-                      {(cat === 'Viral Rivals' ||
-                        cat === 'Off The Clock' ||
-                        cat === 'Trending Culture') && (
-                        <Flame
-                          className="h-3.5 w-3.5 text-[#FC7705]"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="overflow-hidden rounded-2xl border border-[#F7DBB0]/15 bg-[#100F12]">
-                <SpectrumRule />
-                <div className="p-4 space-y-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <button
-                      type="button"
-                      onClick={() => openLeaderboardWithTab('leaderboard')}
-                      className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 hover:text-[#FEC70A] cursor-pointer"
-                    >
-                      <Crown
-                        className="h-3.5 w-3.5 text-[#FEC70A]"
-                        aria-hidden="true"
-                      />
-                      <span>Leaderboard</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openLeaderboardWithTab('daily')}
-                      className="font-semibold text-[#FEC70A] hover:underline cursor-pointer"
-                    >
-                      Daily ATTN
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => openLeaderboardWithTab('daily')}
-                    className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 border border-[#FEC70A]/45 bg-[#FEC70A]/10 text-[#FEC70A] text-xs font-mono tabular-nums cursor-pointer hover:bg-[#FEC70A]/15 transition-colors"
-                  >
-                    <span className="inline-flex items-center gap-1.5 font-sans font-semibold">
-                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                      ATTN Balance
-                    </span>
-                    <span className="font-bold">
-                      {Math.round(ccBalance).toLocaleString()} ATTN
-                    </span>
-                  </button>
-
-                  <div className="flex items-center justify-between gap-2 pt-0.5">
-                    <span className="text-[11px] text-zinc-400">
-                      Free-to-play · Zero buy-in
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setPullPostOpen(true)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-zinc-200 hover:border-[#FEC70A]/55 hover:text-[#FEC70A] transition-colors cursor-pointer"
-                    >
-                      <Link2 className="h-3 w-3" aria-hidden="true" />
-                      Pull Post
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </aside>
+            <DesktopLeftRail
+              selectedCategory={selectedCategory}
+              onSelectCategory={(cat) => {
+                setSelectedCategory(cat);
+                if (feedContainerRef.current) {
+                  feedContainerRef.current.scrollTop = 0;
+                }
+              }}
+              sortBy={sortBy}
+              onChangeSort={(val) => {
+                setSortBy(val);
+                if (feedContainerRef.current) {
+                  feedContainerRef.current.scrollTop = 0;
+                }
+              }}
+              ccBalance={ccBalance}
+              onOpenLeaderboard={openLeaderboardWithTab}
+              onOpenPullPost={() => setPullPostOpen(true)}
+            />
 
             {/* Center Stage: TikTok 9:16 Vertical Snap-Scroll Feed */}
             <div className="relative mx-auto w-full lg:max-w-[440px] flex-1 min-h-0 flex flex-col lg:block lg:flex-none">
@@ -1051,61 +864,11 @@ export default function AttentionMarketsApp() {
         </main>
       )}
 
-      {/* Mobile Bottom Tab Navigation (flex-anchored on feed for exact full-screen fit) */}
-      <nav
-        aria-label="Mobile navigation"
-        className={`${
-          activeView === 'feed'
-            ? 'shrink-0'
-            : 'fixed bottom-0 left-0 right-0'
-        } z-40 grid min-h-[52px] grid-cols-4 items-center border-t border-white/10 bg-black/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden`}
-      >
-        <button
-          type="button"
-          onClick={() => setActiveView('feed')}
-          className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 ${
-            activeView === 'feed' ? 'text-[#FEC70A]' : 'text-zinc-400'
-          }`}
-        >
-          <Flame className="h-5 w-5" aria-hidden="true" />
-          <span className="text-[10px] font-medium tracking-tight">For You</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveView('markets')}
-          className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 ${
-            activeView === 'markets' ? 'text-[#FEC70A]' : 'text-zinc-400'
-          }`}
-        >
-          <LayoutGrid className="h-5 w-5" aria-hidden="true" />
-          <span className="text-[10px] font-medium tracking-tight">Markets</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveView('my810s')}
-          className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 ${
-            activeView === 'my810s' ? 'text-[#FEC70A]' : 'text-zinc-400'
-          }`}
-        >
-          <Trophy className="h-5 w-5" aria-hidden="true" />
-          <span className="text-[10px] font-medium tracking-tight">
-            My 810s
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => openLeaderboardWithTab('leaderboard')}
-          className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-[#FEC70A]"
-        >
-          <Crown className="h-5 w-5" aria-hidden="true" />
-          <span className="text-[10px] font-medium tracking-tight">
-            Leaderboard
-          </span>
-        </button>
-      </nav>
+      <MobileBottomNav
+        activeView={activeView}
+        onChangeView={setActiveView}
+        onOpenLeaderboard={() => openLeaderboardWithTab('leaderboard')}
+      />
 
       {/* Compact Slide-Up Amount Drawer for Quick lockIn */}
       <QuickLockInDrawer
@@ -1167,14 +930,10 @@ export default function AttentionMarketsApp() {
           setDailyClaimed(account.dailyClaimed);
           setUserBids(bids);
           if (Array.isArray(likedMarketIds)) {
-            const nextLiked: Record<string, boolean> = {};
-            for (const id of likedMarketIds) nextLiked[id] = true;
-            setLikedIds(nextLiked);
+            setLikedIds(toBooleanLookup(likedMarketIds));
           }
           if (Array.isArray(followedHandles)) {
-            const nextFollowed: Record<string, boolean> = {};
-            for (const h of followedHandles) nextFollowed[h] = true;
-            setFollowedCreators(nextFollowed);
+            setFollowedCreators(toBooleanLookup(followedHandles));
           }
           showToast(
             `Signed in via ${session.provider} as ${session.handle}`
@@ -1188,12 +947,8 @@ export default function AttentionMarketsApp() {
               setCcBalance(data.account.ccBalance);
               setDailyClaimed(data.account.dailyClaimed);
               setUserBids(data.bids);
-              const nextLiked: Record<string, boolean> = {};
-              for (const id of data.likedMarketIds ?? []) nextLiked[id] = true;
-              setLikedIds(nextLiked);
-              const nextFollowed: Record<string, boolean> = {};
-              for (const h of data.followedHandles ?? []) nextFollowed[h] = true;
-              setFollowedCreators(nextFollowed);
+              setLikedIds(toBooleanLookup(data.likedMarketIds));
+              setFollowedCreators(toBooleanLookup(data.followedHandles));
             }
           } catch {
             // ignore
