@@ -107,7 +107,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         socialSource: {
           type: 'string',
           description:
-            'Optional source: TikTok, IG Reels, YouTube Shorts, Snapchat, Spotify, Shopify, Fanatics, Live Nation, WHOOP Live, Twitch Clip.',
+            'Optional source: TikTok, IG Reels, YouTube Shorts, Snapchat, Substack, Spotify, Shopify, StockX, Fanatics, Live Nation, WHOOP Live, Twitch Clip.',
         },
         status: {
           type: 'string',

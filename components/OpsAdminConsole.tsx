@@ -65,8 +65,10 @@ const SOCIAL_SOURCES: AttentionMarket['socialSource'][] = [
   'IG Reels',
   'TikTok',
   'Snapchat',
+  'Substack',
   'Spotify',
   'Shopify',
+  'StockX',
   'WHOOP Live',
   'Twitch Clip',
   'Fanatics',
@@ -78,10 +80,14 @@ const METRIC_LABELS: AttentionMetricLabel[] = [
   'Likes',
   'Shares',
   'Comments',
+  'Subscribers',
+  'Restacks',
   'Listens',
   'Replays',
   'Shopify Sales',
   'Merch Orders',
+  'Resale Sales',
+  'Last Sale',
   'Tickets',
   'Peak Viewers',
   'BPM',
@@ -1496,7 +1502,7 @@ export default function OpsAdminConsole() {
                     Quick Import from Post URL
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-                    Paste a public TikTok, YouTube, Instagram, Snapchat, Spotify, or Shopify URL to extract metadata and publish directly.
+                    Paste a public TikTok, YouTube, Instagram, Snapchat, Substack, Spotify, Shopify, or StockX URL to extract metadata and publish directly.
                   </p>
                 </div>
 

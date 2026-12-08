@@ -138,6 +138,7 @@ export function getProviderCatalog(): ProviderStatusInfo[] {
   const snapConfigured = Boolean(
     process.env.SNAPCHAT_ACCESS_TOKEN?.trim() || process.env.SNAPCHAT_CLIENT_ID?.trim()
   );
+  const substackConfigured = Boolean(process.env.SUBSTACK_API_KEY?.trim());
   const spotifyConfigured = Boolean(
     process.env.SPOTIFY_ACCESS_TOKEN?.trim() ||
       (process.env.SPOTIFY_CLIENT_ID?.trim() && process.env.SPOTIFY_CLIENT_SECRET?.trim())
@@ -145,6 +146,9 @@ export function getProviderCatalog(): ProviderStatusInfo[] {
   const shopifyConfigured = Boolean(
     (process.env.SHOPIFY_STORE_DOMAIN?.trim() || process.env.SHOPIFY_DOMAIN?.trim()) &&
       (process.env.SHOPIFY_ADMIN_TOKEN?.trim() || process.env.SHOPIFY_STOREFRONT_TOKEN?.trim())
+  );
+  const stockxConfigured = Boolean(
+    process.env.STOCKX_API_KEY?.trim() && process.env.STOCKX_ACCESS_TOKEN?.trim()
   );
   const whoopConfigured = Boolean(process.env.WHOOP_ACCESS_TOKEN?.trim());
   const fanaticsConfigured = Boolean(
@@ -185,6 +189,13 @@ export function getProviderCatalog(): ProviderStatusInfo[] {
       endpoint: 'https://businessapi.snapchat.com/v1/public_profiles',
     },
     {
+      provider: 'Substack',
+      envKeys: ['SUBSTACK_API_KEY'],
+      configured: substackConfigured,
+      mode: substackConfigured ? 'provider_api' : 'oembed',
+      endpoint: 'https://{publication}.substack.com/api/v1/posts/{slug}',
+    },
+    {
       provider: 'Spotify',
       envKeys: ['SPOTIFY_ACCESS_TOKEN', 'SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET'],
       configured: spotifyConfigured,
@@ -197,6 +208,13 @@ export function getProviderCatalog(): ProviderStatusInfo[] {
       configured: shopifyConfigured,
       mode: shopifyConfigured ? 'provider_api' : 'realtime_stream',
       endpoint: 'https://{SHOPIFY_STORE_DOMAIN}/admin/api/2025-01/orders/count.json',
+    },
+    {
+      provider: 'StockX',
+      envKeys: ['STOCKX_API_KEY', 'STOCKX_ACCESS_TOKEN'],
+      configured: stockxConfigured,
+      mode: stockxConfigured ? 'provider_api' : 'realtime_stream',
+      endpoint: 'https://api.stockx.com/v2/catalog/search',
     },
     {
       provider: 'WHOOP Live',
@@ -672,6 +690,95 @@ export async function fetchRealProviderMetrics(
         providerApiName: 'shopify_admin_api',
         currentMetricValue: orderCount,
       };
+    }
+  }
+
+  // 7. Substack Post & Publication API Hook
+  const substackKey = process.env.SUBSTACK_API_KEY?.trim();
+  if (market.socialSource === 'Substack' && substackKey && postUrl) {
+    try {
+      const parsed = assertSafePublicHttpUrl(postUrl);
+      const slugMatch = parsed?.pathname.match(/^\/p\/([^/?#]+)/i);
+      if (parsed && slugMatch?.[1]) {
+        const apiUrl = assertSafePublicHttpUrl(
+          `https://${parsed.hostname}/api/v1/posts/${encodeURIComponent(slugMatch[1])}`
+        );
+        if (apiUrl) {
+          const {ok, data} = await fetchJsonWithTimeout(apiUrl.toString(), {
+            headers: {
+              Authorization: `Bearer ${substackKey}`,
+              Accept: 'application/json',
+            },
+          });
+          if (ok && data) {
+            const likesCount = Number(
+              (data.reactions as Record<string, unknown> | undefined)?.['❤'] ??
+                data.reaction_count
+            );
+            const restacks = Number(data.restacks);
+            const viewsCount = Number(data.views ?? data.audience_count);
+            const resolvedMetric =
+              market.metricLabel === 'Restacks' && Number.isFinite(restacks)
+                ? restacks
+                : market.metricLabel === 'Likes' && Number.isFinite(likesCount)
+                  ? likesCount
+                  : Number.isFinite(viewsCount)
+                    ? viewsCount
+                    : undefined;
+            return {
+              verified: true,
+              providerApiName: 'substack_post_api',
+              ...(typeof resolvedMetric === 'number'
+                ? {currentMetricValue: resolvedMetric}
+                : {}),
+              ...(Number.isFinite(likesCount) ? {likesCount} : {}),
+              ...(Number.isFinite(restacks) ? {sharesCount: restacks} : {}),
+              ...(Number.isFinite(viewsCount) ? {viewsCount} : {}),
+            };
+          }
+        }
+      }
+    } catch {
+      // Invalid or unreachable Substack URL
+    }
+  }
+
+  // 8. StockX Catalog & Resale Market API v2 Hook
+  const stockxKey = process.env.STOCKX_API_KEY?.trim();
+  const stockxToken = process.env.STOCKX_ACCESS_TOKEN?.trim();
+  if (market.socialSource === 'StockX' && stockxKey && stockxToken) {
+    const querySlug = postUrl
+      ? postUrl.split('/').filter(Boolean).pop()?.replace(/-/g, ' ')
+      : market.handle.replace(/^@/, '').replace(/[._]/g, ' ');
+    if (querySlug) {
+      const searchUrl = `https://api.stockx.com/v2/catalog/search?query=${encodeURIComponent(querySlug)}&pageSize=1`;
+      const {ok, data} = await fetchJsonWithTimeout(searchUrl, {
+        headers: {
+          'x-api-key': stockxKey,
+          Authorization: `Bearer ${stockxToken}`,
+          Accept: 'application/json',
+        },
+      });
+      const products = Array.isArray(data?.products)
+        ? (data.products as Array<Record<string, unknown>>)
+        : undefined;
+      const first = products?.[0];
+      if (ok && first) {
+        const marketData = first.market as Record<string, unknown> | undefined;
+        const salesCount = Number(marketData?.salesLast72Hours);
+        const lastSale = Number(marketData?.lastSale ?? first.retailPrice);
+        const resolved =
+          market.metricLabel === 'Last Sale' && Number.isFinite(lastSale)
+            ? lastSale
+            : Number.isFinite(salesCount)
+              ? salesCount
+              : undefined;
+        return {
+          verified: true,
+          providerApiName: 'stockx_catalog_v2',
+          ...(typeof resolved === 'number' ? {currentMetricValue: resolved} : {}),
+        };
+      }
     }
   }
 

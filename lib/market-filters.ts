@@ -104,6 +104,9 @@ export function getCreatorSocialUrl(
   if (source === 'Snapchat') {
     return `https://www.snapchat.com/add/${encodeURIComponent(clean)}`;
   }
+  if (source === 'Substack') {
+    return `https://substack.com/@${encodeURIComponent(clean)}`;
+  }
   if (source === 'Twitch Clip' || source === 'Live Stream') {
     return `https://www.twitch.tv/${clean}`;
   }
@@ -115,6 +118,9 @@ export function getCreatorSocialUrl(
   }
   if (source === 'Box Office') {
     return `https://www.imdb.com/find/?q=${encodeURIComponent(clean)}`;
+  }
+  if (source === 'StockX') {
+    return `https://stockx.com/search?s=${encodeURIComponent(clean)}`;
   }
   if (source === 'Fanatics') {
     return `https://www.fanatics.com/`;

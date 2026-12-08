@@ -32,9 +32,11 @@ function detectSocialSource(
   if (h.includes('youtube.com') || h.includes('youtu.be'))
     return 'YouTube Shorts';
   if (h.includes('snapchat.com')) return 'Snapchat';
+  if (h.includes('substack.com')) return 'Substack';
   if (h.includes('twitch.tv')) return 'Twitch Clip';
   if (h.includes('spotify.com')) return 'Spotify';
   if (h.includes('myshopify.com') || h.includes('shopify.com')) return 'Shopify';
+  if (h.includes('stockx.com')) return 'StockX';
   return 'TikTok';
 }
 
@@ -126,17 +128,19 @@ export async function POST(req: NextRequest) {
       'youtube.com',
       'youtu.be',
       'snapchat.com',
+      'substack.com',
       'twitch.tv',
       'spotify.com',
       'myshopify.com',
       'shopify.com',
+      'stockx.com',
     ];
     if (!allowedHosts.some((d) => host === d || host.endsWith(`.${d}`))) {
       return NextResponse.json(
         {
           ok: false,
           error:
-            'Paste an Instagram, TikTok, YouTube, Snapchat, Twitch, Spotify, or Shopify URL.',
+            'Paste an Instagram, TikTok, YouTube, Snapchat, Substack, Twitch, Spotify, Shopify, or StockX URL.',
         },
         {status: 400}
       );

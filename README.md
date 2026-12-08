@@ -123,14 +123,14 @@ Keep this app lean: **Discovery Radar, Market Create, and Resolve agents belong 
 3. **Resolve Agent (Vertex AI / Scheduler):** Polls configured provider APIs (or reads real metrics), pushes verified counts to `POST /api/feed/controller` (`action: "ingest"`), and settles ended markets via `POST /api/admin/markets` (`action: "settle"`).
 
 ### Connected & Target Data Sources
-- **Built-in Upstream Poller Hooks (`lib/feed-controller.ts`):** YouTube Data API v3 (`YOUTUBE_API_KEY`), Instagram Graph API (`INSTAGRAM_ACCESS_TOKEN`), TikTok Open API (`TIKTOK_ACCESS_TOKEN`), Snapchat Creator API (`SNAPCHAT_ACCESS_TOKEN`), Spotify Web API (`SPOTIFY_ACCESS_TOKEN` or client credentials), Shopify Admin Orders (`SHOPIFY_STORE_DOMAIN` + `SHOPIFY_ADMIN_TOKEN`), WHOOP Live (`WHOOP_ACCESS_TOKEN`), Twitch (`TWITCH_CLIENT_ID` + `TWITCH_ACCESS_TOKEN`), Fanatics (`FANATICS_PARTNER_API_KEY`), and Live Nation / Ticketmaster (`TICKETMASTER_API_KEY`).
+- **Built-in Upstream Poller Hooks (`lib/feed-controller.ts`):** YouTube Data API v3 (`YOUTUBE_API_KEY`), Instagram Graph API (`INSTAGRAM_ACCESS_TOKEN`), TikTok Open API (`TIKTOK_ACCESS_TOKEN`), Snapchat Creator API (`SNAPCHAT_ACCESS_TOKEN`), Substack (`SUBSTACK_API_KEY`), Spotify Web API (`SPOTIFY_ACCESS_TOKEN` or client credentials), Shopify Admin Orders (`SHOPIFY_STORE_DOMAIN` + `SHOPIFY_ADMIN_TOKEN`), StockX Catalog (`STOCKX_API_KEY` + `STOCKX_ACCESS_TOKEN`), WHOOP Live (`WHOOP_ACCESS_TOKEN`), Twitch (`TWITCH_CLIENT_ID` + `TWITCH_ACCESS_TOKEN`), Fanatics (`FANATICS_PARTNER_API_KEY`), and Live Nation / Ticketmaster (`TICKETMASTER_API_KEY`).
 - **Additional Feeds (Webhook Ingest via `POST /api/feed/controller`):** Strava (`STRAVA_ACCESS_TOKEN`), Suno, Plott, Fanatics / sports telemetry, retail brand drops, and entertainment box-office/chart sources can all stream verified counts into `action: "ingest"` without extra backend boilerplate.
 
 ---
 
 ## 4. Media Handling on New Markets
 
-- **Admin Quick URL Import (`POST /api/social/import`):** Admin-only endpoint accepting Instagram, TikTok, YouTube, Snapchat, Twitch, Spotify, and Shopify URLs. Extracts and caches `og:image` / `twitter:image` (`externalMediaUrl`) and progressive `.mp4` streams (`videoUrl`) under `/api/media/*`, falling back to a built-in `mediaKey` cover (`viral_bodega_shoot`) if a platform blocks scraping.
+- **Admin Quick URL Import (`POST /api/social/import`):** Admin-only endpoint accepting Instagram, TikTok, YouTube, Snapchat, Substack, Twitch, Spotify, Shopify, and StockX URLs. Extracts and caches `og:image` / `twitter:image` (`externalMediaUrl`) and progressive `.mp4` streams (`videoUrl`) under `/api/media/*`, falling back to a built-in `mediaKey` cover (`viral_bodega_shoot`) if a platform blocks scraping.
 - **Admin Create (`POST /api/admin/markets`):** Uses explicit `externalMediaUrl` / `videoUrl` if supplied, or renders the selected `mediaKey` from `lib/market-media.ts`.
 - **Gemini (`GEMINI_API_KEY`):** `@google/genai` is installed, while built-in `mediaKey` assets live in `src/assets/images/` (so moving to a clean GCP account requires no broken asset paths).
 
