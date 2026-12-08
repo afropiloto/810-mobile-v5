@@ -15,11 +15,17 @@ export default function MobileBottomNav({
   onOpenLeaderboard,
 }: MobileBottomNavProps) {
   return (
+    <>
+    {activeView === 'feed' && (
+      <div
+        aria-hidden="true"
+        className="shrink-0 lg:hidden"
+        style={{height: 'max(53px, calc(45px + max(2px, env(safe-area-inset-bottom) - 26px)))'}}
+      />
+    )}
     <nav
       aria-label="Mobile navigation"
-      className={`${
-        activeView === 'feed' ? 'shrink-0' : 'fixed bottom-0 left-0 right-0'
-      } z-40 grid min-h-[52px] grid-cols-4 items-center border-t border-white/10 bg-black/95 pb-[max(2px,calc(env(safe-area-inset-bottom)-26px))] backdrop-blur-md lg:hidden`}
+      className={`fixed bottom-0 left-0 right-0 z-40 grid min-h-[52px] grid-cols-4 items-center border-t border-white/10 bg-black/95 pb-[max(2px,calc(env(safe-area-inset-bottom)-26px))] backdrop-blur-md lg:hidden`}
     >
       <button
         type="button"
@@ -65,5 +71,6 @@ export default function MobileBottomNav({
         </span>
       </button>
     </nav>
+    </>
   );
 }
