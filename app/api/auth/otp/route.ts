@@ -1,6 +1,8 @@
 import {NextRequest, NextResponse} from 'next/server';
 import {
+  checkRateLimit,
   createEmailOtpChallenge,
+  getClientIp,
   isSameOriginPost,
 } from '@/lib/session-auth';
 
@@ -14,6 +16,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const clientIp = getClientIp(req);
+  if (!checkRateLimit(`otp-ip:${clientIp}`, 10, 5 * 60_000)) {
+    return NextResponse.json(
+      {ok: false, error: 'Too many code requests. Please wait a few minutes.'},
+      {status: 429}
+    );
+  }
+
   try {
     const body = await req.json();
     const email = String(body.email || '').trim().toLowerCase();
@@ -24,6 +34,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {ok: false, error: 'Enter a valid email address.'},
         {status: 400}
+      );
+    }
+
+    if (!checkRateLimit(`otp-email:${email}`, 5, 5 * 60_000)) {
+      return NextResponse.json(
+        {ok: false, error: 'Too many codes sent to this email. Try again soon.'},
+        {status: 429}
       );
     }
 
@@ -56,6 +73,22 @@ export async function POST(req: NextRequest) {
       } catch {
         // Fall through to beta verification hint below if email provider fails
       }
+    }
+
+    const allowBetaPreview =
+      process.env.ALLOW_BETA_OTP_PREVIEW === 'true' ||
+      (process.env.NODE_ENV !== 'production' &&
+        process.env.REQUIRE_VERIFIED_AUTH !== 'true');
+
+    if (!allowBetaPreview) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            'Email delivery is not configured yet. Set RESEND_API_KEY in server secrets.',
+        },
+        {status: 503}
+      );
     }
 
     return NextResponse.json({

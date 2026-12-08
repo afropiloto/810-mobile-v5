@@ -3,7 +3,9 @@
 import {useEffect, useRef} from 'react';
 import type {
   AttentionMarket,
+  BiometricVitalsTelemetry,
   PrivySession,
+  StravaCourseTelemetry,
   UserBid,
 } from '@/lib/parimutuel';
 
@@ -12,7 +14,7 @@ interface UseCreatorSocketCallbacks {
     markets: AttentionMarket[];
     bids: UserBid[];
     session?: PrivySession | null;
-    account?: {ccBalance: number; dailyClaimed: boolean};
+    account?: {ccBalance: number; dailyClaimed: boolean; xp?: number};
     likedMarketIds?: string[];
     followedHandles?: string[];
   }) => void;
@@ -25,7 +27,12 @@ interface UseCreatorSocketCallbacks {
   onSocialSync: (
     marketId: string,
     currentMetricValue: number,
-    likesCount: number
+    likesCount: number,
+    vitalsTelemetry?: BiometricVitalsTelemetry,
+    stravaTelemetry?: StravaCourseTelemetry,
+    sharesCount?: number,
+    viewsCount?: number,
+    outboundClicks?: number
   ) => void;
 }
 
@@ -59,7 +66,12 @@ export function useCreatorSocket(callbacks: UseCreatorSocketCallbacks) {
           cb.onSocialSync(
             data.marketId,
             data.currentMetricValue,
-            data.likesCount
+            data.likesCount,
+            data.vitalsTelemetry,
+            data.stravaTelemetry,
+            data.sharesCount,
+            data.viewsCount,
+            data.outboundClicks
           );
         }
       } catch {

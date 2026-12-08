@@ -2,12 +2,15 @@ import {NextRequest, NextResponse} from 'next/server';
 import type {PrivySession, SocialProvider} from '@/lib/parimutuel';
 import {
   deletePlayerAccount,
+  ensureStoreHydrated,
   getPlayerSessionState,
   SESSION_COOKIE_NAME,
   upsertPrivyPlayerSession,
 } from '@/lib/server-store';
 import {
   buildCookieOptions,
+  checkRateLimit,
+  getClientIp,
   getVerifiedPlayerId,
   isSameOriginPost,
   signPlayerId,
@@ -28,11 +31,13 @@ const VALID_PROVIDERS: SocialProvider[] = [
 ];
 
 export async function GET(req: NextRequest) {
+  await ensureStoreHydrated();
   const playerId = getVerifiedPlayerId(req);
   const state = getPlayerSessionState(playerId);
   return NextResponse.json({
     ok: true,
     privyConfigured: Boolean(process.env.NEXT_PUBLIC_PRIVY_APP_ID),
+    requireVerifiedAuth: process.env.REQUIRE_VERIFIED_AUTH === 'true',
     ...state,
   });
 }
@@ -42,6 +47,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {ok: false, error: 'Invalid request origin.'},
       {status: 403}
+    );
+  }
+  await ensureStoreHydrated();
+
+  const clientIp = getClientIp(req);
+  if (!checkRateLimit(`auth:${clientIp}`, 25, 60_000)) {
+    return NextResponse.json(
+      {ok: false, error: 'Too many sign-in attempts. Wait a moment.'},
+      {status: 429}
     );
   }
 
@@ -102,6 +116,16 @@ export async function POST(req: NextRequest) {
         resolvedHandle = otpCheck.handleHint || `@${localPart || 'player'}`;
       }
     } else {
+      if (process.env.REQUIRE_VERIFIED_AUTH === 'true') {
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              'Verified OAuth or Email Code sign-in is required for this cohort.',
+          },
+          {status: 403}
+        );
+      }
       if (!resolvedHandle) {
         resolvedHandle = `@alex.${provider.toLowerCase()}`;
       }
@@ -121,6 +145,8 @@ export async function POST(req: NextRequest) {
       session: player.session,
       account: player.account,
       bids: player.bids,
+      likedMarketIds: player.likedMarketIds ?? [],
+      followedHandles: player.followedHandles ?? [],
     });
 
     response.cookies.set(
@@ -138,6 +164,69 @@ export async function POST(req: NextRequest) {
   }
 }
 
+export async function PATCH(req: NextRequest) {
+  if (!isSameOriginPost(req)) {
+    return NextResponse.json(
+      {ok: false, error: 'Invalid request origin.'},
+      {status: 403}
+    );
+  }
+  await ensureStoreHydrated();
+
+  const playerId = getVerifiedPlayerId(req);
+  if (!playerId) {
+    return NextResponse.json(
+      {ok: false, error: 'Sign in required to update your profile.'},
+      {status: 401}
+    );
+  }
+
+  try {
+    const body = await req.json();
+    const state = getPlayerSessionState(playerId);
+    if (!state.session) {
+      return NextResponse.json(
+        {ok: false, error: 'Active session not found.'},
+        {status: 404}
+      );
+    }
+
+    const rawHandle = String(body.handle || '').trim();
+    const nextHandle = rawHandle
+      ? rawHandle.startsWith('@')
+        ? rawHandle
+        : `@${rawHandle}`
+      : state.session.handle;
+    const nextDisplayName =
+      typeof body.displayName === 'string' && body.displayName.trim()
+        ? body.displayName.trim()
+        : `${nextHandle} · ${state.session.provider}`;
+
+    const updated = upsertPrivyPlayerSession({
+      handle: nextHandle,
+      provider: state.session.provider,
+      displayName: nextDisplayName,
+      email: state.session.email,
+      authMethod: state.session.authMethod,
+      existingPlayerId: playerId,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      session: updated.session,
+      account: updated.account,
+      bids: updated.bids,
+      likedMarketIds: updated.likedMarketIds ?? [],
+      followedHandles: updated.followedHandles ?? [],
+    });
+  } catch {
+    return NextResponse.json(
+      {ok: false, error: 'Invalid JSON request.'},
+      {status: 400}
+    );
+  }
+}
+
 export async function DELETE(req: NextRequest) {
   if (!isSameOriginPost(req)) {
     return NextResponse.json(
@@ -145,6 +234,7 @@ export async function DELETE(req: NextRequest) {
       {status: 403}
     );
   }
+  await ensureStoreHydrated();
 
   const deleteAccount = req.nextUrl.searchParams.get('deleteAccount') === '1';
   if (deleteAccount) {

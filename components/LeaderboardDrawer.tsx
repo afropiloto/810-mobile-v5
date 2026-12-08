@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import type {LeaderboardEntry, PrivySession} from '@/lib/parimutuel';
-import {formatCoinAmount} from '@/lib/parimutuel';
+import {formatCoinAmount, formatCompactCount, getXpTier} from '@/lib/parimutuel';
 import {SpectrumRule} from './BrandWordmark';
 import PWAInstallButton from './PWAInstallButton';
 import SocialBrandLogo from './SocialBrandLogo';
@@ -30,6 +30,7 @@ interface LeaderboardDrawerProps {
   onChangeTab: (tab: LeaderboardTab) => void;
   onClose: () => void;
   attnBalance: number;
+  xp: number;
   dailyClaimed: boolean;
   privySession: PrivySession | null;
   onOpenPrivyLogin: () => void;
@@ -43,6 +44,7 @@ export default function LeaderboardDrawer({
   onChangeTab,
   onClose,
   attnBalance,
+  xp,
   dailyClaimed,
   privySession,
   onOpenPrivyLogin,
@@ -65,11 +67,12 @@ export default function LeaderboardDrawer({
         if (Array.isArray(data.loserboard)) setLoserboard(data.loserboard);
       })
       .catch(() => {});
-  }, [isOpen, privySession]);
+  }, [isOpen, privySession, attnBalance, xp]);
 
   if (!isOpen) return null;
 
-  const canRefill = attnBalance < 2500;
+  const xpTier = getXpTier(xp);
+  const canRefill = privySession !== null && attnBalance < 2500;
   const topFirst = leaderboard[0];
   const topSecond = leaderboard[1];
   const topThird = leaderboard[2];
@@ -115,40 +118,70 @@ export default function LeaderboardDrawer({
             </button>
           </div>
 
-          {/* Social Account & Unified ATTN Balance Strip */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#100F12] px-4 py-3 text-xs">
-            <div className="flex items-center gap-2.5">
-              {privySession ? (
-                <>
-                  <SocialBrandLogo provider={privySession.provider} size="sm" />
-                  <div>
-                    <span className="font-bold text-[#FAF4EA]">
-                      {privySession.handle}
-                    </span>
-                    <span className="ml-1.5 text-zinc-400">
-                      · {privySession.provider}
-                    </span>
+          {/* Social Account, XP Tier & Unified ATTN Balance Strip */}
+          <div className="mt-4 rounded-2xl border border-white/10 bg-[#100F12] px-4 py-3 text-xs space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                {privySession ? (
+                  <>
+                    <SocialBrandLogo provider={privySession.provider} size="sm" />
+                    <div>
+                      <span className="font-bold text-[#FAF4EA]">
+                        {privySession.handle}
+                      </span>
+                      <span className="ml-1.5 text-zinc-400">
+                        · {xpTier.label}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenPrivyLogin();
+                    }}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[#FEC70A] px-3 text-xs font-bold text-black cursor-pointer"
+                  >
+                    <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Sign In · Earn XP</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                {privySession && (
+                  <div className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black px-2.5 py-1.5 font-mono font-bold tabular-nums text-[#F7DBB0]">
+                    <span>{xp.toLocaleString('en-US')} XP</span>
                   </div>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenPrivyLogin();
-                  }}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[#FEC70A] px-3 text-xs font-bold text-black cursor-pointer"
-                >
-                  <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Sign In</span>
-                </button>
-              )}
+                )}
+                <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#FEC70A]/35 bg-black px-3 py-1.5 font-mono font-bold tabular-nums text-[#FEC70A]">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {privySession ? formatCoinAmount(attnBalance, 'CC') : 'View Only'}
+                  </span>
+                </div>
+              </div>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#FEC70A]/35 bg-black px-3 py-1.5 font-mono font-bold tabular-nums text-[#FEC70A]">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{formatCoinAmount(attnBalance, 'CC')}</span>
-            </div>
+            {privySession && (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400">
+                  <span>{xpTier.label}</span>
+                  <span>
+                    {xpTier.level < 6
+                      ? `${xp.toLocaleString('en-US')} / ${xpTier.nextXp.toLocaleString('en-US')} XP`
+                      : 'MAX TIER'}
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                  <div
+                    style={{width: `${xpTier.progressPct}%`}}
+                    className="h-full bg-gradient-to-r from-[#004ABA] via-[#D50385] to-[#FEC70A]"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Interactive Tabs: Leaderboard | Loserboard | Daily ATTN */}
@@ -235,7 +268,7 @@ export default function LeaderboardDrawer({
                         +{formatCoinAmount(topSecond.netCC, 'CC')}
                       </div>
                       <div className="text-[10px] text-zinc-400">
-                        {topSecond.winRatePct}% win
+                        {formatCompactCount(topSecond.xp)} XP · {topSecond.winRatePct}%
                       </div>
                     </div>
                   </div>
@@ -273,7 +306,7 @@ export default function LeaderboardDrawer({
                           className="h-3 w-3 text-[#FC7705]"
                           aria-hidden="true"
                         />
-                        <span>{topFirst.winRatePct}% win</span>
+                        <span>{formatCompactCount(topFirst.xp)} XP · {topFirst.winRatePct}%</span>
                       </div>
                     </div>
                   </div>
@@ -304,7 +337,7 @@ export default function LeaderboardDrawer({
                         +{formatCoinAmount(topThird.netCC, 'CC')}
                       </div>
                       <div className="text-[10px] text-zinc-400">
-                        {topThird.winRatePct}% win
+                        {formatCompactCount(topThird.xp)} XP · {topThird.winRatePct}%
                       </div>
                     </div>
                   </div>
@@ -344,11 +377,11 @@ export default function LeaderboardDrawer({
                         <div className="text-xs font-bold text-[#FEC70A]">
                           +{formatCoinAmount(entry.netCC, 'CC')}
                         </div>
-                        <div className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
-                          <Flame
-                            className="h-3 w-3 text-[#FC7705]"
-                            aria-hidden="true"
-                          />
+                        <div className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400">
+                          <span className="text-[#F7DBB0]">
+                            {formatCompactCount(entry.xp)} XP
+                          </span>
+                          <span>·</span>
                           <span>{entry.winRatePct}%</span>
                         </div>
                       </div>
@@ -404,8 +437,8 @@ export default function LeaderboardDrawer({
                       <div className="text-[11px] font-bold text-[#FF5E73]">
                         {formatCoinAmount(loserSecond.netCC, 'CC')}
                       </div>
-                      <div className="text-[10px] text-zinc-400">
-                        {loserSecond.winRatePct}% win
+                      <div className="text-[10px] text-[#F7DBB0]">
+                        +{formatCompactCount(loserSecond.xp)} XP
                       </div>
                     </div>
                   </div>
@@ -438,12 +471,9 @@ export default function LeaderboardDrawer({
                       <div className="text-xs font-extrabold text-[#FF5E73]">
                         {formatCoinAmount(loserFirst.netCC, 'CC')}
                       </div>
-                      <div className="inline-flex items-center gap-1 text-[10px] text-zinc-300">
-                        <TrendingDown
-                          className="h-3 w-3 text-[#FF5E73]"
-                          aria-hidden="true"
-                        />
-                        <span>{loserFirst.winRatePct}% win</span>
+                      <div className="inline-flex items-center gap-1 text-[10px] text-[#F7DBB0]">
+                        <span>+{formatCompactCount(loserFirst.xp)} XP</span>
+                        <span className="text-zinc-400">· {loserFirst.winRatePct}%</span>
                       </div>
                     </div>
                   </div>
@@ -474,8 +504,8 @@ export default function LeaderboardDrawer({
                       <div className="text-[11px] font-bold text-[#FF5E73]">
                         {formatCoinAmount(loserThird.netCC, 'CC')}
                       </div>
-                      <div className="text-[10px] text-zinc-400">
-                        {loserThird.winRatePct}% win
+                      <div className="text-[10px] text-[#F7DBB0]">
+                        +{formatCompactCount(loserThird.xp)} XP
                       </div>
                     </div>
                   </div>
@@ -517,8 +547,8 @@ export default function LeaderboardDrawer({
                           <div className="text-xs font-bold text-[#FF5E73]">
                             {formatCoinAmount(entry.netCC, 'CC')}
                           </div>
-                          <div className="text-[11px] text-zinc-500">
-                            {entry.winRatePct}% win rate
+                          <div className="text-[11px] text-[#F7DBB0]">
+                            +{formatCompactCount(entry.xp)} XP · {entry.winRatePct}%
                           </div>
                         </div>
                       </div>

@@ -6,7 +6,6 @@ import {
   ArrowUpDown,
   ArrowUpRight,
   Clock,
-  Link2,
   Search,
 } from 'lucide-react';
 import {
@@ -24,9 +23,9 @@ import type {
 import {
   calculateParimutuelQuote,
   formatCoinAmount,
-  formatCountdown,
   formatMetricProgress,
 } from '@/lib/parimutuel';
+import CountdownDisplay from './CountdownDisplay';
 import CustomSelect from './CustomSelect';
 import {HostSourceLogo} from './SocialBrandLogo';
 
@@ -36,7 +35,6 @@ interface MarketsDirectoryViewProps {
   selectedCategory: MarketCategory;
   onSelectCategory: (cat: MarketCategory) => void;
   onOpenInFeed: (marketId: string) => void;
-  onOpenImportPost: () => void;
 }
 
 export default function MarketsDirectoryView({
@@ -45,7 +43,6 @@ export default function MarketsDirectoryView({
   selectedCategory,
   onSelectCategory,
   onOpenInFeed,
-  onOpenImportPost,
 }: MarketsDirectoryViewProps) {
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState<MarketSort>('hot');
@@ -67,7 +64,7 @@ export default function MarketsDirectoryView({
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto">
-          <div className="relative w-full sm:w-64">
+          <div className="relative w-full sm:w-72">
             <Search
               className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
               aria-hidden="true"
@@ -81,15 +78,6 @@ export default function MarketsDirectoryView({
               className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#100F12] pl-10 pr-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
             />
           </div>
-
-          <button
-            type="button"
-            onClick={onOpenImportPost}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#FEC70A] px-4 text-xs font-bold text-black hover:bg-[#FFD646] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
-          >
-            <Link2 className="h-4 w-4" aria-hidden="true" />
-            <span>Pull Social Post</span>
-          </button>
         </div>
       </div>
 
@@ -191,9 +179,12 @@ export default function MarketsDirectoryView({
                     </span>
                     <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                       <Clock className="h-3 w-3" aria-hidden="true" />
-                      {market.status === 'SETTLED'
-                        ? market.outcome
-                        : formatCountdown(market.closesInSeconds)}
+                      <CountdownDisplay
+                        status={market.status}
+                        outcome={market.outcome}
+                        closesInSeconds={market.closesInSeconds}
+                        settledPrefix=""
+                      />
                     </span>
                   </div>
                 </div>
@@ -224,7 +215,7 @@ export default function MarketsDirectoryView({
                       </div>
                       <div className="h-1 w-full overflow-hidden rounded-full bg-zinc-800/90">
                         <div
-                          style={{width: `${metricPct}%`}}
+                          style={{width: `${metricPct.toFixed(2)}%`}}
                           className="h-full bg-gradient-to-r from-[#004ABA] via-[#ED0A2C] to-[#FEC70A]"
                         />
                       </div>

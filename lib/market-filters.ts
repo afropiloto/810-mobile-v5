@@ -63,11 +63,15 @@ export function filterAndSortMarkets(
     );
   });
 
-  if (sortBy === 'hot') return filtered;
-
   return [...filtered].sort((a, b) => {
+    const statusOrder = {LIVE: 0, AWAITING_RESOLVE: 1, SETTLED: 2} as const;
+    if (a.status !== b.status) {
+      return statusOrder[a.status] - statusOrder[b.status];
+    }
+    if (sortBy === 'hot') {
+      return 0;
+    }
     if (sortBy === 'ending') {
-      if (a.status !== b.status) return a.status === 'LIVE' ? -1 : 1;
       return a.closesInSeconds - b.closesInSeconds;
     }
     if (sortBy === 'pool') {
@@ -97,6 +101,9 @@ export function getCreatorSocialUrl(
   ) {
     return `https://www.instagram.com/${clean}/`;
   }
+  if (source === 'Snapchat') {
+    return `https://www.snapchat.com/add/${encodeURIComponent(clean)}`;
+  }
   if (source === 'Twitch Clip' || source === 'Live Stream') {
     return `https://www.twitch.tv/${clean}`;
   }
@@ -108,6 +115,12 @@ export function getCreatorSocialUrl(
   }
   if (source === 'Box Office') {
     return `https://www.imdb.com/find/?q=${encodeURIComponent(clean)}`;
+  }
+  if (source === 'Fanatics') {
+    return `https://www.fanatics.com/`;
+  }
+  if (source === 'Live Nation') {
+    return `https://www.livenation.com/search?q=${encodeURIComponent(clean)}`;
   }
   if (source === 'Ticket Drop') {
     return `https://www.ticketmaster.com/search?q=${encodeURIComponent(clean)}`;

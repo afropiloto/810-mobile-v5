@@ -1,10 +1,9 @@
 'use client';
 
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import Link from 'next/link';
-import {KeyRound, Mail, ShieldCheck, Trash2, X} from 'lucide-react';
+import {Check, KeyRound, Mail, ShieldCheck, Trash2, X} from 'lucide-react';
 import type {
-  AttentionMarket,
   PrivySession,
   SocialProvider,
   UserBid,
@@ -17,10 +16,18 @@ interface AuthenticatedPayload {
   account: {
     ccBalance: number;
     dailyClaimed: boolean;
+    xp?: number;
   };
   bids: UserBid[];
   likedMarketIds?: string[];
   followedHandles?: string[];
+}
+
+interface ProviderOAuthConfig {
+  configured: boolean;
+  mode: 'supabase' | 'direct' | 'preview';
+  url?: string;
+  providerLabel: string;
 }
 
 interface PrivyLoginModalProps {
@@ -76,9 +83,6 @@ const SOCIAL_PROVIDERS: {
   },
 ];
 
-// Kept for type import parity if needed
-export type _UnusedMarketType = AttentionMarket;
-
 export default function PrivyLoginModal({
   isOpen,
   onClose,
@@ -87,8 +91,10 @@ export default function PrivyLoginModal({
   onLogout,
   onDeleteAccount,
 }: PrivyLoginModalProps) {
-  const [authTab, setAuthTab] = useState<'email' | 'social'>('email');
+  const [authTab, setAuthTab] = useState<'social' | 'email'>('social');
   const [customHandle, setCustomHandle] = useState('');
+  const [draftHandle, setDraftHandle] = useState<string | null>(null);
+  const [profileSaved, setProfileSaved] = useState(false);
   const [email, setEmail] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState('');
@@ -96,6 +102,51 @@ export default function PrivyLoginModal({
   const [submitting, setSubmitting] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [oauthConfigs, setOauthConfigs] = useState<
+    Record<string, ProviderOAuthConfig>
+  >({});
+
+  const editHandle = draftHandle ?? session?.handle ?? '';
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : '';
+    fetch(`/api/auth/oauth/url?origin=${encodeURIComponent(origin)}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.ok && data.providers) {
+          setOauthConfigs(data.providers);
+        }
+      })
+      .catch(() => {});
+  }, [isOpen, session]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      if (!event.data || typeof event.data !== 'object') return;
+      if (event.data.type === 'OAUTH_AUTH_SUCCESS' && event.data.payload) {
+        const p = event.data.payload;
+        onAuthenticated({
+          session: p.session,
+          account: p.account,
+          bids: p.bids ?? [],
+          likedMarketIds: p.likedMarketIds,
+          followedHandles: p.followedHandles,
+        });
+        setSubmitting(false);
+        setCustomHandle('');
+        onClose();
+      } else if (event.data.type === 'OAUTH_AUTH_ERROR') {
+        setSubmitting(false);
+        setErrorText(event.data.error || 'OAuth authentication failed.');
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [isOpen, onAuthenticated, onClose]);
 
   if (!isOpen) return null;
 
@@ -155,6 +206,8 @@ export default function PrivyLoginModal({
           session: data.session,
           account: data.account,
           bids: data.bids,
+          likedMarketIds: data.likedMarketIds,
+          followedHandles: data.followedHandles,
         });
         setEmail('');
         setOtpCode('');
@@ -171,8 +224,30 @@ export default function PrivyLoginModal({
   };
 
   const handleSocialLogin = async (item: (typeof SOCIAL_PROVIDERS)[number]) => {
-    setSubmitting(true);
     setErrorText(null);
+    const config = oauthConfigs[item.provider];
+
+    // Real custom external OAuth popup (Supabase Auth or direct provider OAuth)
+    if (config?.configured && config.url) {
+      setSubmitting(true);
+      const width = 520;
+      const height = 660;
+      const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - width) / 2));
+      const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - height) / 2));
+      const popup = window.open(
+        config.url,
+        '810_social_oauth',
+        `width=${width},height=${height},left=${left},top=${top},menubar=no,toolbar=no,status=no`
+      );
+      if (!popup) {
+        setSubmitting(false);
+        setErrorText('Please allow popups for 810 to complete OAuth sign in.');
+      }
+      return;
+    }
+
+    // Instant signed session fallback when provider OAuth keys are not yet configured in env
+    setSubmitting(true);
     const clean = customHandle.trim();
     const formattedHandle = clean
       ? clean.startsWith('@')
@@ -201,12 +276,47 @@ export default function PrivyLoginModal({
           session: data.session,
           account: data.account,
           bids: data.bids,
+          likedMarketIds: data.likedMarketIds,
+          followedHandles: data.followedHandles,
         });
         setCustomHandle('');
         onClose();
       }
     } catch {
       setErrorText('Network error signing in.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSaveHandle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editHandle.trim()) return;
+    setSubmitting(true);
+    setErrorText(null);
+    try {
+      const res = await fetch('/api/auth/session', {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({handle: editHandle.trim()}),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        onAuthenticated({
+          session: data.session,
+          account: data.account,
+          bids: data.bids,
+          likedMarketIds: data.likedMarketIds,
+          followedHandles: data.followedHandles,
+        });
+        setDraftHandle(null);
+        setProfileSaved(true);
+        setTimeout(() => setProfileSaved(false), 1800);
+      } else {
+        setErrorText(data.error || 'Could not update handle.');
+      }
+    } catch {
+      setErrorText('Network error saving handle.');
     } finally {
       setSubmitting(false);
     }
@@ -235,8 +345,8 @@ export default function PrivyLoginModal({
               </h2>
               <p className="mt-0.5 text-xs text-zinc-400">
                 {session
-                  ? 'Verified session · Synced predictions & rankings'
-                  : 'Email verification, Apple & social login'}
+                  ? 'Verified social session · Synced ATTN, XP & rankings'
+                  : 'Sign in with Social OAuth or Email Code to lockIn, comment & earn XP'}
               </p>
             </div>
             <button
@@ -264,6 +374,39 @@ export default function PrivyLoginModal({
                   </p>
                 </div>
               </div>
+
+              <form onSubmit={handleSaveHandle} className="space-y-2">
+                <label
+                  htmlFor="edit-player-handle"
+                  className="block text-xs font-medium text-zinc-400"
+                >
+                  Public Leaderboard Handle
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="edit-player-handle"
+                    type="text"
+                    value={editHandle}
+                    onChange={(e) => {
+                      setDraftHandle(e.target.value);
+                      setProfileSaved(false);
+                    }}
+                    placeholder="@yourhandle"
+                    className="min-h-[42px] flex-1 rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-sm text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#FEC70A] px-3.5 text-xs font-bold text-black hover:bg-[#FFD646] disabled:opacity-50 cursor-pointer"
+                  >
+                    {profileSaved && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                    <span>{profileSaved ? 'Saved' : 'Save'}</span>
+                  </button>
+                </div>
+                {errorText && (
+                  <p className="text-xs font-medium text-[#FF5E73]">{errorText}</p>
+                )}
+              </form>
 
               <button
                 type="button"
@@ -317,8 +460,23 @@ export default function PrivyLoginModal({
             </div>
           ) : (
             <div className="mt-4 space-y-4">
-              {/* Switch between Email OTP & Social Providers */}
+              {/* Switch between Social OAuth & Email OTP */}
               <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-[#100F12] p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthTab('social');
+                    setErrorText(null);
+                  }}
+                  className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    authTab === 'social'
+                      ? 'bg-[#FEC70A] text-black'
+                      : 'text-zinc-400 hover:text-[#FAF4EA]'
+                  }`}
+                >
+                  <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Social OAuth</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -333,21 +491,6 @@ export default function PrivyLoginModal({
                 >
                   <Mail className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Email Code</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthTab('social');
-                    setErrorText(null);
-                  }}
-                  className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-                    authTab === 'social'
-                      ? 'bg-[#FEC70A] text-black'
-                      : 'text-zinc-400 hover:text-[#FAF4EA]'
-                  }`}
-                >
-                  <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Apple &amp; Social</span>
                 </button>
               </div>
 
@@ -471,21 +614,35 @@ export default function PrivyLoginModal({
                       {errorText}
                     </p>
                   )}
-                  {SOCIAL_PROVIDERS.map((item) => (
-                    <button
-                      key={item.provider}
-                      type="button"
-                      disabled={submitting}
-                      onClick={() => handleSocialLogin(item)}
-                      className="flex min-h-[46px] w-full items-center justify-between rounded-xl border border-white/10 bg-[#100F12] px-3.5 text-sm font-semibold text-[#FAF4EA] hover:border-[#F7DBB0]/30 hover:bg-zinc-800/80 active:scale-[0.99] disabled:opacity-50 transition-all cursor-pointer"
-                    >
-                      <span className="inline-flex items-center gap-3">
-                        <SocialBrandLogo provider={item.provider} />
-                        <span>{item.label}</span>
-                      </span>
-                      <span className="text-xs text-zinc-500">Connect</span>
-                    </button>
-                  ))}
+                  {SOCIAL_PROVIDERS.map((item) => {
+                    const cfg = oauthConfigs[item.provider];
+                    const badgeText = cfg?.configured
+                      ? cfg.mode === 'supabase'
+                        ? 'Supabase OAuth'
+                        : 'OAuth Live'
+                      : 'Instant Connect';
+                    return (
+                      <button
+                        key={item.provider}
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => handleSocialLogin(item)}
+                        className="flex min-h-[46px] w-full items-center justify-between rounded-xl border border-white/10 bg-[#100F12] px-3.5 text-sm font-semibold text-[#FAF4EA] hover:border-[#F7DBB0]/30 hover:bg-zinc-800/80 active:scale-[0.99] disabled:opacity-50 transition-all cursor-pointer"
+                      >
+                        <span className="inline-flex items-center gap-3">
+                          <SocialBrandLogo provider={item.provider} />
+                          <span>{item.label}</span>
+                        </span>
+                        <span
+                          className={`text-[11px] font-medium ${
+                            cfg?.configured ? 'text-[#FEC70A]' : 'text-zinc-500'
+                          }`}
+                        >
+                          {badgeText}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>

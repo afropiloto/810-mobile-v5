@@ -1,8 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {NextRequest, NextResponse} from 'next/server';
+import {assertSafePublicHttpUrl} from '@/lib/feed-controller';
 import type {AttentionMarket} from '@/lib/parimutuel';
-import {createImportedMarket} from '@/lib/server-store';
+import {createImportedMarket, ensureStoreHydrated} from '@/lib/server-store';
+import {
+  checkRateLimit,
+  getVerifiedPlayerId,
+  isAdminAuthorized,
+  isSameOriginPost,
+} from '@/lib/session-auth';
 
 const MEDIA_CACHE_DIR = path.join('/tmp', '810-imported-media');
 
@@ -24,8 +31,10 @@ function detectSocialSource(
   if (h.includes('instagram.com')) return 'IG Reels';
   if (h.includes('youtube.com') || h.includes('youtu.be'))
     return 'YouTube Shorts';
+  if (h.includes('snapchat.com')) return 'Snapchat';
   if (h.includes('twitch.tv')) return 'Twitch Clip';
   if (h.includes('spotify.com')) return 'Spotify';
+  if (h.includes('myshopify.com') || h.includes('shopify.com')) return 'Shopify';
   return 'TikTok';
 }
 
@@ -63,6 +72,30 @@ function extractHandleFromMeta(
 }
 
 export async function POST(req: NextRequest) {
+  if (!isSameOriginPost(req)) {
+    return NextResponse.json(
+      {ok: false, error: 'Invalid request origin.'},
+      {status: 403}
+    );
+  }
+  await ensureStoreHydrated();
+
+  if (!isAdminAuthorized(req)) {
+    return NextResponse.json(
+      {ok: false, error: 'Market creation is restricted to authorized operators.'},
+      {status: 401}
+    );
+  }
+
+  const playerId = getVerifiedPlayerId(req) ?? 'admin';
+
+  if (!checkRateLimit(`import:${playerId}`, 30, 60_000)) {
+    return NextResponse.json(
+      {ok: false, error: 'Too many post imports. Try again shortly.'},
+      {status: 429}
+    );
+  }
+
   try {
     const body = await req.json();
     const rawUrl = String(body.url || '').trim();
@@ -92,16 +125,27 @@ export async function POST(req: NextRequest) {
       'tiktok.com',
       'youtube.com',
       'youtu.be',
+      'snapchat.com',
       'twitch.tv',
       'spotify.com',
+      'myshopify.com',
+      'shopify.com',
     ];
     if (!allowedHosts.some((d) => host === d || host.endsWith(`.${d}`))) {
       return NextResponse.json(
         {
           ok: false,
           error:
-            'Paste an Instagram Reel, TikTok, YouTube Shorts, or Twitch URL.',
+            'Paste an Instagram, TikTok, YouTube, Snapchat, Twitch, Spotify, or Shopify URL.',
         },
+        {status: 400}
+      );
+    }
+
+    const safeInitialUrl = assertSafePublicHttpUrl(parsedUrl.toString());
+    if (!safeInitialUrl) {
+      return NextResponse.json(
+        {ok: false, error: 'Unsupported or private social host.'},
         {status: 400}
       );
     }
@@ -111,7 +155,7 @@ export async function POST(req: NextRequest) {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 6000);
       try {
-        const res = await fetch(parsedUrl.toString(), {
+        const res = await fetch(safeInitialUrl.toString(), {
           headers: {
             'User-Agent': userAgent,
             Accept: 'text/html,application/xhtml+xml',
@@ -119,6 +163,9 @@ export async function POST(req: NextRequest) {
           redirect: 'follow',
           signal: controller.signal,
         });
+        if (res.url && !assertSafePublicHttpUrl(res.url)) {
+          return '';
+        }
         return res.ok ? await res.text() : '';
       } catch {
         return '';
@@ -169,11 +216,12 @@ export async function POST(req: NextRequest) {
     const slug = `soc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
     let externalMediaUrl: string | undefined;
-    if (ogImage && /^https?:\/\//i.test(ogImage)) {
+    const safeOgImageUrl = ogImage ? assertSafePublicHttpUrl(ogImage) : null;
+    if (safeOgImageUrl) {
       try {
         const imgController = new AbortController();
         const imgTimer = setTimeout(() => imgController.abort(), 4500);
-        const imgRes = await fetch(ogImage, {
+        const imgRes = await fetch(safeOgImageUrl.toString(), {
           headers: {'User-Agent': 'Mozilla/5.0'},
           signal: imgController.signal,
         });
@@ -204,11 +252,15 @@ export async function POST(req: NextRequest) {
       (ogVideo && /\.mp4/i.test(ogVideo) ? ogVideo : undefined) ||
       cleanedMp4s.find((u) => !u.includes('audio'));
 
-    if (progressiveVideoCandidate) {
+    const safeVideoCandidateUrl = progressiveVideoCandidate
+      ? assertSafePublicHttpUrl(progressiveVideoCandidate)
+      : null;
+
+    if (safeVideoCandidateUrl) {
       try {
         const vidController = new AbortController();
         const vidTimer = setTimeout(() => vidController.abort(), 9000);
-        const vidRes = await fetch(progressiveVideoCandidate, {
+        const vidRes = await fetch(safeVideoCandidateUrl.toString(), {
           headers: {'User-Agent': 'Mozilla/5.0'},
           signal: vidController.signal,
         });
@@ -282,7 +334,7 @@ export async function POST(req: NextRequest) {
       comments: [],
     };
 
-    const saved = createImportedMarket(market);
+    const saved = createImportedMarket(market, playerId);
     return NextResponse.json(saved);
   } catch {
     return NextResponse.json(

@@ -1,6 +1,6 @@
 'use client';
 
-import {useState} from 'react';
+import {useState, useSyncExternalStore} from 'react';
 import Link from 'next/link';
 import {
   BellRing,
@@ -45,6 +45,8 @@ interface CreatorClaimModalProps {
   ) => Promise<{ok: boolean; error?: string}>;
 }
 
+const emptySubscribe = () => () => {};
+
 export default function CreatorClaimModal({
   market,
   isOpen,
@@ -59,13 +61,16 @@ export default function CreatorClaimModal({
   const [submitting, setSubmitting] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
 
+  const origin = useSyncExternalStore(
+    emptySubscribe,
+    () => window.location.origin,
+    () => ''
+  );
+
   if (!market) return null;
 
   const claimPath = `/claim/${market.creatorPool.claimToken}`;
-  const fullClaimUrl =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}${claimPath}`
-      : claimPath;
+  const fullClaimUrl = origin ? `${origin}${claimPath}` : claimPath;
 
   const effectiveHandle = recipientHandle.trim() || market.handle;
   const effectiveCause = customCause.trim() || selectedCause;

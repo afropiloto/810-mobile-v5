@@ -12,6 +12,7 @@ import {
   Music2,
   Podcast,
   Radio,
+  Shirt,
   ShoppingBag,
   Ticket,
   Tv,
@@ -58,6 +59,18 @@ export function HostSourceLogo({
     );
   }
 
+  if (source === 'Snapchat') {
+    return (
+      <span
+        title="Hosted on Snapchat"
+        aria-label="Hosted on Snapchat"
+        className={`${baseClass} bg-[#FFFC00] text-zinc-950`}
+      >
+        <Ghost className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
   if (source === 'Twitch Clip') {
     return (
       <span
@@ -90,6 +103,30 @@ export function HostSourceLogo({
         className={`${baseClass} bg-[#95BF47] text-zinc-950`}
       >
         <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (source === 'Fanatics') {
+    return (
+      <span
+        title="Tracked via Fanatics Drop"
+        aria-label="Tracked via Fanatics Drop"
+        className={`${baseClass} bg-[#E31837] text-white`}
+      >
+        <Shirt className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (source === 'Live Nation') {
+    return (
+      <span
+        title="Tracked via Live Nation Presale"
+        aria-label="Tracked via Live Nation Presale"
+        className={`${baseClass} bg-[#E21836] text-white`}
+      >
+        <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
       </span>
     );
   }

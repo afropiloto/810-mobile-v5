@@ -24,7 +24,9 @@ export type MarketCategory =
   | 'Events'
   | 'Brands';
 
-export type MarketStatus = 'LIVE' | 'SETTLED';
+export type MarketStatus = 'LIVE' | 'AWAITING_RESOLVE' | 'SETTLED';
+
+export type ResolutionMode = 'MANUAL' | 'API_AUTO' | 'DEMO_SIM';
 
 export type AttentionMetricLabel =
   | 'Views'
@@ -36,6 +38,7 @@ export type AttentionMetricLabel =
   | 'Listens'
   | 'Replays'
   | 'Shopify Sales'
+  | 'Merch Orders'
   | 'Tickets'
   | 'Netflix Views'
   | 'Box Office'
@@ -90,9 +93,12 @@ export interface AttentionMarket {
     | 'TikTok'
     | 'IG Reels'
     | 'YouTube Shorts'
+    | 'Snapchat'
     | 'Twitch Clip'
     | 'Spotify'
     | 'Shopify'
+    | 'Fanatics'
+    | 'Live Nation'
     | 'Live Stream'
     | 'Ticket Drop'
     | 'Netflix'
@@ -109,7 +115,13 @@ export interface AttentionMarket {
   closesInSeconds: number;
   status: MarketStatus;
   outcome?: BidSide;
+  resolutionMode?: ResolutionMode;
+  verifiedApiSource?: string;
+  lastVerifiedAt?: string;
   likesCount: number;
+  sharesCount?: number;
+  viewsCount?: number;
+  outboundClicks?: number;
   mediaKey: string;
   externalMediaUrl?: string;
   sourcePostUrl?: string;
@@ -125,8 +137,24 @@ export interface AttentionMarket {
   };
   vitalsTelemetry?: BiometricVitalsTelemetry;
   stravaTelemetry?: StravaCourseTelemetry;
+  carousel?: MarketCarouselData;
   recentActivity: CrowdActivityItem[];
   comments: MarketComment[];
+}
+
+export interface MarketCarouselItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  priceOrDate: string;
+  statusText: string;
+  metricValue: string;
+}
+
+export interface MarketCarouselData {
+  kind: 'products' | 'merch' | 'events';
+  providerLabel: string;
+  items: MarketCarouselItem[];
 }
 
 export interface StravaCourseCheckpoint {
@@ -202,7 +230,50 @@ export interface LeaderboardEntry {
   netCC: number;
   winRatePct: number;
   streak: number;
+  xp: number;
+  xpTier: string;
   isCurrentUser?: boolean;
+}
+
+export interface XpTierInfo {
+  level: number;
+  title: string;
+  label: string;
+  minXp: number;
+  nextXp: number;
+  progressPct: number;
+}
+
+const XP_TIERS = [
+  {level: 1, title: 'Rookie', minXp: 0, nextXp: 500},
+  {level: 2, title: 'Scout', minXp: 500, nextXp: 1500},
+  {level: 3, title: 'Caller', minXp: 1500, nextXp: 3500},
+  {level: 4, title: 'Contrarian', minXp: 3500, nextXp: 7500},
+  {level: 5, title: 'Whale', minXp: 7500, nextXp: 15000},
+  {level: 6, title: '810 Oracle', minXp: 15000, nextXp: 30000},
+] as const;
+
+export function getXpTier(rawXp = 0): XpTierInfo {
+  const xp = Math.max(0, Math.round(rawXp));
+  let tier: (typeof XP_TIERS)[number] = XP_TIERS[0];
+  for (const candidate of XP_TIERS) {
+    if (xp >= candidate.minXp) {
+      tier = candidate;
+    }
+  }
+  const span = Math.max(1, tier.nextXp - tier.minXp);
+  const progressPct =
+    tier.level === 6
+      ? 100
+      : Math.min(100, Math.max(0, ((xp - tier.minXp) / span) * 100));
+  return {
+    level: tier.level,
+    title: tier.title,
+    label: `Lv.${tier.level} ${tier.title}`,
+    minXp: tier.minXp,
+    nextXp: tier.nextXp,
+    progressPct,
+  };
 }
 
 export interface ParimutuelQuote {

@@ -55,7 +55,13 @@ export default function CreatorClaimPageClient({
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        setErrorText(data.error || 'Could not process creator pool action.');
+        if (res.status === 401) {
+          setErrorText(
+            'Sign in with your social account on 810 first, then return to claim or donate this creator pool.'
+          );
+        } else {
+          setErrorText(data.error || 'Could not process creator pool action.');
+        }
       } else {
         setMarket(data.market);
       }

@@ -1,7 +1,7 @@
 'use client';
 
 import {useState} from 'react';
-import {ArrowRight, CheckCircle2, Clock, Trophy, XCircle} from 'lucide-react';
+import {ArrowRight, CheckCircle2, Clock, LogIn, Trophy, XCircle} from 'lucide-react';
 import type {AttentionMarket, UserBid} from '@/lib/parimutuel';
 import {calculateParimutuelQuote, formatCoinAmount} from '@/lib/parimutuel';
 
@@ -10,12 +10,16 @@ type My810sFilter = 'all' | 'live' | 'won' | 'lost';
 interface My810sViewProps {
   bids: UserBid[];
   markets: AttentionMarket[];
+  isSignedIn: boolean;
+  onOpenSignIn: () => void;
   onJumpToMarket: (marketId: string) => void;
 }
 
 export default function My810sView({
   bids,
   markets,
+  isSignedIn,
+  onOpenSignIn,
   onJumpToMarket,
 }: My810sViewProps) {
   const [filter, setFilter] = useState<My810sFilter>('all');
@@ -30,6 +34,32 @@ export default function My810sView({
     if (filter === 'lost') return b.settled && !b.won;
     return true;
   });
+
+  if (!isSignedIn) {
+    return (
+      <section className="mx-auto w-full max-w-4xl px-4 py-10 pb-24 lg:pb-12">
+        <div className="rounded-3xl border border-[#F7DBB0]/15 bg-[#100F12] p-8 text-center">
+          <Trophy className="mx-auto h-10 w-10 text-[#FEC70A]" aria-hidden="true" />
+          <h1 className="mt-4 font-display text-2xl font-extrabold text-[#F7DBB0]">
+            My 810s
+          </h1>
+          <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
+            You&apos;re in View-Only mode. Sign in with a social account to
+            claim 25,000 free ATTN, lockIn on live markets, and earn XP on the
+            Leaderboard.
+          </p>
+          <button
+            type="button"
+            onClick={onOpenSignIn}
+            className="mt-6 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#FEC70A] px-6 text-sm font-bold text-black hover:bg-[#FFD646] active:scale-[0.98] transition-all cursor-pointer"
+          >
+            <LogIn className="h-4 w-4" aria-hidden="true" />
+            <span>Sign in with Social</span>
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="mx-auto w-full max-w-4xl px-4 py-6 pb-24 lg:pb-12">
@@ -98,7 +128,7 @@ export default function My810sView({
             No {filter === 'all' ? '' : filter} 810s yet
           </h2>
           <p className="mt-1 text-sm text-zinc-400">
-            Swipe the For You feed and lockIn YES or NO on any live social post.
+            Scroll the For You feed and lockIn YES or NO on any live social post.
           </p>
         </div>
       ) : (

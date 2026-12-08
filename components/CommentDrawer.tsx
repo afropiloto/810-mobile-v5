@@ -1,7 +1,7 @@
 'use client';
 
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {MessageCircle, Send, X} from 'lucide-react';
+import {LogIn, MessageCircle, Send, X} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import type {AttentionMarket, BidSide} from '@/lib/parimutuel';
 
@@ -10,6 +10,8 @@ interface CommentDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   userHandle: string;
+  isSignedIn: boolean;
+  onRequireSignIn: () => void;
   onAddComment: (
     marketId: string,
     text: string,
@@ -43,6 +45,8 @@ export default function CommentDrawer({
   isOpen,
   onClose,
   userHandle,
+  isSignedIn,
+  onRequireSignIn,
   onAddComment,
 }: CommentDrawerProps) {
   const [commentText, setCommentText] = useState('');
@@ -230,7 +234,10 @@ export default function CommentDrawer({
             </div>
 
             {/* Real Comments Stream (Instant Render, Top-Fade Mask) */}
-            <div className="flex max-h-[152px] flex-col-reverse gap-1.5 overflow-y-auto px-2.5 py-1.5 text-xs no-scrollbar [mask-image:linear-gradient(to_bottom,transparent_0%,black_20%,black_100%)]">
+            <div
+              data-feed-scrollable="true"
+              className="flex max-h-[152px] flex-col-reverse gap-1.5 overflow-y-auto touch-pan-y px-2.5 py-1.5 text-xs no-scrollbar [mask-image:linear-gradient(to_bottom,transparent_0%,black_20%,black_100%)]"
+            >
               {market.comments.length === 0 ? (
                 <p className="py-3 text-center text-[11px] text-zinc-200 [text-shadow:0_1px_4px_rgba(0,0,0,0.95)]">
                   No comments yet — drop the first take as {userHandle}.
@@ -291,57 +298,70 @@ export default function CommentDrawer({
               ))}
             </div>
 
-            {/* Instant Single-Row Composer */}
-            <form
-              onSubmit={handleSubmit}
-              className="flex items-center gap-1.5 border-t border-white/10 bg-black/45 p-1.5 backdrop-blur-md"
-            >
-              <div className="flex items-center gap-1 shrink-0">
+            {/* Instant Single-Row Composer or Social Sign-In Gate */}
+            {isSignedIn ? (
+              <form
+                onSubmit={handleSubmit}
+                className="flex items-center gap-1.5 border-t border-white/10 bg-black/45 p-1.5 backdrop-blur-md"
+              >
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setStance(stance === 'NO' ? undefined : 'NO')}
+                    className={`h-8 max-w-[54px] truncate rounded-lg px-2 text-[10px] font-bold transition-colors cursor-pointer ${
+                      stance === 'NO'
+                        ? 'bg-[#FF3D96] text-black'
+                        : 'bg-black/55 text-zinc-300 border border-white/10'
+                    }`}
+                  >
+                    {noLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStance(stance === 'YES' ? undefined : 'YES')
+                    }
+                    className={`h-8 max-w-[54px] truncate rounded-lg px-2 text-[10px] font-bold transition-colors cursor-pointer ${
+                      stance === 'YES'
+                        ? 'bg-[#FEC70A] text-black'
+                        : 'bg-black/55 text-zinc-300 border border-white/10'
+                    }`}
+                  >
+                    {yesLabel}
+                  </button>
+                </div>
+
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                  placeholder="Drop a take..."
+                  enterKeyHint="send"
+                  className="h-8 min-w-0 flex-1 rounded-lg border border-white/15 bg-black/50 px-2.5 text-xs text-[#FAF4EA] placeholder:text-zinc-400 focus:border-[#FEC70A] focus:outline-none"
+                />
+
                 <button
-                  type="button"
-                  onClick={() => setStance(stance === 'NO' ? undefined : 'NO')}
-                  className={`h-8 max-w-[54px] truncate rounded-lg px-2 text-[10px] font-bold transition-colors cursor-pointer ${
-                    stance === 'NO'
-                      ? 'bg-[#FF3D96] text-black'
-                      : 'bg-black/55 text-zinc-300 border border-white/10'
-                  }`}
+                  type="submit"
+                  disabled={!commentText.trim()}
+                  aria-label="Send comment"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FEC70A] text-black hover:bg-[#FFD646] disabled:opacity-40 cursor-pointer"
                 >
-                  {noLabel}
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
+              </form>
+            ) : (
+              <div className="border-t border-white/10 bg-black/55 p-2 backdrop-blur-md">
                 <button
                   type="button"
-                  onClick={() =>
-                    setStance(stance === 'YES' ? undefined : 'YES')
-                  }
-                  className={`h-8 max-w-[54px] truncate rounded-lg px-2 text-[10px] font-bold transition-colors cursor-pointer ${
-                    stance === 'YES'
-                      ? 'bg-[#FEC70A] text-black'
-                      : 'bg-black/55 text-zinc-300 border border-white/10'
-                  }`}
+                  onClick={onRequireSignIn}
+                  className="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-[#FEC70A] px-3 text-xs font-bold text-black hover:bg-[#FFD646] cursor-pointer"
                 >
-                  {yesLabel}
+                  <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Sign in with social to comment (+15 XP)</span>
                 </button>
               </div>
-
-              <input
-                ref={inputRef}
-                type="text"
-                value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-                placeholder="Drop a take..."
-                enterKeyHint="send"
-                className="h-8 min-w-0 flex-1 rounded-lg border border-white/15 bg-black/50 px-2.5 text-xs text-[#FAF4EA] placeholder:text-zinc-400 focus:border-[#FEC70A] focus:outline-none"
-              />
-
-              <button
-                type="submit"
-                disabled={!commentText.trim()}
-                aria-label="Send comment"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FEC70A] text-black hover:bg-[#FFD646] disabled:opacity-40 cursor-pointer"
-              >
-                <Send className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </form>
+            )}
           </div>
         </motion.section>
       )}

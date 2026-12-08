@@ -124,18 +124,26 @@ export default function TopHeader({
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={onOpenDailyDrop}
-            aria-label="Open free daily ATTN balance"
+            onClick={privySession ? onOpenDailyDrop : onOpenPrivyLogin}
+            aria-label={
+              privySession
+                ? 'Open free daily ATTN balance'
+                : 'Sign in for 25,000 free ATTN'
+            }
             className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#FEC70A]/40 bg-[#100F12] px-2.5 text-[11px] font-mono font-bold tabular-nums text-[#FEC70A] whitespace-nowrap shrink-0 cursor-pointer hover:border-[#FEC70A]"
           >
             <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span>{formatCompactCount(Math.round(attnBalance))} ATTN</span>
+            <span>
+              {privySession
+                ? `${formatCompactCount(Math.round(attnBalance))} ATTN`
+                : 'View Only'}
+            </span>
           </button>
 
           <button
             type="button"
             onClick={onOpenPrivyLogin}
-            className={`inline-flex min-h-[36px] max-w-[165px] sm:max-w-[200px] items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-bold whitespace-nowrap shrink-0 ${
+            className={`inline-flex min-h-[36px] max-w-[165px] sm:max-w-[200px] items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer ${
               privySession
                 ? 'border border-[#F7DBB0]/20 bg-[#100F12] text-[#FAF4EA]'
                 : 'bg-[#FEC70A] text-black'

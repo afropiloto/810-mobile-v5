@@ -1,6 +1,6 @@
 'use client';
 
-import {ArrowUpDown, Crown, Flame, Link2, Sparkles} from 'lucide-react';
+import {ArrowUpDown, Crown, Flame, Sparkles} from 'lucide-react';
 import {
   MARKET_CATEGORIES,
   MARKET_SORT_OPTIONS,
@@ -18,7 +18,6 @@ interface DesktopLeftRailProps {
   onChangeSort: (sort: MarketSort) => void;
   ccBalance: number;
   onOpenLeaderboard: (tab: LeaderboardTab) => void;
-  onOpenPullPost: () => void;
 }
 
 export default function DesktopLeftRail({
@@ -28,7 +27,6 @@ export default function DesktopLeftRail({
   onChangeSort,
   ccBalance,
   onOpenLeaderboard,
-  onOpenPullPost,
 }: DesktopLeftRailProps) {
   return (
     <aside className="hidden lg:flex flex-col gap-6 sticky top-20 z-30">
@@ -37,7 +35,7 @@ export default function DesktopLeftRail({
           Social attention, priced live.
         </h1>
         <p className="text-sm leading-relaxed text-zinc-400">
-          Swipe trending culture, Wellness, Flag Football, Off The Clock
+          Scroll trending culture, Wellness, Flag Football, Off The Clock
           athletes, NIL drops, and brands. Climb the Superfan Leaderboard.
         </p>
       </div>
@@ -115,7 +113,7 @@ export default function DesktopLeftRail({
               ATTN Balance
             </span>
             <span className="font-bold">
-              {Math.round(ccBalance).toLocaleString()} ATTN
+              {Math.round(ccBalance).toLocaleString('en-US')} ATTN
             </span>
           </button>
 
@@ -123,14 +121,6 @@ export default function DesktopLeftRail({
             <span className="text-[11px] text-zinc-400">
               Free-to-play · Zero buy-in
             </span>
-            <button
-              type="button"
-              onClick={onOpenPullPost}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-zinc-200 hover:border-[#FEC70A]/55 hover:text-[#FEC70A] transition-colors cursor-pointer"
-            >
-              <Link2 className="h-3 w-3" aria-hidden="true" />
-              Pull Post
-            </button>
           </div>
         </div>
       </div>

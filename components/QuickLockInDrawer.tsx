@@ -69,6 +69,10 @@ export default function QuickLockInDrawer({
       onOpenPrivyLogin();
       return;
     }
+    if (market.status === 'AWAITING_RESOLVE') {
+      setErrorText('Market closed and awaiting outcome verification.');
+      return;
+    }
     if (market.status === 'SETTLED') {
       setErrorText('This market is already settled.');
       return;
@@ -248,12 +252,12 @@ export default function QuickLockInDrawer({
                   className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#FEC70A] px-4 text-sm font-bold text-black active:scale-[0.98] transition-all cursor-pointer"
                 >
                   <LogIn className="h-4 w-4" aria-hidden="true" />
-                  <span>Sign in to lockIn</span>
+                  <span>Sign in with social to lockIn (+25,000 ATTN)</span>
                 </button>
               ) : (
                 <button
                   type="submit"
-                  disabled={market.status === 'SETTLED' || submitting}
+                  disabled={market.status !== 'LIVE' || submitting}
                   className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-all cursor-pointer disabled:opacity-45 active:scale-[0.98] ${
                     selectedSide === 'YES'
                       ? 'bg-[#FEC70A] text-black hover:bg-[#FFD646]'
@@ -261,12 +265,16 @@ export default function QuickLockInDrawer({
                   }`}
                 >
                   <span>
-                    {submitting
-                      ? 'Locking in...'
-                      : `lockIn ${parsedStake.toLocaleString('en-US')} ATTN on ${getSideDisplayLabel(
-                          market,
-                          selectedSide
-                        )}`}
+                    {market.status === 'SETTLED'
+                      ? `Settled (${market.outcome})`
+                      : market.status === 'AWAITING_RESOLVE'
+                        ? 'Closed · Awaiting Result'
+                        : submitting
+                          ? 'Locking in...'
+                          : `lockIn ${parsedStake.toLocaleString('en-US')} ATTN on ${getSideDisplayLabel(
+                              market,
+                              selectedSide
+                            )}`}
                   </span>
                   <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                 </button>

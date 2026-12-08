@@ -4,7 +4,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {ChevronDown, ChevronUp} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {useCreatorSocket} from '@/hooks/useCreatorSocket';
-import {INITIAL_MARKETS, INITIAL_USER_BIDS} from '@/lib/initial-markets';
+import {INITIAL_MARKETS} from '@/lib/initial-markets';
 import {filterAndSortMarkets, type MarketSort} from '@/lib/market-filters';
 import type {
   AttentionMarket,
@@ -19,6 +19,7 @@ import {
   getSideDisplayLabel,
   toBooleanLookup,
 } from '@/lib/parimutuel';
+import AppLaunchSplash from './AppLaunchSplash';
 import BidCelebrationOverlay, {
   type BidCelebrationEvent,
   playLockInChime,
@@ -33,10 +34,15 @@ import MobileBottomNav from './MobileBottomNav';
 import My810sView from './My810sView';
 import PostMarketCard from './PostMarketCard';
 import PrivyLoginModal from './PrivyLoginModal';
-import PullSocialPostModal from './PullSocialPostModal';
 import QuickLockInDrawer from './QuickLockInDrawer';
 import ShareMarketModal from './ShareMarketModal';
 import TopHeader, {type AppView} from './TopHeader';
+
+const INITIAL_ORDERED_MARKETS = filterAndSortMarkets(INITIAL_MARKETS, {
+  category: 'All',
+  sortBy: 'hot',
+  activeCoin: 'CC',
+});
 
 export default function AttentionMarketsApp() {
   const [markets, setMarkets] = useState<AttentionMarket[]>(INITIAL_MARKETS);
@@ -46,27 +52,27 @@ export default function AttentionMarketsApp() {
   const [sortBy, setSortBy] = useState<MarketSort>('hot');
   const activeCoin: CoinType = 'CC';
 
-  const [ccBalance, setCcBalance] = useState<number>(25000);
+  const [ccBalance, setCcBalance] = useState<number>(0);
+  const [xp, setXp] = useState<number>(0);
   const [dailyClaimed, setDailyClaimed] = useState<boolean>(false);
 
   const [privySession, setPrivySession] = useState<PrivySession | null>(null);
   const [privyModalOpen, setPrivyModalOpen] = useState<boolean>(false);
 
   const [activeMarketId, setActiveMarketId] = useState<string>(
-    INITIAL_MARKETS[0].id
+    INITIAL_ORDERED_MARKETS[0]?.id ?? INITIAL_MARKETS[0].id
   );
   const [selectedSide, setSelectedSide] = useState<BidSide>('YES');
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
   const [followedCreators, setFollowedCreators] = useState<
     Record<string, boolean>
   >({});
-  const [userBids, setUserBids] = useState<UserBid[]>(INITIAL_USER_BIDS);
+  const [userBids, setUserBids] = useState<UserBid[]>([]);
 
   const [mobileSheetOpen, setMobileSheetOpen] = useState<boolean>(false);
   const [commentMarketId, setCommentMarketId] = useState<string | null>(null);
   const [claimMarketId, setClaimMarketId] = useState<string | null>(null);
   const [shareMarketId, setShareMarketId] = useState<string | null>(null);
-  const [pullPostOpen, setPullPostOpen] = useState<boolean>(false);
   const [isVideoMuted, setIsVideoMuted] = useState<boolean>(false);
   const [audioNeedsGesture, setAudioNeedsGesture] = useState<boolean>(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState<boolean>(false);
@@ -77,7 +83,36 @@ export default function AttentionMarketsApp() {
     useState<BidCelebrationEvent | null>(null);
 
   const feedContainerRef = useRef<HTMLDivElement | null>(null);
-  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const wheelStateRef = useRef<{
+    dir: number;
+    accum: number;
+    cooldownUntil: number;
+    lastEventAt: number;
+    peakDelta: number;
+  }>({dir: 0, accum: 0, cooldownUntil: 0, lastEventAt: 0, peakDelta: 0});
+  const touchDragRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    startTime: number;
+    axis: 'x' | 'y' | null;
+    lastDy: number;
+  }>({active: false, startX: 0, startY: 0, startTime: 0, axis: null, lastDy: 0});
+  const [dragOffsetY, setDragOffsetY] = useState(0);
+  const [isTouchDragging, setIsTouchDragging] = useState(false);
+
+  const viewedMarketsRef = useRef<Set<string>>(new Set());
+  const userNavigatedFeedRef = useRef<boolean>(false);
+  const selectedCategoryRef = useRef<MarketCategory>(selectedCategory);
+  const sortByRef = useRef<MarketSort>(sortBy);
+  useEffect(() => {
+    selectedCategoryRef.current = selectedCategory;
+    sortByRef.current = sortBy;
+  }, [selectedCategory, sortBy]);
+  const marketsRef = useRef<AttentionMarket[]>(INITIAL_MARKETS);
+  useEffect(() => {
+    marketsRef.current = markets;
+  }, [markets]);
 
   const showToast = useCallback((msg: string) => {
     setToastText(msg);
@@ -138,27 +173,93 @@ export default function AttentionMarketsApp() {
     if (typeof window === 'undefined') return;
     const sharedId = new URLSearchParams(window.location.search).get('market');
     if (sharedId && INITIAL_MARKETS.some((m) => m.id === sharedId)) {
+      userNavigatedFeedRef.current = true;
       const t = setTimeout(() => {
         setActiveMarketId(sharedId);
-        const el = cardRefs.current[sharedId];
-        if (el) {
-          el.scrollIntoView({behavior: 'auto', block: 'start'});
-        }
-      }, 80);
+      }, 40);
       return () => clearTimeout(t);
     }
   }, []);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (privySession) {
+      try {
+        window.localStorage.setItem(
+          '810_saved_session',
+          JSON.stringify({
+            handle: privySession.handle,
+            provider: privySession.provider,
+            displayName: privySession.displayName,
+            email: privySession.email,
+          })
+        );
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+  }, [privySession]);
+
   useCreatorSocket({
     onSnapshot: (data) => {
       setMarkets(data.markets);
+      if (!userNavigatedFeedRef.current) {
+        const ordered = filterAndSortMarkets(data.markets, {
+          category: selectedCategoryRef.current,
+          sortBy: sortByRef.current,
+          activeCoin,
+        });
+        if (ordered[0]) {
+          setActiveMarketId(ordered[0].id);
+        }
+      }
       setUserBids(data.bids);
       if (data.session) {
         setPrivySession(data.session);
+      } else if (typeof window !== 'undefined') {
+        try {
+          const raw = window.localStorage.getItem('810_saved_session');
+          if (raw) {
+            const saved = JSON.parse(raw) as Partial<PrivySession>;
+            if (saved?.handle && saved?.provider) {
+              fetch('/api/auth/session', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                  mode: 'social',
+                  provider: saved.provider,
+                  handle: saved.handle,
+                  displayName: saved.displayName,
+                  email: saved.email,
+                }),
+              })
+                .then((r) => r.json())
+                .then((res) => {
+                  if (res.ok && res.session) {
+                    setPrivySession(res.session);
+                    if (res.account) {
+                      setCcBalance(res.account.ccBalance);
+                      setDailyClaimed(res.account.dailyClaimed);
+                      if (typeof res.account.xp === 'number') {
+                        setXp(res.account.xp);
+                      }
+                    }
+                    if (Array.isArray(res.bids)) setUserBids(res.bids);
+                  }
+                })
+                .catch(() => {});
+            }
+          }
+        } catch {
+          // ignore
+        }
       }
       if (data.account) {
         setCcBalance(data.account.ccBalance);
         setDailyClaimed(data.account.dailyClaimed);
+        if (typeof data.account.xp === 'number') {
+          setXp(data.account.xp);
+        }
       }
       if (Array.isArray(data.likedMarketIds)) {
         setLikedIds(toBooleanLookup(data.likedMarketIds));
@@ -173,9 +274,31 @@ export default function AttentionMarketsApp() {
       );
     },
     onMarketUpdated: (market) => {
+      const prevMarket = marketsRef.current.find((m) => m.id === market.id);
+      const justSettled =
+        prevMarket?.status === 'LIVE' && market.status === 'SETTLED';
       setMarkets((prev) =>
         prev.map((m) => (m.id === market.id ? market : m))
       );
+      if (justSettled) {
+        fetch('/api/auth/session')
+          .then((r) => r.json())
+          .then((data) => {
+            if (data.ok) {
+              if (data.account) {
+                setCcBalance(data.account.ccBalance);
+                setDailyClaimed(data.account.dailyClaimed);
+                if (typeof data.account.xp === 'number') {
+                  setXp(data.account.xp);
+                }
+              }
+              if (Array.isArray(data.bids)) {
+                setUserBids(data.bids);
+              }
+            }
+          })
+          .catch(() => {});
+      }
     },
     onNewComment: (marketId, comment) => {
       setMarkets((prev) =>
@@ -197,27 +320,92 @@ export default function AttentionMarketsApp() {
         })
       );
     },
-    onSocialSync: (marketId, currentMetricValue, likesCount) => {
+    onSocialSync: (
+      marketId,
+      currentMetricValue,
+      likesCount,
+      vitalsTelemetry,
+      stravaTelemetry,
+      sharesCount,
+      viewsCount,
+      outboundClicks
+    ) => {
       setMarkets((prev) =>
         prev.map((m) =>
-          m.id === marketId ? {...m, currentMetricValue, likesCount} : m
+          m.id === marketId
+            ? {
+                ...m,
+                currentMetricValue,
+                likesCount,
+                ...(typeof sharesCount === 'number' ? {sharesCount} : {}),
+                ...(typeof viewsCount === 'number' ? {viewsCount} : {}),
+                ...(typeof outboundClicks === 'number' ? {outboundClicks} : {}),
+                ...(vitalsTelemetry ? {vitalsTelemetry} : {}),
+                ...(stravaTelemetry ? {stravaTelemetry} : {}),
+              }
+            : m
         )
       );
     },
   });
 
-  // Local 1-second smooth countdown display tick
+  // Track real active feed card view telemetry (debounced once per market)
   useEffect(() => {
-    const timer = setInterval(() => {
-      setMarkets((prev) =>
-        prev.map((m) =>
-          m.status === 'LIVE' && m.closesInSeconds > 0
-            ? {...m, closesInSeconds: m.closesInSeconds - 1}
-            : m
-        )
-      );
-    }, 1000);
-    return () => clearInterval(timer);
+    if (activeView !== 'feed' || !activeMarketId) return;
+    if (viewedMarketsRef.current.has(activeMarketId)) return;
+    const timer = setTimeout(() => {
+      viewedMarketsRef.current.add(activeMarketId);
+      fetch('/api/social/metrics', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({marketId: activeMarketId, action: 'view'}),
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.ok && data.market) {
+            setMarkets((prev) =>
+              prev.map((m) => (m.id === data.market.id ? data.market : m))
+            );
+          }
+        })
+        .catch(() => {});
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [activeView, activeMarketId]);
+
+  // Periodic visibility-gated sync so cross-instance Supabase updates stay fresh
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const syncFeed = () => {
+      if (document.visibilityState !== 'visible') return;
+      fetch('/api/markets')
+        .then((r) => r.json())
+        .then((data) => {
+          if (Array.isArray(data.markets)) {
+            setMarkets(data.markets);
+          }
+          if (data.account) {
+            setCcBalance(data.account.ccBalance);
+            setDailyClaimed(data.account.dailyClaimed);
+            if (typeof data.account.xp === 'number') {
+              setXp(data.account.xp);
+            }
+          }
+          if (Array.isArray(data.bids)) {
+            setUserBids(data.bids);
+          }
+        })
+        .catch(() => {});
+    };
+    const interval = setInterval(syncFeed, 15000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncFeed();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   const filteredMarkets = useMemo(
@@ -243,84 +431,219 @@ export default function AttentionMarketsApp() {
     return markets.find((m) => m.id === claimMarketId) ?? null;
   }, [markets, claimMarketId]);
 
-  const handleFeedScroll = useCallback(() => {
-    const container = feedContainerRef.current;
-    if (!container) return;
-    const scrollTop = container.scrollTop;
-    const height = container.clientHeight;
-    if (height <= 0) return;
-
-    const index = Math.round(scrollTop / height);
-    const target = filteredMarkets[index];
-    if (target && target.id !== activeMarketId) {
-      setActiveMarketId(target.id);
-      setCommentMarketId(null);
-    }
-  }, [filteredMarkets, activeMarketId]);
-
-  const scrollToMarketIndex = useCallback(
-    (index: number) => {
-      const target = filteredMarkets[index];
-      if (!target) return;
-      setActiveMarketId(target.id);
-      const el = cardRefs.current[target.id];
-      if (el) {
-        el.scrollIntoView({behavior: 'smooth', block: 'start'});
-      }
-    },
-    [filteredMarkets]
+  const currentFeedIndex = Math.max(
+    0,
+    filteredMarkets.findIndex((m) => m.id === activeMarket?.id)
   );
+
+  const filteredMarketsRef = useRef(filteredMarkets);
+  const currentIndexRef = useRef(currentFeedIndex);
+  const modalsOpenRef = useRef(false);
+
+  useEffect(() => {
+    filteredMarketsRef.current = filteredMarkets;
+    currentIndexRef.current = currentFeedIndex;
+  }, [filteredMarkets, currentFeedIndex]);
+
+  useEffect(() => {
+    modalsOpenRef.current = Boolean(
+      leaderboardOpen ||
+        privyModalOpen ||
+        commentMarketId !== null ||
+        claimMarketId !== null ||
+        shareMarketId !== null ||
+        mobileSheetOpen
+    );
+  }, [
+    leaderboardOpen,
+    privyModalOpen,
+    commentMarketId,
+    claimMarketId,
+    shareMarketId,
+    mobileSheetOpen,
+  ]);
+
+  const scrollToMarketIndex = useCallback((index: number) => {
+    const list = filteredMarketsRef.current;
+    if (list.length === 0) return;
+    const safeIndex = Math.min(Math.max(0, index), list.length - 1);
+    const target = list[safeIndex];
+    if (!target) return;
+    userNavigatedFeedRef.current = true;
+    setActiveMarketId(target.id);
+    setCommentMarketId(null);
+  }, []);
+
+  // Desktop mouse wheel / trackpad gesture-locked 1-card stepper (bound once per feed view)
+  useEffect(() => {
+    const container = feedContainerRef.current;
+    if (!container || activeView !== 'feed') return;
+
+    const onWheel = (e: WheelEvent) => {
+      if (modalsOpenRef.current || e.ctrlKey) return;
+      const targetEl = e.target as HTMLElement | null;
+      if (targetEl?.closest('[data-feed-scrollable="true"]')) return;
+
+      const absDelta = Math.abs(e.deltaY);
+      if (absDelta < 3 || absDelta < Math.abs(e.deltaX)) return;
+
+      e.preventDefault();
+      const now = Date.now();
+      const ws = wheelStateRef.current;
+      const dir = e.deltaY > 0 ? 1 : -1;
+
+      if (dir !== ws.dir || now - ws.lastEventAt > 160) {
+        ws.accum = 0;
+        ws.cooldownUntil = 0;
+        ws.peakDelta = 0;
+      }
+
+      ws.dir = dir;
+      ws.lastEventAt = now;
+
+      if (now < ws.cooldownUntil) {
+        ws.peakDelta = Math.max(ws.peakDelta, absDelta);
+        return;
+      }
+
+      ws.accum += absDelta;
+      if (ws.accum < 32) return;
+
+      const list = filteredMarketsRef.current;
+      const curIdx = currentIndexRef.current;
+      const nextIdx = Math.min(list.length - 1, Math.max(0, curIdx + dir));
+
+      ws.accum = 0;
+      ws.cooldownUntil = now + 380;
+      ws.peakDelta = absDelta;
+
+      if (nextIdx !== curIdx) {
+        scrollToMarketIndex(nextIdx);
+      }
+    };
+
+    container.addEventListener('wheel', onWheel, {passive: false});
+    return () => container.removeEventListener('wheel', onWheel);
+  }, [activeView, scrollToMarketIndex]);
 
   // Keyboard Up/Down support on desktop feed
   useEffect(() => {
-    if (
-      activeView !== 'feed' ||
-      leaderboardOpen ||
-      privyModalOpen ||
-      pullPostOpen ||
-      commentMarketId !== null ||
-      claimMarketId !== null ||
-      mobileSheetOpen
-    ) {
-      return;
-    }
+    if (activeView !== 'feed') return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (modalsOpenRef.current) return;
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      const currentIdx = filteredMarkets.findIndex(
-        (m) => m.id === activeMarket?.id
-      );
-      if (e.key === 'ArrowDown' && currentIdx < filteredMarkets.length - 1) {
+      const list = filteredMarketsRef.current;
+      const curIdx = currentIndexRef.current;
+      if (e.key === 'ArrowDown' && curIdx < list.length - 1) {
         e.preventDefault();
-        scrollToMarketIndex(currentIdx + 1);
-      } else if (e.key === 'ArrowUp' && currentIdx > 0) {
+        scrollToMarketIndex(curIdx + 1);
+      } else if (e.key === 'ArrowUp' && curIdx > 0) {
         e.preventDefault();
-        scrollToMarketIndex(currentIdx - 1);
+        scrollToMarketIndex(curIdx - 1);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    activeView,
-    leaderboardOpen,
-    privyModalOpen,
-    pullPostOpen,
-    commentMarketId,
-    claimMarketId,
-    mobileSheetOpen,
-    filteredMarkets,
-    activeMarket,
-    scrollToMarketIndex,
-  ]);
+  }, [activeView, scrollToMarketIndex]);
+
+  const handleFeedTouchStart = useCallback(
+    (e: React.TouchEvent<HTMLDivElement>) => {
+      if (modalsOpenRef.current || e.touches.length !== 1) return;
+      const targetEl = e.target as HTMLElement | null;
+      if (targetEl?.closest('[data-feed-scrollable="true"]')) return;
+      const t = e.touches[0];
+      touchDragRef.current = {
+        active: true,
+        startX: t.clientX,
+        startY: t.clientY,
+        startTime: Date.now(),
+        axis: null,
+        lastDy: 0,
+      };
+    },
+    []
+  );
+
+  const handleFeedTouchMove = useCallback(
+    (e: React.TouchEvent<HTMLDivElement>) => {
+      const td = touchDragRef.current;
+      if (!td.active || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - td.startX;
+      const dy = t.clientY - td.startY;
+
+      if (!td.axis) {
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+          td.axis = 'x';
+          td.active = false;
+          return;
+        }
+        if (Math.abs(dy) > 8) {
+          td.axis = 'y';
+          setIsTouchDragging(true);
+        } else {
+          return;
+        }
+      }
+
+      if (td.axis === 'y') {
+        const curIdx = currentIndexRef.current;
+        const maxIdx = filteredMarketsRef.current.length - 1;
+        const atTop = curIdx === 0 && dy > 0;
+        const atBottom = curIdx >= maxIdx && dy < 0;
+        const damped = atTop || atBottom ? Math.round(dy * 0.28) : dy;
+        td.lastDy = dy;
+        setDragOffsetY(damped);
+      }
+    },
+    []
+  );
+
+  const handleFeedTouchEnd = useCallback(() => {
+    const td = touchDragRef.current;
+    if (!td.active && td.axis !== 'y') {
+      return;
+    }
+    const dy = td.lastDy;
+    const dt = Math.max(16, Date.now() - td.startTime);
+    const velocity = dy / dt;
+    const curIdx = currentIndexRef.current;
+    const maxIdx = filteredMarketsRef.current.length - 1;
+
+    td.active = false;
+    td.axis = null;
+    td.lastDy = 0;
+    setIsTouchDragging(false);
+    setDragOffsetY(0);
+
+    if ((dy < -48 || velocity < -0.32) && curIdx < maxIdx) {
+      scrollToMarketIndex(curIdx + 1);
+    } else if ((dy > 48 || velocity > 0.32) && curIdx > 0) {
+      scrollToMarketIndex(curIdx - 1);
+    }
+  }, [scrollToMarketIndex]);
+
+  const requireSocialSignIn = useCallback(
+    (reason = 'Sign in with a social account to play & earn XP') => {
+      showToast(reason);
+      setPrivyModalOpen(true);
+    },
+    [showToast]
+  );
 
   const handleToggleFollow = async (handle: string) => {
+    if (!privySession) {
+      requireSocialSignIn('Sign in with a social account to follow & earn XP');
+      return;
+    }
     const nextFollowing = !followedCreators[handle];
     setFollowedCreators((prev) => ({...prev, [handle]: nextFollowing}));
     showToast(
       nextFollowing ? `Following ${handle}` : `Unfollowed ${handle}`
     );
     try {
-      await fetch('/api/social/metrics', {
+      const res = await fetch('/api/social/metrics', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
@@ -329,12 +652,27 @@ export default function AttentionMarketsApp() {
           following: nextFollowing,
         }),
       });
+      const data = await res.json();
+      if (!res.ok) {
+        setFollowedCreators((prev) => ({...prev, [handle]: !nextFollowing}));
+        if (res.status === 401) {
+          requireSocialSignIn();
+        }
+        return;
+      }
+      if (data.account && typeof data.account.xp === 'number') {
+        setXp(data.account.xp);
+      }
     } catch {
       // Non-fatal UI sync fallback
     }
   };
 
   const handleToggleLike = async (marketId: string) => {
+    if (!privySession) {
+      requireSocialSignIn('Sign in with a social account to like & earn XP');
+      return;
+    }
     const nextLiked = !likedIds[marketId];
     setLikedIds((prev) => ({...prev, [marketId]: nextLiked}));
 
@@ -349,15 +687,46 @@ export default function AttentionMarketsApp() {
         }),
       });
       const data = await res.json();
-      if (res.ok && data.market) {
+      if (!res.ok) {
+        setLikedIds((prev) => ({...prev, [marketId]: !nextLiked}));
+        if (res.status === 401) {
+          requireSocialSignIn();
+        }
+        return;
+      }
+      if (data.market) {
         setMarkets((prev) =>
           prev.map((m) => (m.id === marketId ? data.market : m))
         );
+      }
+      if (data.account && typeof data.account.xp === 'number') {
+        setXp(data.account.xp);
       }
     } catch {
       // Non-fatal UI sync fallback
     }
   };
+
+  const handleOriginalPostClick = useCallback((marketId: string) => {
+    fetch('/api/social/metrics', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      keepalive: true,
+      body: JSON.stringify({marketId, action: 'post_click'}),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.ok && data.market) {
+          setMarkets((prev) =>
+            prev.map((m) => (m.id === marketId ? data.market : m))
+          );
+        }
+        if (data.account && typeof data.account.xp === 'number') {
+          setXp(data.account.xp);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleSelectBidFromCard = (
     marketId: string,
@@ -386,6 +755,10 @@ export default function AttentionMarketsApp() {
   };
 
   const handleOpenCreatorClaim = (marketId: string) => {
+    if (!privySession) {
+      requireSocialSignIn('Sign in with a social account to access creator pools');
+      return;
+    }
     setActiveMarketId(marketId);
     setClaimMarketId(marketId);
   };
@@ -395,6 +768,10 @@ export default function AttentionMarketsApp() {
     action: 'notify' | 'claim' | 'donate',
     options?: {recipientHandle?: string; donatedCause?: string}
   ): Promise<{ok: boolean; error?: string}> => {
+    if (!privySession) {
+      requireSocialSignIn('Sign in with a social account to update creator pools');
+      return {ok: false, error: 'Sign in with a social account to continue.'};
+    }
     try {
       const res = await fetch('/api/creator-claim', {
         method: 'POST',
@@ -408,6 +785,9 @@ export default function AttentionMarketsApp() {
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
+        if (res.status === 401) {
+          requireSocialSignIn();
+        }
         return {ok: false, error: data.error || 'Could not update creator pool.'};
       }
       if (data.market) {
@@ -437,7 +817,11 @@ export default function AttentionMarketsApp() {
     text: string,
     stance?: BidSide
   ) => {
-    const handle = privySession?.handle ?? '@guest.810';
+    if (!privySession) {
+      requireSocialSignIn('Sign in with a social account to comment & earn XP');
+      return;
+    }
+    const handle = privySession.handle;
     const cleanText = text.trim();
     if (!cleanText) return;
 
@@ -462,7 +846,7 @@ export default function AttentionMarketsApp() {
       const res = await fetch('/api/comments', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({marketId, handle, text: cleanText, stance}),
+        body: JSON.stringify({marketId, text: cleanText, stance}),
       });
       const data = await res.json();
       if (res.ok && data.comment) {
@@ -486,6 +870,9 @@ export default function AttentionMarketsApp() {
             };
           })
         );
+        if (data.account && typeof data.account.xp === 'number') {
+          setXp(data.account.xp);
+        }
       } else {
         setMarkets((prev) =>
           prev.map((m) =>
@@ -497,7 +884,11 @@ export default function AttentionMarketsApp() {
               : m
           )
         );
-        showToast(data.error || 'Could not post comment.');
+        if (res.status === 401) {
+          requireSocialSignIn();
+        } else {
+          showToast(data.error || 'Could not post comment.');
+        }
       }
     } catch {
       setMarkets((prev) =>
@@ -521,31 +912,33 @@ export default function AttentionMarketsApp() {
     coin: CoinType
   ): Promise<{ok: boolean; message: string}> => {
     if (!privySession) {
-      setPrivyModalOpen(true);
-      return {ok: false, message: 'Sign in to lockIn.'};
+      requireSocialSignIn('Sign in with a social account to lockIn & earn XP');
+      return {ok: false, message: 'Sign in with a social account to lockIn.'};
     }
-
-    const playerId = `${privySession.provider.toLowerCase()}:${privySession.handle.toLowerCase()}`;
 
     try {
       const res = await fetch('/api/bids', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
-          playerId,
           marketId,
           side,
           amount,
           coin,
-          handle: privySession.handle,
         }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
+        if (res.status === 401) {
+          requireSocialSignIn();
+        }
         return {ok: false, message: data.error || 'lockIn rejected.'};
       }
 
       setCcBalance(data.account.ccBalance);
+      if (typeof data.account.xp === 'number') {
+        setXp(data.account.xp);
+      }
       setMarkets((prev) =>
         prev.map((m) => (m.id === marketId ? data.market : m))
       );
@@ -567,8 +960,12 @@ export default function AttentionMarketsApp() {
         handle: data.market.handle,
       });
 
+      const xpLabel =
+        typeof data.xpEarned === 'number' && data.xpEarned > 0
+          ? ` · +${data.xpEarned} XP`
+          : '';
       showToast(
-        `lockIn confirmed: ${formatCoinAmount(amount, coin)} on ${sideLabel} (${data.quote.projectedMult.toFixed(2)}x)`
+        `lockIn confirmed: ${formatCoinAmount(amount, coin)} on ${sideLabel} (${data.quote.projectedMult.toFixed(2)}x)${xpLabel}`
       );
 
       return {
@@ -580,54 +977,28 @@ export default function AttentionMarketsApp() {
     }
   };
 
-  const handleSettleMarket = async (marketId: string, winningSide: BidSide) => {
-    try {
-      const res = await fetch('/api/markets/settle', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({marketId, winningSide}),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        showToast(data.error || 'Could not settle market.');
-        return;
-      }
-
-      setMarkets((prev) =>
-        prev.map((m) => (m.id === marketId ? data.market : m))
-      );
-      setUserBids(data.bids);
-      setCcBalance(data.account.ccBalance);
-
-      const wonTotal = data.ccWonTotal ?? 0;
-      if (wonTotal > 0) {
-        showToast(
-          `Settled ${winningSide} — Won ${formatCoinAmount(wonTotal, 'CC')}`
-        );
-      } else {
-        showToast(`${data.market.handle} settled ${winningSide}.`);
-      }
-    } catch {
-      showToast('Network error settling market.');
-    }
-  };
-
   const handleClaimDailyDrop = async () => {
+    if (!privySession) {
+      requireSocialSignIn('Sign in with a social account to claim daily ATTN & XP');
+      return;
+    }
     if (dailyClaimed) return;
-    const playerId = privySession
-      ? `${privySession.provider.toLowerCase()}:${privySession.handle.toLowerCase()}`
-      : undefined;
     try {
       const res = await fetch('/api/daily-attn', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({type: 'daily', playerId}),
+        body: JSON.stringify({type: 'daily'}),
       });
       const data = await res.json();
       if (res.ok && data.ok) {
         setDailyClaimed(true);
         setCcBalance(data.account.ccBalance);
-        showToast('Daily Free Drop claimed: +500 ATTN');
+        if (typeof data.account.xp === 'number') {
+          setXp(data.account.xp);
+        }
+        showToast('Daily Free Drop claimed: +500 ATTN · +75 XP');
+      } else if (res.status === 401) {
+        requireSocialSignIn();
       } else {
         showToast(data.error || 'Could not claim daily ATTN.');
       }
@@ -637,19 +1008,25 @@ export default function AttentionMarketsApp() {
   };
 
   const handleClaimFreeRefill = async () => {
-    const playerId = privySession
-      ? `${privySession.provider.toLowerCase()}:${privySession.handle.toLowerCase()}`
-      : undefined;
+    if (!privySession) {
+      requireSocialSignIn('Sign in with a social account for free ATTN refills');
+      return;
+    }
     try {
       const res = await fetch('/api/daily-attn', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({type: 'refill', playerId}),
+        body: JSON.stringify({type: 'refill'}),
       });
       const data = await res.json();
       if (res.ok && data.ok) {
         setCcBalance(data.account.ccBalance);
-        showToast('+2,500 ATTN free refill added');
+        if (typeof data.account.xp === 'number') {
+          setXp(data.account.xp);
+        }
+        showToast('+2,500 ATTN free refill added · +25 XP');
+      } else if (res.status === 401) {
+        requireSocialSignIn();
       } else {
         showToast(data.error || 'Refill unlocks when balance drops below 2,500 ATTN.');
       }
@@ -659,21 +1036,12 @@ export default function AttentionMarketsApp() {
   };
 
   const handleJumpToMarket = (marketId: string) => {
+    userNavigatedFeedRef.current = true;
     setSelectedCategory('All');
     setActiveMarketId(marketId);
+    setCommentMarketId(null);
     setActiveView('feed');
-    setTimeout(() => {
-      const el = cardRefs.current[marketId];
-      if (el) {
-        el.scrollIntoView({behavior: 'smooth', block: 'start'});
-      }
-    }, 60);
   };
-
-  const currentFeedIndex = Math.max(
-    0,
-    filteredMarkets.findIndex((m) => m.id === activeMarket?.id)
-  );
 
   return (
     <div
@@ -683,6 +1051,7 @@ export default function AttentionMarketsApp() {
           : 'min-h-dvh pb-16 lg:pb-0'
       }`}
     >
+      <AppLaunchSplash />
       <TopHeader
         activeView={activeView}
         onChangeView={setActiveView}
@@ -717,7 +1086,6 @@ export default function AttentionMarketsApp() {
           selectedCategory={selectedCategory}
           onSelectCategory={setSelectedCategory}
           onOpenInFeed={handleJumpToMarket}
-          onOpenImportPost={() => setPullPostOpen(true)}
         />
       )}
 
@@ -725,6 +1093,8 @@ export default function AttentionMarketsApp() {
         <My810sView
           bids={userBids}
           markets={markets}
+          isSignedIn={privySession !== null}
+          onOpenSignIn={() => setPrivyModalOpen(true)}
           onJumpToMarket={handleJumpToMarket}
         />
       )}
@@ -736,24 +1106,33 @@ export default function AttentionMarketsApp() {
             <DesktopLeftRail
               selectedCategory={selectedCategory}
               onSelectCategory={(cat) => {
+                userNavigatedFeedRef.current = true;
                 setSelectedCategory(cat);
-                if (feedContainerRef.current) {
-                  feedContainerRef.current.scrollTop = 0;
-                }
+                setCommentMarketId(null);
+                const nextList = filterAndSortMarkets(markets, {
+                  category: cat,
+                  sortBy,
+                  activeCoin,
+                });
+                if (nextList[0]) setActiveMarketId(nextList[0].id);
               }}
               sortBy={sortBy}
               onChangeSort={(val) => {
+                userNavigatedFeedRef.current = true;
                 setSortBy(val);
-                if (feedContainerRef.current) {
-                  feedContainerRef.current.scrollTop = 0;
-                }
+                setCommentMarketId(null);
+                const nextList = filterAndSortMarkets(markets, {
+                  category: selectedCategory,
+                  sortBy: val,
+                  activeCoin,
+                });
+                if (nextList[0]) setActiveMarketId(nextList[0].id);
               }}
               ccBalance={ccBalance}
               onOpenLeaderboard={openLeaderboardWithTab}
-              onOpenPullPost={() => setPullPostOpen(true)}
             />
 
-            {/* Center Stage: TikTok 9:16 Vertical Snap-Scroll Feed */}
+            {/* Center Stage: TikTok 9:16 GPU-Composited Vertical Card Deck */}
             <div className="relative mx-auto w-full lg:max-w-[440px] flex-1 min-h-0 flex flex-col lg:block lg:flex-none">
               {filteredMarkets.length === 0 ? (
                 <div className="flex flex-1 min-h-0 lg:h-[calc(100dvh-112px)] flex-col items-center justify-center rounded-none lg:rounded-3xl border border-white/10 bg-[#100F12] p-8 text-center">
@@ -772,39 +1151,63 @@ export default function AttentionMarketsApp() {
                 <div className="relative flex-1 min-h-0 flex flex-col lg:block lg:h-full">
                   <div
                     ref={feedContainerRef}
-                    onScroll={handleFeedScroll}
-                    className="flex-1 min-h-0 lg:flex-none lg:h-[calc(100dvh-112px)] lg:max-h-[820px] w-full overflow-y-scroll snap-y snap-mandatory no-scrollbar rounded-none lg:rounded-3xl"
+                    onTouchStart={handleFeedTouchStart}
+                    onTouchMove={handleFeedTouchMove}
+                    onTouchEnd={handleFeedTouchEnd}
+                    onTouchCancel={handleFeedTouchEnd}
+                    className="relative flex-1 min-h-0 lg:flex-none lg:h-[calc(100dvh-112px)] lg:max-h-[820px] w-full overflow-hidden touch-none select-none rounded-none lg:rounded-3xl"
                   >
-                    {filteredMarkets.map((market) => (
-                      <div
-                        key={market.id}
-                        ref={(el) => {
-                          cardRefs.current[market.id] = el;
-                        }}
-                        className="h-full w-full snap-start shrink-0 pb-0 lg:pb-1"
-                      >
-                        <PostMarketCard
-                          market={market}
-                          activeCoin={activeCoin}
-                          isActive={market.id === activeMarket?.id}
-                          isLiked={Boolean(likedIds[market.id])}
-                          isFollowing={Boolean(followedCreators[market.handle])}
-                          isCommentsOpen={commentMarketId === market.id}
-                          isVideoMuted={isVideoMuted}
-                          audioNeedsGesture={audioNeedsGesture}
-                          userHandle={privySession?.handle ?? '@guest.810'}
-                          onToggleLike={handleToggleLike}
-                          onToggleFollow={handleToggleFollow}
-                          onSelectBid={handleSelectBidFromCard}
-                          onOpenComments={handleOpenComments}
-                          onAddComment={handleAddComment}
-                          onOpenCreatorClaim={handleOpenCreatorClaim}
-                          onOpenShare={(id) => setShareMarketId(id)}
-                          onToggleVideoMute={handleToggleVideoMute}
-                          onAudioNeedsGesture={handleAudioNeedsGesture}
-                        />
-                      </div>
-                    ))}
+                    {filteredMarkets.map((market, idx) => {
+                      if (Math.abs(idx - currentFeedIndex) > 2) {
+                        return null;
+                      }
+                      const shouldPrioritize =
+                        Math.abs(idx - currentFeedIndex) <= 1;
+                      const offsetPct = (idx - currentFeedIndex) * 100;
+                      return (
+                        <div
+                          key={market.id}
+                          style={{
+                            transform:
+                              dragOffsetY === 0
+                                ? `translate3d(0, ${offsetPct}%, 0)`
+                                : `translate3d(0, calc(${offsetPct}% + ${dragOffsetY}px), 0)`,
+                            transition: isTouchDragging
+                              ? 'none'
+                              : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                            willChange: 'transform',
+                          }}
+                          className="absolute inset-0 h-full w-full"
+                        >
+                          <PostMarketCard
+                            market={market}
+                            activeCoin={activeCoin}
+                            isActive={market.id === activeMarket?.id}
+                            shouldPrioritize={shouldPrioritize}
+                            isLiked={Boolean(likedIds[market.id])}
+                            isFollowing={Boolean(
+                              followedCreators[market.handle]
+                            )}
+                            isCommentsOpen={commentMarketId === market.id}
+                            isVideoMuted={isVideoMuted}
+                            audioNeedsGesture={audioNeedsGesture}
+                            userHandle={privySession?.handle ?? '@viewonly'}
+                            isSignedIn={privySession !== null}
+                            onRequireSignIn={() => setPrivyModalOpen(true)}
+                            onToggleLike={handleToggleLike}
+                            onToggleFollow={handleToggleFollow}
+                            onSelectBid={handleSelectBidFromCard}
+                            onOpenComments={handleOpenComments}
+                            onAddComment={handleAddComment}
+                            onOpenCreatorClaim={handleOpenCreatorClaim}
+                            onOpenShare={(id) => setShareMarketId(id)}
+                            onToggleVideoMute={handleToggleVideoMute}
+                            onAudioNeedsGesture={handleAudioNeedsGesture}
+                            onOriginalPostClick={handleOriginalPostClick}
+                          />
+                        </div>
+                      );
+                    })}
                   </div>
 
                   {/* Desktop Quick Up/Down Reel Steppers */}
@@ -854,7 +1257,6 @@ export default function AttentionMarketsApp() {
                     privySession={privySession}
                     onOpenPrivyLogin={() => setPrivyModalOpen(true)}
                     onPlaceBid={handlePlaceBid}
-                    onSettleMarket={handleSettleMarket}
                     onOpenDailyAttn={() => openLeaderboardWithTab('daily')}
                   />
                 )}
@@ -908,7 +1310,21 @@ export default function AttentionMarketsApp() {
               method: 'POST',
               headers: {'Content-Type': 'application/json'},
               body: JSON.stringify({marketId: shareMarketId, action: 'share'}),
-            }).catch(() => {});
+            })
+              .then((res) => res.json())
+              .then((data) => {
+                if (data.ok && data.market) {
+                  setMarkets((prev) =>
+                    prev.map((m) =>
+                      m.id === data.market.id ? data.market : m
+                    )
+                  );
+                }
+                if (data.account && typeof data.account.xp === 'number') {
+                  setXp(data.account.xp);
+                }
+              })
+              .catch(() => {});
           }
         }}
       />
@@ -927,6 +1343,7 @@ export default function AttentionMarketsApp() {
         }) => {
           setPrivySession(session);
           setCcBalance(account.ccBalance);
+          setXp(typeof account.xp === 'number' ? account.xp : 0);
           setDailyClaimed(account.dailyClaimed);
           setUserBids(bids);
           if (Array.isArray(likedMarketIds)) {
@@ -941,10 +1358,22 @@ export default function AttentionMarketsApp() {
         }}
         onLogout={async () => {
           try {
+            window.localStorage.removeItem('810_saved_session');
+          } catch {
+            // ignore
+          }
+          setCcBalance(0);
+          setXp(0);
+          setDailyClaimed(false);
+          setUserBids([]);
+          setLikedIds({});
+          setFollowedCreators({});
+          try {
             const res = await fetch('/api/auth/session', {method: 'DELETE'});
             const data = await res.json();
             if (res.ok && data.ok) {
               setCcBalance(data.account.ccBalance);
+              setXp(typeof data.account.xp === 'number' ? data.account.xp : 0);
               setDailyClaimed(data.account.dailyClaimed);
               setUserBids(data.bids);
               setLikedIds(toBooleanLookup(data.likedMarketIds));
@@ -958,12 +1387,24 @@ export default function AttentionMarketsApp() {
         }}
         onDeleteAccount={async () => {
           try {
+            window.localStorage.removeItem('810_saved_session');
+          } catch {
+            // ignore
+          }
+          setCcBalance(0);
+          setXp(0);
+          setDailyClaimed(false);
+          setUserBids([]);
+          setLikedIds({});
+          setFollowedCreators({});
+          try {
             const res = await fetch('/api/auth/session?deleteAccount=1', {
               method: 'DELETE',
             });
             const data = await res.json();
             if (res.ok && data.ok) {
               setCcBalance(data.account.ccBalance);
+              setXp(typeof data.account.xp === 'number' ? data.account.xp : 0);
               setDailyClaimed(data.account.dailyClaimed);
               setUserBids(data.bids);
               setLikedIds({});
@@ -984,24 +1425,12 @@ export default function AttentionMarketsApp() {
         onChangeTab={setLeaderboardTab}
         onClose={() => setLeaderboardOpen(false)}
         attnBalance={ccBalance}
+        xp={xp}
         dailyClaimed={dailyClaimed}
         privySession={privySession}
         onOpenPrivyLogin={() => setPrivyModalOpen(true)}
         onClaimDailyDrop={handleClaimDailyDrop}
         onClaimFreeRefill={handleClaimFreeRefill}
-      />
-
-      {/* Fast Social Post Importer Drawer */}
-      <PullSocialPostModal
-        isOpen={pullPostOpen}
-        onClose={() => setPullPostOpen(false)}
-        onImported={(market) => {
-          setMarkets((prev) =>
-            prev.some((m) => m.id === market.id) ? prev : [market, ...prev]
-          );
-          handleJumpToMarket(market.id);
-          showToast(`Pulled ${market.handle} into feed`);
-        }}
       />
     </div>
   );
