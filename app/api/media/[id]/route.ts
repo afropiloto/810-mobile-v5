@@ -14,11 +14,16 @@ export async function GET(
     return new NextResponse('Not found', {status: 404});
   }
 
-  const filePath = path.join(MEDIA_CACHE_DIR, safeName);
-  if (!fs.existsSync(filePath)) {
+  const baseDir = path.resolve(MEDIA_CACHE_DIR);
+  const filePath = path.resolve(baseDir, safeName);
+  if (!filePath.startsWith(baseDir + path.sep) || !fs.existsSync(filePath)) {
     return new NextResponse('Not found', {status: 404});
   }
 
+  const stat = fs.statSync(filePath);
+  if (!stat.isFile()) {
+    return new NextResponse('Not found', {status: 404});
+  }
   const contentType = safeName.endsWith('.mp4')
     ? 'video/mp4'
     : safeName.endsWith('.png')
@@ -27,7 +32,6 @@ export async function GET(
         ? 'image/webp'
         : 'image/jpeg';
 
-  const stat = fs.statSync(filePath);
   const fileSize = stat.size;
   const rangeHeader = req.headers.get('range');
 

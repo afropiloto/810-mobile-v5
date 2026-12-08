@@ -1,13 +1,14 @@
-import {isLiveStoreMode} from '@/lib/live/config';
 import {NextRequest} from 'next/server';
-import {subscribeToCreatorSocket} from '@/lib/server-store';
+import {
+  ensureStoreHydrated,
+  subscribeToCreatorSocket,
+} from '@/lib/server-store';
 import {getVerifiedPlayerId} from '@/lib/session-auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  // Serverless instances don't share memory, so live mode polls /api/markets instead.
-  if (isLiveStoreMode()) return new Response(null, {status: 204});
+  await ensureStoreHydrated();
   const playerId = getVerifiedPlayerId(req);
   const encoder = new TextEncoder();
   let unsubscribe: (() => void) | null = null;

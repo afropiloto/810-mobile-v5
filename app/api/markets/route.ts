@@ -1,12 +1,11 @@
-import {withLive} from '@/lib/live/route';
 import {NextRequest, NextResponse} from 'next/server';
-import {getStateSnapshot, SESSION_COOKIE_NAME} from '@/lib/server-store';
+import {ensureStoreHydrated, getStateSnapshot} from '@/lib/server-store';
+import {getVerifiedPlayerId} from '@/lib/session-auth';
 
 export const dynamic = 'force-dynamic';
 
-async function GETHandler(req: NextRequest) {
-  const playerId = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+export async function GET(req: NextRequest) {
+  await ensureStoreHydrated();
+  const playerId = getVerifiedPlayerId(req);
   return NextResponse.json(getStateSnapshot(playerId));
 }
-
-export const GET = withLive(GETHandler);

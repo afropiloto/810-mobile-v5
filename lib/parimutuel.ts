@@ -1,15 +1,3 @@
-import {
-  DEFAULT_FEE_RATES,
-  impliedProbabilityBps,
-  prizePool as enginePrizePool,
-  quoteStake,
-  type PoolTotals,
-} from './engine';
-
-/**
- * Single coin: 'CC' is ATTN, the demo's only (play-money) coin.
- * Pools settle with beta's pool engine.
- */
 export type CoinType = 'CC';
 
 export type BidSide = 'YES' | 'NO';
@@ -36,7 +24,9 @@ export type MarketCategory =
   | 'Events'
   | 'Brands';
 
-export type MarketStatus = 'LIVE' | 'SETTLED';
+export type MarketStatus = 'LIVE' | 'AWAITING_RESOLVE' | 'SETTLED';
+
+export type ResolutionMode = 'MANUAL' | 'API_AUTO' | 'DEMO_SIM';
 
 export type AttentionMetricLabel =
   | 'Views'
@@ -44,10 +34,15 @@ export type AttentionMetricLabel =
   | 'Saves'
   | 'Shares'
   | 'Comments'
+  | 'Subscribers'
+  | 'Restacks'
   | 'Peak Viewers'
   | 'Listens'
   | 'Replays'
   | 'Shopify Sales'
+  | 'Merch Orders'
+  | 'Resale Sales'
+  | 'Last Sale'
   | 'Tickets'
   | 'Netflix Views'
   | 'Box Office'
@@ -78,8 +73,6 @@ export interface MarketComment {
 export interface PoolPair {
   yes: number;
   no: number;
-  /** Side-neutral sponsor seed added to the prize pool (beta rules). Refunded on void. */
-  seed?: number;
 }
 
 export interface CreatorPoolState {
@@ -104,9 +97,14 @@ export interface AttentionMarket {
     | 'TikTok'
     | 'IG Reels'
     | 'YouTube Shorts'
+    | 'Snapchat'
+    | 'Substack'
     | 'Twitch Clip'
     | 'Spotify'
     | 'Shopify'
+    | 'StockX'
+    | 'Fanatics'
+    | 'Live Nation'
     | 'Live Stream'
     | 'Ticket Drop'
     | 'Netflix'
@@ -121,24 +119,15 @@ export interface AttentionMarket {
   currentMetricValue: number;
   targetMetricValue: number;
   closesInSeconds: number;
-  /** Live markets: absolute open/close times (ISO) so countdowns survive serverless restarts. */
-  opensAt?: string;
-  closesAt?: string;
-  /** Live markets: real source media (e.g. YouTube video thumbnail + embeddable video). */
-  youtubeVideoId?: string;
-  mediaUrl?: string;
-  sourceUrl?: string;
-  startMetricValue?: number;
   status: MarketStatus;
   outcome?: BidSide;
-  /** Set when the market voided instead of settling (everyone refunded). */
-  voided?: boolean;
-  voidReason?: string;
-  /** Demo sample market: metric is simulated, and it re-opens as a new round after settling. */
-  simulated?: boolean;
-  durationSeconds?: number;
-  round?: number;
+  resolutionMode?: ResolutionMode;
+  verifiedApiSource?: string;
+  lastVerifiedAt?: string;
   likesCount: number;
+  sharesCount?: number;
+  viewsCount?: number;
+  outboundClicks?: number;
   mediaKey: string;
   externalMediaUrl?: string;
   sourcePostUrl?: string;
@@ -154,8 +143,24 @@ export interface AttentionMarket {
   };
   vitalsTelemetry?: BiometricVitalsTelemetry;
   stravaTelemetry?: StravaCourseTelemetry;
+  carousel?: MarketCarouselData;
   recentActivity: CrowdActivityItem[];
   comments: MarketComment[];
+}
+
+export interface MarketCarouselItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  priceOrDate: string;
+  statusText: string;
+  metricValue: string;
+}
+
+export interface MarketCarouselData {
+  kind: 'products' | 'merch' | 'events';
+  providerLabel: string;
+  items: MarketCarouselItem[];
 }
 
 export interface StravaCourseCheckpoint {
@@ -212,8 +217,6 @@ export interface UserBid {
   settled: boolean;
   won?: boolean;
   payout?: number;
-  /** Market voided: the stake was refunded in full. */
-  voided?: boolean;
 }
 
 export interface PrivySession {
@@ -233,7 +236,50 @@ export interface LeaderboardEntry {
   netCC: number;
   winRatePct: number;
   streak: number;
+  xp: number;
+  xpTier: string;
   isCurrentUser?: boolean;
+}
+
+export interface XpTierInfo {
+  level: number;
+  title: string;
+  label: string;
+  minXp: number;
+  nextXp: number;
+  progressPct: number;
+}
+
+const XP_TIERS = [
+  {level: 1, title: 'Rookie', minXp: 0, nextXp: 500},
+  {level: 2, title: 'Scout', minXp: 500, nextXp: 1500},
+  {level: 3, title: 'Caller', minXp: 1500, nextXp: 3500},
+  {level: 4, title: 'Contrarian', minXp: 3500, nextXp: 7500},
+  {level: 5, title: 'Whale', minXp: 7500, nextXp: 15000},
+  {level: 6, title: '810 Oracle', minXp: 15000, nextXp: 30000},
+] as const;
+
+export function getXpTier(rawXp = 0): XpTierInfo {
+  const xp = Math.max(0, Math.round(rawXp));
+  let tier: (typeof XP_TIERS)[number] = XP_TIERS[0];
+  for (const candidate of XP_TIERS) {
+    if (xp >= candidate.minXp) {
+      tier = candidate;
+    }
+  }
+  const span = Math.max(1, tier.nextXp - tier.minXp);
+  const progressPct =
+    tier.level === 6
+      ? 100
+      : Math.min(100, Math.max(0, ((xp - tier.minXp) / span) * 100));
+  return {
+    level: tier.level,
+    title: tier.title,
+    label: `Lv.${tier.level} ${tier.title}`,
+    minXp: tier.minXp,
+    nextXp: tier.nextXp,
+    progressPct,
+  };
 }
 
 export interface ParimutuelQuote {
@@ -255,84 +301,56 @@ export interface ParimutuelQuote {
   poolSharePct: number;
 }
 
-/** Coins (number) <-> engine micro-units (bigint). Conversion happens only at the edges. */
-export function toMicro(coins: number): bigint {
-  return BigInt(Math.round(Math.max(0, coins) * 1_000_000));
-}
-export function fromMicro(micro: bigint): number {
-  return Number(micro) / 1_000_000;
-}
+const POOL_TAKEOUT_RATE = 0.08;
 
-export function poolTotals(pool: PoolPair): PoolTotals {
-  const seed = toMicro(pool.seed ?? 0);
-  return {
-    // ATTN is play money, which beta's engine calls GEMS.
-    currency: 'GEMS',
-    type: seed > 0n ? 'CREATOR_BOOSTED' : 'STANDARD',
-    yesStakes: toMicro(pool.yes),
-    noStakes: toMicro(pool.no),
-    seed,
-  };
-}
-
-function ratio(num: bigint, den: bigint): number {
-  return den > 0n ? Number((num * 10_000n) / den) / 10_000 : 0;
-}
-
-/**
- * Quote using beta's pool engine (same math as settlement): prize = stakes + seed,
- * fees taken off each winner's payout (3% protocol, +1% +1% creator fees on seeded pools).
- * Multipliers are 0 when nobody has backed that side yet (beta shows no fake odds).
- */
 export function calculateParimutuelQuote(
   yesPool: number,
   noPool: number,
   side: BidSide,
-  stake: number,
-  pool?: Partial<PoolPair>
+  stake: number
 ): ParimutuelQuote {
-  const totals = poolTotals({yes: yesPool, no: noPool, seed: pool?.seed});
-  const keep = 10_000n - DEFAULT_FEE_RATES.protocolBps -
-    (totals.type === 'CREATOR_BOOSTED'
-      ? DEFAULT_FEE_RATES.marketCreatorBps + DEFAULT_FEE_RATES.postCreatorBps
-      : 0n);
-  const netMult = (prize: bigint, sideStake: bigint) =>
-    sideStake > 0n ? ratio(prize * keep, sideStake * 10_000n) : 0;
-  const pct = (t: PoolTotals) => {
-    const bps = impliedProbabilityBps(t, 'YES');
-    return bps === null ? 50 : Number(bps) / 100;
-  };
+  const safeYes = Math.max(yesPool, 1);
+  const safeNo = Math.max(noPool, 1);
+  const safeStake = Math.max(stake, 0);
 
-  const prizeBefore = enginePrizePool(totals);
-  const stakeMicro = toMicro(stake);
-  const q = stakeMicro > 0n ? quoteStake(totals, side, stakeMicro, DEFAULT_FEE_RATES) : null;
-  const after: PoolTotals = q ? q.after : totals;
-  const prizeAfter = enginePrizePool(after);
-  const sideAfter = side === 'YES' ? after.yesStakes : after.noStakes;
+  const currentTotalPool = safeYes + safeNo;
+  const currentNetPool = currentTotalPool * (1 - POOL_TAKEOUT_RATE);
 
-  const currentYesPct = pct(totals);
-  const postYesPct = pct(after);
-  const projectedMult = q
-    ? ratio(q.estimatedNet, stakeMicro)
-    : netMult(prizeAfter, sideAfter);
+  const currentYesPct = (safeYes / currentTotalPool) * 100;
+  const currentNoPct = 100 - currentYesPct;
+  const currentYesMult = Math.max(1.01, currentNetPool / safeYes);
+  const currentNoMult = Math.max(1.01, currentNetPool / safeNo);
+
+  const postYesPool = side === 'YES' ? safeYes + safeStake : safeYes;
+  const postNoPool = side === 'NO' ? safeNo + safeStake : safeNo;
+  const postTotalPool = postYesPool + postNoPool;
+
+  const postYesPct = (postYesPool / postTotalPool) * 100;
+  const postNoPct = 100 - postYesPct;
+
+  const netPrizePool = postTotalPool * (1 - POOL_TAKEOUT_RATE);
+  const winningSidePool = side === 'YES' ? postYesPool : postNoPool;
+  const projectedMult = Math.max(1.01, netPrizePool / winningSidePool);
+  const projectedPayout = safeStake * projectedMult;
+  const poolSharePct = safeStake > 0 ? (safeStake / winningSidePool) * 100 : 0;
 
   return {
-    currentYesPool: yesPool,
-    currentNoPool: noPool,
-    currentTotalPool: fromMicro(prizeBefore),
+    currentYesPool: safeYes,
+    currentNoPool: safeNo,
+    currentTotalPool,
     currentYesPct,
-    currentNoPct: 100 - currentYesPct,
-    currentYesMult: netMult(prizeBefore, totals.yesStakes),
-    currentNoMult: netMult(prizeBefore, totals.noStakes),
-    postYesPool: fromMicro(after.yesStakes),
-    postNoPool: fromMicro(after.noStakes),
-    postTotalPool: fromMicro(prizeAfter),
+    currentNoPct,
+    currentYesMult,
+    currentNoMult,
+    postYesPool,
+    postNoPool,
+    postTotalPool,
     postYesPct,
-    postNoPct: 100 - postYesPct,
-    netPrizePool: fromMicro((prizeAfter * keep) / 10_000n),
+    postNoPct,
+    netPrizePool,
     projectedMult,
-    projectedPayout: q ? fromMicro(q.estimatedNet) : 0,
-    poolSharePct: q ? Number(q.poolShareBps) / 100 : 0,
+    projectedPayout,
+    poolSharePct,
   };
 }
 

@@ -1,13 +1,15 @@
-import {withLive} from '@/lib/live/route';
 import {NextRequest, NextResponse} from 'next/server';
 import {
+  ensureStoreHydrated,
   findMarketByIdOrToken,
   processCreatorClaimAction,
 } from '@/lib/server-store';
+import {getVerifiedPlayerId, isSameOriginPost} from '@/lib/session-auth';
 
 export const dynamic = 'force-dynamic';
 
-async function GETHandler(req: NextRequest) {
+export async function GET(req: NextRequest) {
+  await ensureStoreHydrated();
   const idOrToken = req.nextUrl.searchParams.get('id') || '';
   if (!idOrToken) {
     return NextResponse.json(
@@ -27,7 +29,23 @@ async function GETHandler(req: NextRequest) {
   return NextResponse.json({ok: true, market});
 }
 
-async function POSTHandler(req: NextRequest) {
+export async function POST(req: NextRequest) {
+  if (!isSameOriginPost(req)) {
+    return NextResponse.json(
+      {ok: false, error: 'Invalid request origin.'},
+      {status: 403}
+    );
+  }
+  await ensureStoreHydrated();
+
+  const playerId = getVerifiedPlayerId(req);
+  if (!playerId) {
+    return NextResponse.json(
+      {ok: false, error: 'Sign in with a social account to update creator pools.'},
+      {status: 401}
+    );
+  }
+
   try {
     const body = await req.json();
     const marketId = String(body.marketId || '');
@@ -65,6 +83,3 @@ async function POSTHandler(req: NextRequest) {
     );
   }
 }
-
-export const GET = withLive(GETHandler);
-export const POST = withLive(POSTHandler);

@@ -1,7 +1,7 @@
 'use client';
 
 import {useState} from 'react';
-import {ArrowRight, CheckCircle2, Clock, Trophy, XCircle} from 'lucide-react';
+import {ArrowRight, CheckCircle2, Clock, LogIn, Trophy, XCircle} from 'lucide-react';
 import type {AttentionMarket, UserBid} from '@/lib/parimutuel';
 import {calculateParimutuelQuote, formatCoinAmount} from '@/lib/parimutuel';
 
@@ -10,29 +10,59 @@ type My810sFilter = 'all' | 'live' | 'won' | 'lost';
 interface My810sViewProps {
   bids: UserBid[];
   markets: AttentionMarket[];
+  isSignedIn: boolean;
+  onOpenSignIn: () => void;
   onJumpToMarket: (marketId: string) => void;
 }
 
 export default function My810sView({
   bids,
   markets,
+  isSignedIn,
+  onOpenSignIn,
   onJumpToMarket,
 }: My810sViewProps) {
   const [filter, setFilter] = useState<My810sFilter>('all');
 
   const liveCount = bids.filter((b) => !b.settled).length;
   const wonCount = bids.filter((b) => b.settled && b.won).length;
-  const lostCount = bids.filter((b) => b.settled && !b.won && !b.voided).length;
+  const lostCount = bids.filter((b) => b.settled && !b.won).length;
 
   const filtered = bids.filter((b) => {
     if (filter === 'live') return !b.settled;
     if (filter === 'won') return b.settled && Boolean(b.won);
-    if (filter === 'lost') return b.settled && !b.won && !b.voided;
+    if (filter === 'lost') return b.settled && !b.won;
     return true;
   });
 
+  if (!isSignedIn) {
+    return (
+      <section className="mx-auto w-full max-w-4xl px-4 py-10 pb-24 lg:pb-12">
+        <div className="rounded-3xl border border-[#F7DBB0]/15 bg-[#100F12] p-8 text-center">
+          <Trophy className="mx-auto h-10 w-10 text-[#FEC70A]" aria-hidden="true" />
+          <h1 className="mt-4 font-display text-2xl font-extrabold text-[#F7DBB0]">
+            My 810s
+          </h1>
+          <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
+            You&apos;re in View-Only mode. Sign in with a social account to
+            claim 25,000 free ATTN, lockIn on live markets, and earn XP on the
+            Leaderboard.
+          </p>
+          <button
+            type="button"
+            onClick={onOpenSignIn}
+            className="mt-6 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#FEC70A] px-6 text-sm font-bold text-black hover:bg-[#FFD646] active:scale-[0.98] transition-all cursor-pointer"
+          >
+            <LogIn className="h-4 w-4" aria-hidden="true" />
+            <span>Sign in with Social</span>
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <section className="w-full px-4 py-6 pb-6">
+    <section className="mx-auto w-full max-w-4xl px-4 py-6 pb-24 lg:pb-12">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/10 pb-5">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#F7DBB0]">
@@ -98,7 +128,7 @@ export default function My810sView({
             No {filter === 'all' ? '' : filter} 810s yet
           </h2>
           <p className="mt-1 text-sm text-zinc-400">
-            Swipe the For You feed and lockIn YES or NO on any live social post.
+            Scroll the For You feed and lockIn YES or NO on any live social post.
           </p>
         </div>
       ) : (
@@ -112,8 +142,7 @@ export default function My810sView({
                     livePool.yes,
                     livePool.no,
                     bid.side,
-                    0,
-                    livePool
+                    0
                   )
                 : null;
 
@@ -126,9 +155,7 @@ export default function My810sView({
 
             const estReturn = bid.settled
               ? bid.payout ?? 0
-              : currentMult > 0
-                ? bid.amount * currentMult
-                : bid.amount; // nobody on the other side yet: refunded if that holds at close
+              : bid.amount * currentMult;
 
             return (
               <div
@@ -166,11 +193,7 @@ export default function My810sView({
                 <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
                   <div className="text-left sm:text-right font-mono tabular-nums">
                     {bid.settled ? (
-                      bid.voided ? (
-                        <div className="flex items-center gap-1.5 text-sm font-bold text-zinc-300">
-                          <span>Refunded {formatCoinAmount(bid.amount, bid.coin)}</span>
-                        </div>
-                      ) : bid.won ? (
+                      bid.won ? (
                         <div className="flex items-center gap-1.5 text-sm font-bold text-[#FEC70A]">
                           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                           <span>
@@ -187,7 +210,7 @@ export default function My810sView({
                       <>
                         <div className="inline-flex items-center gap-1 text-xs text-zinc-400">
                           <Clock className="h-3 w-3" aria-hidden="true" />
-                          <span>Live · {currentMult > 0 ? `${currentMult.toFixed(2)}x` : 'awaiting other side'}</span>
+                          <span>Live · {currentMult.toFixed(2)}x</span>
                         </div>
                         <div className="text-sm font-bold text-[#FAF4EA]">
                           Est. {formatCoinAmount(estReturn, bid.coin)}

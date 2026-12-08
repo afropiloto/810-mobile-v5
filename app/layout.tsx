@@ -1,11 +1,9 @@
 import type {Metadata, Viewport} from 'next';
 import {Archivo, DM_Sans, JetBrains_Mono} from 'next/font/google';
 import './globals.css';
-import RegisterSW from '@/components/RegisterSW';
 
 const archivo = Archivo({
   subsets: ['latin'],
-  weight: ['600', '700', '800'],
   variable: '--font-display',
 });
 
@@ -22,20 +20,16 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const viewport: Viewport = {
+  themeColor: '#000000',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: 'cover',
-  themeColor: '#000000',
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://swipe.810.one'),
-  manifest: '/manifest.webmanifest',
-  title: '810 - Predict what goes viral',
+  title: '810 — Social Attention Markets',
   description:
-    'Social attention markets for the creator economy and AI.',
+    'Free-to-play mobile social attention markets with dynamic parimutuel binary predictions across trending culture, athletes, NIL, creators, events, and brands.',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
@@ -46,18 +40,16 @@ export const metadata: Metadata = {
     apple: '/apple-touch-icon.png',
   },
   openGraph: {
-    title: '810 - Predict what goes viral',
+    title: '810 — Social Attention Markets',
     description:
-      'Social attention markets for the creator economy and AI.',
+      'Free-to-play mobile social attention markets with dynamic parimutuel binary predictions across trending culture, athletes, NIL, creators, events, and brands.',
     type: 'website',
-    images: [{url: '/og.jpg', width: 1200, height: 630, alt: '810 — The market for internet culture'}],
   },
   twitter: {
     card: 'summary_large_image',
-    images: ['/og.jpg'],
-    title: '810 - Predict what goes viral',
+    title: '810 — Social Attention Markets',
     description:
-      'Social attention markets for the creator economy and AI.',
+      'Free-to-play mobile social attention markets with dynamic parimutuel binary predictions across trending culture, athletes, NIL, creators, events, and brands.',
   },
 };
 
@@ -65,6 +57,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${archivo.variable} ${dmSans.variable} ${jetbrainsMono.variable} dark`}
     >
       <body
@@ -72,7 +65,6 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
         className="bg-black text-[#FAF4EA] font-sans antialiased selection:bg-[#FEC70A] selection:text-black overflow-x-hidden"
       >
         {children}
-        <RegisterSW />
       </body>
     </html>
   );

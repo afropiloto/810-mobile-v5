@@ -1,10 +1,9 @@
 import crypto from 'node:crypto';
 import type {NextRequest} from 'next/server';
-import {isLiveStoreMode} from './live/config';
-import {liveOtpStore} from './server-store';
 
 declare global {
   var __810SessionSecret: string | undefined;
+  var __810AdminCredHash: string | undefined;
   var __810OtpStore:
     | Map<
         string,
@@ -16,7 +15,12 @@ declare global {
         }
       >
     | undefined;
+  var __810RateLimits:
+    | Map<string, {count: number; resetAt: number}>
+    | undefined;
 }
+
+export const ADMIN_SESSION_COOKIE_NAME = '810_admin_session';
 
 function getSessionSecret(): string {
   if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
@@ -29,9 +33,6 @@ function getSessionSecret(): string {
 }
 
 function getOtpStore() {
-  // Live demo: codes live in the shared database state so whichever server
-  // instance checks the code can see it.
-  if (isLiveStoreMode()) return liveOtpStore();
   if (!globalThis.__810OtpStore) {
     globalThis.__810OtpStore = new Map();
   }
@@ -113,6 +114,139 @@ export function isSameOriginPost(req: NextRequest): boolean {
   }
 }
 
+export function getClientIp(req: NextRequest): string {
+  const forwarded = req.headers.get('x-forwarded-for');
+  if (forwarded) {
+    return forwarded.split(',')[0].trim() || 'unknown';
+  }
+  return req.headers.get('x-real-ip') || 'unknown';
+}
+
+export function checkRateLimit(
+  key: string,
+  maxRequests: number,
+  windowMs: number
+): boolean {
+  if (!globalThis.__810RateLimits) {
+    globalThis.__810RateLimits = new Map();
+  }
+  const store = globalThis.__810RateLimits;
+  const now = Date.now();
+  const existing = store.get(key);
+  if (!existing || now > existing.resetAt) {
+    store.set(key, {count: 1, resetAt: now + windowMs});
+    return true;
+  }
+  if (existing.count >= maxRequests) {
+    return false;
+  }
+  existing.count += 1;
+  return true;
+}
+
+function timingSafeMatch(expected: string, provided: string | null): boolean {
+  if (!expected || !provided) return false;
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(provided, 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+export function hashAdminPasscode(passcode: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(passcode, salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+export function verifyAdminPasscodeHash(passcode: string, storedHash: string): boolean {
+  const parts = storedHash.split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  const [, salt, hexHash] = parts;
+  if (!salt || !hexHash) return false;
+  try {
+    const derived = crypto.scryptSync(passcode, salt, 64);
+    const stored = Buffer.from(hexHash, 'hex');
+    return derived.length === stored.length && crypto.timingSafeEqual(derived, stored);
+  } catch {
+    return false;
+  }
+}
+
+export function signAdminSessionCookie(): string {
+  const payload = Buffer.from(
+    JSON.stringify({role: 'admin', iat: Date.now()}),
+    'utf8'
+  ).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(`admin:${payload}`)
+    .digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+export function verifyAdminSessionCookie(rawCookie?: string | null): boolean {
+  if (!rawCookie) return false;
+  const dotIdx = rawCookie.indexOf('.');
+  if (dotIdx === -1) return false;
+  const payload = rawCookie.slice(0, dotIdx);
+  const providedSig = rawCookie.slice(dotIdx + 1);
+  if (!payload || !providedSig) return false;
+  const expectedSig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(`admin:${payload}`)
+    .digest('base64url');
+  const a = Buffer.from(providedSig, 'utf8');
+  const b = Buffer.from(expectedSig, 'utf8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      role?: string;
+      iat?: number;
+    };
+    if (parsed.role !== 'admin' || typeof parsed.iat !== 'number') return false;
+    // 12h admin session expiry
+    return Date.now() - parsed.iat < 12 * 60 * 60 * 1000;
+  } catch {
+    return false;
+  }
+}
+
+export function isAdminAuthorized(req: NextRequest): boolean {
+  const providedHeader = req.headers.get('x-admin-key');
+  const configuredKey = process.env.ADMIN_API_KEY?.trim();
+
+  if (configuredKey) {
+    if (timingSafeMatch(configuredKey, providedHeader)) return true;
+    const cookieVal = req.cookies.get(ADMIN_SESSION_COOKIE_NAME)?.value;
+    if (verifyAdminSessionCookie(cookieVal)) {
+      return req.method === 'GET' || isSameOriginPost(req);
+    }
+    return false;
+  }
+
+  const claimedHash = globalThis.__810AdminCredHash;
+  if (claimedHash && providedHeader && verifyAdminPasscodeHash(providedHeader, claimedHash)) {
+    return true;
+  }
+
+  const cookieVal = req.cookies.get(ADMIN_SESSION_COOKIE_NAME)?.value;
+  if (verifyAdminSessionCookie(cookieVal)) {
+    return req.method === 'GET' || isSameOriginPost(req);
+  }
+
+  return false;
+}
+
+export function isControllerAuthorized(req: NextRequest): boolean {
+  const secret = process.env.FEED_CONTROLLER_SECRET?.trim();
+  if (!secret) {
+    return isAdminAuthorized(req);
+  }
+  return (
+    timingSafeMatch(secret, req.headers.get('x-controller-secret')) ||
+    isAdminAuthorized(req)
+  );
+}
+
 function hashOtp(email: string, code: string): string {
   return crypto
     .createHmac('sha256', getSessionSecret())
@@ -153,7 +287,6 @@ export function verifyEmailOtpChallenge(
     return {ok: false, error: 'Verification code expired. Request a new code.'};
   }
   entry.attempts += 1;
-  store.set(normalized, entry); // persist the attempt count
   if (entry.attempts > 5) {
     store.delete(normalized);
     return {ok: false, error: 'Too many attempts. Request a new code.'};

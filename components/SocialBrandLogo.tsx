@@ -12,6 +12,7 @@ import {
   Music2,
   Podcast,
   Radio,
+  Shirt,
   ShoppingBag,
   Ticket,
   Tv,
@@ -58,6 +59,37 @@ export function HostSourceLogo({
     );
   }
 
+  if (source === 'Snapchat') {
+    return (
+      <span
+        title="Hosted on Snapchat"
+        aria-label="Hosted on Snapchat"
+        className={`${baseClass} bg-[#FFFC00] text-zinc-950`}
+      >
+        <Ghost className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (source === 'Substack') {
+    return (
+      <span
+        title="Hosted on Substack"
+        aria-label="Hosted on Substack"
+        className={`${baseClass} bg-[#FF6719] text-white`}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="h-3.5 w-3.5"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path d="M4 4h16v2.2H4V4zm0 4.2h16v2.2H4V8.2zm0 4.2h16V21l-8-4.5L4 21v-8.6z" />
+        </svg>
+      </span>
+    );
+  }
+
   if (source === 'Twitch Clip') {
     return (
       <span
@@ -90,6 +122,52 @@ export function HostSourceLogo({
         className={`${baseClass} bg-[#95BF47] text-zinc-950`}
       >
         <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (source === 'StockX') {
+    return (
+      <span
+        title="Tracked via StockX"
+        aria-label="Tracked via StockX"
+        className={`${baseClass} bg-[#006340] text-white`}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="h-3.5 w-3.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d="M5 5l14 14M19 5L5 19" />
+        </svg>
+      </span>
+    );
+  }
+
+  if (source === 'Fanatics') {
+    return (
+      <span
+        title="Tracked via Fanatics Drop"
+        aria-label="Tracked via Fanatics Drop"
+        className={`${baseClass} bg-[#E31837] text-white`}
+      >
+        <Shirt className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (source === 'Live Nation') {
+    return (
+      <span
+        title="Tracked via Live Nation Presale"
+        aria-label="Tracked via Live Nation Presale"
+        className={`${baseClass} bg-[#E21836] text-white`}
+      >
+        <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
       </span>
     );
   }

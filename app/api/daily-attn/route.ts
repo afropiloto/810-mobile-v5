@@ -1,20 +1,37 @@
-import {withLive} from '@/lib/live/route';
 import {NextRequest, NextResponse} from 'next/server';
-import {processDailyAttnAction} from '@/lib/server-store';
-import {getVerifiedPlayerId, isSameOriginPost} from '@/lib/session-auth';
+import {ensureStoreHydrated, processDailyAttnAction} from '@/lib/server-store';
+import {
+  checkRateLimit,
+  getVerifiedPlayerId,
+  isSameOriginPost,
+} from '@/lib/session-auth';
 
-async function POSTHandler(req: NextRequest) {
+export async function POST(req: NextRequest) {
   if (!isSameOriginPost(req)) {
     return NextResponse.json(
       {ok: false, error: 'Invalid request origin.'},
       {status: 403}
     );
   }
+  await ensureStoreHydrated();
+
+  const playerId = getVerifiedPlayerId(req);
+  if (!playerId) {
+    return NextResponse.json(
+      {ok: false, error: 'Sign in with a social account to claim free ATTN & XP.'},
+      {status: 401}
+    );
+  }
+
+  if (!checkRateLimit(`attn:${playerId}`, 10, 60_000)) {
+    return NextResponse.json(
+      {ok: false, error: 'Too many requests. Please wait a moment.'},
+      {status: 429}
+    );
+  }
+
   try {
     const body = await req.json();
-    const playerId =
-      getVerifiedPlayerId(req) ||
-      (typeof body.playerId === 'string' ? body.playerId : undefined);
     const type = body.type as 'daily' | 'refill';
     if (type !== 'daily' && type !== 'refill') {
       return NextResponse.json(
@@ -39,5 +56,3 @@ async function POSTHandler(req: NextRequest) {
     );
   }
 }
-
-export const POST = withLive(POSTHandler);

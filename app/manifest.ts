@@ -3,9 +3,10 @@ import type {MetadataRoute} from 'next';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: '810 — Culture Attention Markets',
+    name: '810 — Social Attention Markets',
     short_name: '810',
-    description: 'Swipe to bid on what’s trending in culture.',
+    description:
+      'Free-to-play mobile social attention markets with dynamic parimutuel binary predictions across trending culture, athletes, NIL, creators, events, and brands.',
     start_url: '/',
     scope: '/',
     display: 'standalone',

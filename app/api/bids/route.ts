@@ -1,26 +1,42 @@
-import {withLive} from '@/lib/live/route';
 import {NextRequest, NextResponse} from 'next/server';
 import type {BidSide, CoinType} from '@/lib/parimutuel';
-import {placeServerBid} from '@/lib/server-store';
-import {getVerifiedPlayerId, isSameOriginPost} from '@/lib/session-auth';
+import {ensureStoreHydrated, placeServerBid} from '@/lib/server-store';
+import {
+  checkRateLimit,
+  getVerifiedPlayerId,
+  isSameOriginPost,
+} from '@/lib/session-auth';
 
-async function POSTHandler(req: NextRequest) {
+export async function POST(req: NextRequest) {
   if (!isSameOriginPost(req)) {
     return NextResponse.json(
       {ok: false, error: 'Invalid request origin.'},
       {status: 403}
     );
   }
+  await ensureStoreHydrated();
+
+  const playerId = getVerifiedPlayerId(req);
+  if (!playerId) {
+    return NextResponse.json(
+      {ok: false, error: 'Sign in with a social account to lockIn.'},
+      {status: 401}
+    );
+  }
+
+  if (!checkRateLimit(`bid:${playerId}`, 30, 60_000)) {
+    return NextResponse.json(
+      {ok: false, error: 'Too many lockIns. Slow down a second.'},
+      {status: 429}
+    );
+  }
+
   try {
     const body = await req.json();
-    const playerId =
-      getVerifiedPlayerId(req) ||
-      (typeof body.playerId === 'string' ? body.playerId : undefined);
     const marketId = String(body.marketId || '');
     const side = body.side as BidSide;
     const coin: CoinType = 'CC';
     const amount = Number(body.amount);
-    const handle = String(body.handle || '@player.810');
 
     if (
       !marketId ||
@@ -39,7 +55,7 @@ async function POSTHandler(req: NextRequest) {
       side,
       amount,
       coin,
-      handle,
+      handle: '',
     });
     if (!result.ok) {
       return NextResponse.json(result, {status: 400});
@@ -52,5 +68,3 @@ async function POSTHandler(req: NextRequest) {
     );
   }
 }
-
-export const POST = withLive(POSTHandler);

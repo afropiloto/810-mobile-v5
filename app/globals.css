@@ -24,23 +24,3 @@
     scroll-behavior: auto !important;
   }
 }
-
-/* PWA: app-like feel on phones */
-html, body {
-  overscroll-behavior: none;
-  -webkit-tap-highlight-color: transparent;
-  -webkit-text-size-adjust: 100%;
-}
-body {
-  background: #09090b;
-  -webkit-touch-callout: none;
-}
-
-/* Bottom tab bar: sit close to the screen edge (only clear the home indicator),
-   so the feed gets more height. */
-:root {
-  --nav-pad: max(0px, calc(env(safe-area-inset-bottom) - 22px));
-  --nav-h: calc(46px + var(--nav-pad));
-  /* Icons sit lower inside the same bar: the bar (and the page) keep their size. */
-  --nav-icon-pad: max(2px, calc(env(safe-area-inset-bottom) - 26px));
-}

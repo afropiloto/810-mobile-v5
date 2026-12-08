@@ -1,6 +1,6 @@
 'use client';
 
-import {useState} from 'react';
+import {useState, useSyncExternalStore} from 'react';
 import {
   Check,
   Ghost,
@@ -24,6 +24,8 @@ interface ShareMarketModalProps {
   onShared?: (label: string) => void;
 }
 
+const emptySubscribe = () => () => {};
+
 export default function ShareMarketModal({
   market,
   activeCoin,
@@ -33,8 +35,11 @@ export default function ShareMarketModal({
 }: ShareMarketModalProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://810.app';
+  const origin = useSyncExternalStore(
+    emptySubscribe,
+    () => window.location.origin,
+    () => 'https://810.app'
+  );
 
   const marketId = market?.id ?? '';
   const shareUrl = `${origin}/?market=${encodeURIComponent(marketId)}`;
@@ -51,8 +56,11 @@ export default function ShareMarketModal({
     : '810 Social Attention Markets';
   const combinedCopy = `${shareText}\n${shareUrl}`;
 
-  const canNativeShare =
-    typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const canNativeShare = useSyncExternalStore(
+    emptySubscribe,
+    () => typeof navigator.share === 'function',
+    () => false
+  );
 
   const flashCopy = (id: string, text: string, feedback: string) => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {

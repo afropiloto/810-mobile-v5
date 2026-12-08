@@ -4,7 +4,6 @@ import {useState} from 'react';
 import {
   ArrowUpRight,
   CheckCircle2,
-  Gavel,
   LogIn,
   Sparkles,
   Users,
@@ -36,7 +35,6 @@ interface BidSlipPanelProps {
     amount: number,
     coin: CoinType
   ) => Promise<{ok: boolean; message: string}>;
-  onSettleMarket: (marketId: string, winningSide: BidSide) => Promise<void>;
   onOpenDailyAttn: () => void;
   compactHeader?: boolean;
 }
@@ -51,7 +49,6 @@ export default function BidSlipPanel({
   privySession,
   onOpenPrivyLogin,
   onPlaceBid,
-  onSettleMarket,
   onOpenDailyAttn,
   compactHeader = false,
 }: BidSlipPanelProps) {
@@ -69,8 +66,7 @@ export default function BidSlipPanel({
     pool.yes,
     pool.no,
     selectedSide,
-    parsedStake,
-    pool
+    parsedStake
   );
 
   const metricPct = Math.min(
@@ -82,6 +78,13 @@ export default function BidSlipPanel({
     e.preventDefault();
     if (!privySession) {
       onOpenPrivyLogin();
+      return;
+    }
+    if (market.status === 'AWAITING_RESOLVE') {
+      setFeedback({
+        type: 'error',
+        text: 'Market closed and awaiting outcome verification.',
+      });
       return;
     }
     if (market.status === 'SETTLED') {
@@ -145,7 +148,7 @@ export default function BidSlipPanel({
         </div>
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800/90">
           <div
-            style={{width: `${metricPct}%`}}
+            style={{width: `${metricPct.toFixed(2)}%`}}
             className="h-full bg-gradient-to-r from-[#004ABA] via-[#ED0A2C] to-[#FEC70A] transition-all duration-300"
           />
         </div>
@@ -168,19 +171,21 @@ export default function BidSlipPanel({
       <div className="flex items-center justify-between rounded-xl border border-[#FEC70A]/30 bg-[#FEC70A]/8 px-3.5 py-2.5 text-xs">
         <span className="inline-flex items-center gap-1.5 font-semibold text-[#FEC70A]">
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Free-to-Play ATTN</span>
+          <span>{privySession ? 'Free-to-Play ATTN' : 'View-Only Mode'}</span>
         </span>
         <div className="flex items-center gap-2.5">
           <span className="font-mono font-bold tabular-nums text-[#FAF4EA]">
-            {formatCoinAmount(attnBalance, 'CC')}
+            {privySession ? formatCoinAmount(attnBalance, 'CC') : '25,000 ATTN on Sign In'}
           </span>
-          <button
-            type="button"
-            onClick={onOpenDailyAttn}
-            className="text-xs font-semibold text-[#FEC70A] hover:underline whitespace-nowrap cursor-pointer"
-          >
-            Daily Drop
-          </button>
+          {privySession && (
+            <button
+              type="button"
+              onClick={onOpenDailyAttn}
+              className="text-xs font-semibold text-[#FEC70A] hover:underline whitespace-nowrap cursor-pointer"
+            >
+              Daily Drop
+            </button>
+          )}
         </div>
       </div>
 
@@ -320,7 +325,7 @@ export default function BidSlipPanel({
         ) : (
           <button
             type="submit"
-            disabled={market.status === 'SETTLED' || submitting}
+            disabled={market.status !== 'LIVE' || submitting}
             className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98] ${
               selectedSide === 'YES'
                 ? 'bg-[#FEC70A] text-black hover:bg-[#FFD646]'
@@ -330,48 +335,25 @@ export default function BidSlipPanel({
             <span>
               {market.status === 'SETTLED'
                 ? `Settled (${market.outcome})`
-                : submitting
-                  ? 'Locking in...'
-                  : `lockIn ${parsedStake.toLocaleString('en-US')} ATTN on ${getSideDisplayLabel(
-                      market,
-                      selectedSide
-                    )}`}
+                : market.status === 'AWAITING_RESOLVE'
+                  ? 'Closed · Awaiting Result'
+                  : submitting
+                    ? 'Locking in...'
+                    : `lockIn ${parsedStake.toLocaleString('en-US')} ATTN on ${getSideDisplayLabel(
+                        market,
+                        selectedSide
+                      )}`}
             </span>
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
       </form>
 
-      {/* Resolution Criteria + Instant Settlement Tester */}
-      <div className="border-t border-white/10 pt-3 space-y-2.5">
+      {/* Resolution Criteria */}
+      <div className="border-t border-white/10 pt-3">
         <p className="text-xs leading-relaxed text-zinc-400">
           {market.resolutionCriteria}
         </p>
-
-        {market.status === 'LIVE' && (
-          <div className="flex items-center justify-between gap-2 pt-1">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-400">
-              <Gavel className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Simulate close</span>
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => onSettleMarket(market.id, 'NO')}
-                className="min-h-[32px] rounded-lg border border-white/15 bg-[#100F12] px-2.5 text-[11px] font-bold text-[#FF4BA2] hover:bg-zinc-800 cursor-pointer"
-              >
-                Resolve NO
-              </button>
-              <button
-                type="button"
-                onClick={() => onSettleMarket(market.id, 'YES')}
-                className="min-h-[32px] rounded-lg border border-white/15 bg-[#100F12] px-2.5 text-[11px] font-bold text-[#FEC70A] hover:bg-zinc-800 cursor-pointer"
-              >
-                Resolve YES
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Live Crowd Tape */}

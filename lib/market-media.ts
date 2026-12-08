@@ -62,6 +62,9 @@ import higgsfieldCreatorCampaignImg from '@/src/assets/images/higgsfield_creator
 import joshuaFuryHypeImg from '@/src/assets/images/joshua_fury_exact_1796215048482.jpg';
 import paulCedricXmaseveImg from '@/src/assets/images/paul_cedric_xmaseve_exact_1796215050335.jpg';
 import misfitsBoxingDec18Img from '@/src/assets/images/misfits_boxing_dec18_1796176839396.jpg';
+import shopifyCreatorProductsImg from '@/src/assets/images/shopify_creator_products_1796708780070.jpg';
+import fanaticsMerchLockerImg from '@/src/assets/images/fanatics_merch_locker_1796708780665.jpg';
+import livenationStadiumPresaleImg from '@/src/assets/images/livenation_stadium_presale_1796708780301.jpg';
 
 export const MARKET_MEDIA: Record<string, StaticImageData> = {
   athlete_tunnel: athleteTunnelImg,
@@ -126,4 +129,7 @@ export const MARKET_MEDIA: Record<string, StaticImageData> = {
   joshua_fury_hype: joshuaFuryHypeImg,
   paul_cedric_xmaseve: paulCedricXmaseveImg,
   misfits_boxing_dec18: misfitsBoxingDec18Img,
+  shopify_creator_products: shopifyCreatorProductsImg,
+  fanatics_merch_locker: fanaticsMerchLockerImg,
+  livenation_stadium_presale: livenationStadiumPresaleImg,
 };
