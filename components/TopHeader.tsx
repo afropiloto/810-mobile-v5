@@ -28,7 +28,7 @@ export default function TopHeader({
   onOpenPrivyLogin,
 }: TopHeaderProps) {
   return (
-    <header className="sticky top-0 z-30 bg-black/95 backdrop-blur-md">
+    <header className="sticky top-0 z-30 bg-black/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
       {/* Desktop 3-Zone Top Bar Contract */}
       <div className="mx-auto hidden h-16 max-w-[1440px] items-center justify-between gap-8 px-6 lg:flex">
         {/* Zone 1: Single-element Brand Wordmark */}
