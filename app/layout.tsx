@@ -27,6 +27,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://swipe.810.one'),
+  alternates: {canonical: '/'},
+  robots: {index: true, follow: true},
   title: '810 — Social Attention Markets',
   description:
     'Predict what goes viral next — free-to-play social calls across sports, creators, culture, tech, and brand drops.',
