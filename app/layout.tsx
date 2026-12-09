@@ -27,6 +27,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://swipe.810.one'),
+  alternates: {canonical: '/'},
+  robots: {index: true, follow: true},
   title: '810 — Social Attention Markets',
   description:
     'Free-to-play mobile social attention markets with dynamic parimutuel binary predictions across trending culture, athletes, NIL, creators, events, and brands.',
