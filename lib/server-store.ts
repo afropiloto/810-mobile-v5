@@ -295,15 +295,34 @@ function reconcileMarketsWithInitial(
       };
     }
 
+    const shouldReviveExpiredSeed =
+      init.status === 'LIVE' &&
+      existing.status === 'AWAITING_RESOLVE' &&
+      !existing.outcome &&
+      !existing.lastVerifiedAt &&
+      !existing.resolutionMode &&
+      existing.closesInSeconds <= 0;
+
+    const existingYes = existing.pools?.CC?.yes ?? init.pools.CC.yes;
+    const existingNo = existing.pools?.CC?.no ?? init.pools.CC.no;
+    const existingTotal = existingYes + existingNo;
+    const initTotal = init.pools.CC.yes + init.pools.CC.no;
+    const shouldRecalibrateLegacyPool =
+      existingTotal > 300_000 && initTotal < 200_000;
+
     return {
       ...init,
-      closesInSeconds: existing.closesInSeconds,
-      status: existing.status,
+      closesInSeconds: shouldReviveExpiredSeed
+        ? init.closesInSeconds
+        : existing.closesInSeconds,
+      status: shouldReviveExpiredSeed ? 'LIVE' : existing.status,
       outcome: existing.outcome,
       resolutionMode: existing.resolutionMode,
       verifiedApiSource: existing.verifiedApiSource,
       lastVerifiedAt: existing.lastVerifiedAt,
-      currentMetricValue: existing.currentMetricValue,
+      currentMetricValue: shouldReviveExpiredSeed
+        ? Math.min(existing.currentMetricValue, Math.max(init.currentMetricValue, existing.currentMetricValue))
+        : existing.currentMetricValue,
       likesCount: existing.likesCount,
       sharesCount:
         typeof existing.sharesCount === 'number'
@@ -316,15 +335,22 @@ function reconcileMarketsWithInitial(
             ? existing.currentMetricValue
             : Math.max(2500, Math.round(existing.likesCount * 9.5)),
       pools: {
-        CC: {...(existing.pools?.CC ?? init.pools.CC)},
+        CC: shouldRecalibrateLegacyPool
+          ? {...init.pools.CC}
+          : {...(existing.pools?.CC ?? init.pools.CC)},
       },
       creatorPool: {
         ...init.creatorPool,
         ...existing.creatorPool,
-        ccAmount: existing.creatorPool?.ccAmount ?? init.creatorPool.ccAmount,
+        ccAmount: shouldRecalibrateLegacyPool
+          ? init.creatorPool.ccAmount
+          : (existing.creatorPool?.ccAmount ?? init.creatorPool.ccAmount),
       },
       recentActivity: [...existing.recentActivity],
-      comments: [...existing.comments],
+      comments: [
+        ...existing.comments.filter((c) => c.id.startsWith('cmt-')),
+        ...init.comments,
+      ],
     };
   });
 
@@ -333,11 +359,11 @@ function reconcileMarketsWithInitial(
     .map((m) => ({
       ...m,
       pools: {
-        CC: {...(m.pools?.CC ?? {yes: 500000, no: 500000})},
+        CC: {...(m.pools?.CC ?? {yes: 15000, no: 15000})},
       },
       creatorPool: {
         ...m.creatorPool,
-        ccAmount: m.creatorPool?.ccAmount ?? 50000,
+        ccAmount: m.creatorPool?.ccAmount ?? 1500,
       },
     }));
 
@@ -409,30 +435,6 @@ function refreshPlayerDailyStatus(player: PlayerRecord): PlayerRecord {
     player.account.dailyClaimed = claimedToday;
   }
   return player;
-}
-
-function getOrCreatePlayer(
-  store: ServerStoreState,
-  playerId?: string
-): PlayerRecord {
-  const key = playerId && playerId.trim() ? playerId.trim() : 'guest';
-  if (!store.players[key]) {
-    if (key === 'guest') {
-      store.players[key] = createGuestPlayer();
-    } else {
-      store.players[key] = {
-        playerId: key,
-        session: null,
-        account: {
-          ccBalance: 25000,
-          dailyClaimed: false,
-          xp: 100,
-        },
-        bids: [],
-      };
-    }
-  }
-  return refreshPlayerDailyStatus(store.players[key]);
 }
 
 function sanitizeRestoredPlayers(
@@ -514,7 +516,19 @@ function getStore(): ServerStoreState {
           if (!remote || !globalThis.__810ServerStore) return;
           const st = globalThis.__810ServerStore;
           if (remote.markets.length > 0) {
+            const remoteStatusById = new Map(
+              remote.markets.map((m) => [m.id, m.status])
+            );
             st.markets = reconcileMarketsWithInitial(remote.markets);
+            for (const m of st.markets) {
+              const prevStatus = remoteStatusById.get(m.id);
+              if (
+                m.status === 'LIVE' &&
+                (!prevStatus || prevStatus !== 'LIVE')
+              ) {
+                void syncMarketToSupabase(m);
+              }
+            }
           }
           if (Object.keys(remote.players).length > 0) {
             st.players = sanitizeRestoredPlayers({
@@ -657,7 +671,7 @@ function getStore(): ServerStoreState {
           remainingLive[Math.floor(Math.random() * remainingLive.length)];
         const side: BidSide = Math.random() > 0.45 ? 'YES' : 'NO';
         const coin: CoinType = 'CC';
-        const amount = [2500, 5000, 10000, 25000][Math.floor(Math.random() * 4)];
+        const amount = [500, 1000, 2500, 5000][Math.floor(Math.random() * 4)];
         const handle =
           SIMULATED_CROWD_HANDLES[
             Math.floor(Math.random() * SIMULATED_CROWD_HANDLES.length)
@@ -1634,12 +1648,8 @@ export function verifyAdminPasscode(passcode: string): boolean {
   return false;
 }
 
-export function getPlatformAdminSettings(): PlatformAdminSettings {
-  return getStore().settings;
-}
-
 export function adminManageMarkets(params: {
-  action: 'create' | 'update_metric' | 'list_audit' | 'update_settings';
+  action: 'create' | 'update_metric' | 'list_audit' | 'update_settings' | 'revive_expired';
   market?: AttentionMarket;
   marketId?: string;
   currentMetricValue?: number;
@@ -1650,6 +1660,42 @@ export function adminManageMarkets(params: {
   demoTelemetryEnabled?: boolean;
 }) {
   const store = getStore();
+  if (params.action === 'revive_expired') {
+    const initById = new Map(INITIAL_MARKETS.map((m) => [m.id, m]));
+    let revivedCount = 0;
+    for (const m of store.markets) {
+      if (m.status !== 'LIVE' || m.closesInSeconds <= 60) {
+        const seed = initById.get(m.id);
+        m.status = 'LIVE';
+        delete m.outcome;
+        m.closesInSeconds =
+          typeof params.closesInSeconds === 'number' && params.closesInSeconds >= 300
+            ? Math.round(params.closesInSeconds)
+            : seed?.closesInSeconds ?? 21600;
+        if (seed && m.currentMetricValue >= m.targetMetricValue) {
+          m.currentMetricValue = seed.currentMetricValue;
+        }
+        revivedCount += 1;
+        broadcast({type: 'market_update', market: m});
+        void syncMarketToSupabase(m);
+      }
+    }
+    store.auditLog.unshift({
+      id: `aud-${Date.now()}`,
+      action: 'ADMIN_REVIVE_MARKETS',
+      targetId: 'all-expired',
+      actor: 'admin',
+      timestamp: new Date().toISOString(),
+      details: `Reopened ${revivedCount} awaiting/settled market(s) back to LIVE.`,
+    });
+    persistToDisk(store);
+    return {
+      ok: true as const,
+      revivedCount,
+      markets: store.markets,
+    };
+  }
+
   if (params.action === 'update_settings') {
     if (
       params.defaultResolutionMode === 'MANUAL' ||

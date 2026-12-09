@@ -55,7 +55,7 @@ export default function MarketsDirectoryView({
   });
 
   return (
-    <section className="mx-auto w-full max-w-6xl px-4 py-6 pb-24 lg:pb-12">
+    <section className="mx-auto w-full max-w-6xl px-4 py-6 pb-24 md:pb-12">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/10 pb-5">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#F7DBB0]">

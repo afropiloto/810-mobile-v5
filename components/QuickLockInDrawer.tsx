@@ -107,7 +107,7 @@ export default function QuickLockInDrawer({
           exit={{opacity: 0}}
           transition={{duration: 0.14}}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-[2px] lg:hidden"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-[2px]"
         >
           <motion.div
             initial={{y: '100%'}}
@@ -156,7 +156,7 @@ export default function QuickLockInDrawer({
 
               <div className="flex items-center gap-1.5">
                 <span className="rounded-lg border border-[#FEC70A]/35 bg-[#FEC70A]/10 px-2 py-1 font-mono text-[10px] font-bold text-[#FEC70A]">
-                  FREE PLAY · ATTN
+                  FREE TO PLAY
                 </span>
 
                 <button
@@ -198,7 +198,7 @@ export default function QuickLockInDrawer({
 
                 <div className="text-right font-mono text-xs tabular-nums shrink-0">
                   <div className="text-zinc-400">
-                    Bal {formatCoinAmount(attnBalance, 'CC')}
+                    Balance {formatCoinAmount(attnBalance, 'CC')}
                   </div>
                   <div className="font-bold text-[#FEC70A]">
                     Est. {formatCoinAmount(quote.projectedPayout, 'CC')}

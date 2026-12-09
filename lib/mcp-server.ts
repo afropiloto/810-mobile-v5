@@ -102,7 +102,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         category: {
           type: 'string',
           description:
-            'Optional category: All, Viral Rivals, Trending Culture, Off The Clock, Wellness, Flag Football, Athletes, NIL, Creators, Events, Brands.',
+            "Optional category: All, Women's Basketball, Athletes, NIL, Wellness, Tech, Brands, Viral Rivals, Trending Culture, Off The Clock, Flag Football, Creators, Events.",
         },
         socialSource: {
           type: 'string',

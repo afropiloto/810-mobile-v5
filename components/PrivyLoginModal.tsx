@@ -141,7 +141,7 @@ export default function PrivyLoginModal({
         onClose();
       } else if (event.data.type === 'OAUTH_AUTH_ERROR') {
         setSubmitting(false);
-        setErrorText(event.data.error || 'OAuth authentication failed.');
+        setErrorText(event.data.error || "Sign-in didn't go through. Try again.");
       }
     };
     window.addEventListener('message', onMessage);
@@ -241,7 +241,7 @@ export default function PrivyLoginModal({
       );
       if (!popup) {
         setSubmitting(false);
-        setErrorText('Please allow popups for 810 to complete OAuth sign in.');
+        setErrorText('Please allow popups for 810 to finish signing in.');
       }
       return;
     }
@@ -345,8 +345,8 @@ export default function PrivyLoginModal({
               </h2>
               <p className="mt-0.5 text-xs text-zinc-400">
                 {session
-                  ? 'Verified social session · Synced ATTN, XP & rankings'
-                  : 'Sign in with Social OAuth or Email Code to lockIn, comment & earn XP'}
+                  ? 'Signed in · Synced ATTN, XP & rankings'
+                  : 'Sign in with social or email to make calls, chat, and earn XP'}
               </p>
             </div>
             <button
@@ -475,7 +475,7 @@ export default function PrivyLoginModal({
                   }`}
                 >
                   <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Social OAuth</span>
+                  <span>Social</span>
                 </button>
                 <button
                   type="button"
@@ -553,7 +553,7 @@ export default function PrivyLoginModal({
                       Code sent to <strong className="text-[#FAF4EA]">{email}</strong>
                       {previewOtpHint && (
                         <div className="mt-1 font-mono font-bold text-[#FEC70A]">
-                          Beta preview code: {previewOtpHint}
+                          Test code: {previewOtpHint}
                         </div>
                       )}
                     </div>
@@ -616,11 +616,7 @@ export default function PrivyLoginModal({
                   )}
                   {SOCIAL_PROVIDERS.map((item) => {
                     const cfg = oauthConfigs[item.provider];
-                    const badgeText = cfg?.configured
-                      ? cfg.mode === 'supabase'
-                        ? 'Supabase OAuth'
-                        : 'OAuth Live'
-                      : 'Instant Connect';
+                    const badgeText = cfg?.configured ? 'Ready' : 'Continue';
                     return (
                       <button
                         key={item.provider}
@@ -651,7 +647,7 @@ export default function PrivyLoginModal({
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3.5 text-[11px] text-zinc-500">
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5 text-[#FEC70A]" aria-hidden="true" />
-              <span>Signed session · Zero buy-in</span>
+              <span>Free to play · Zero buy-in</span>
             </span>
             <div className="flex items-center gap-3">
               <Link

@@ -9,16 +9,18 @@ export type MarketSort = 'hot' | 'ending' | 'pool' | 'progress';
 
 export const MARKET_CATEGORIES: MarketCategory[] = [
   'All',
+  "Women's Basketball",
+  'Athletes',
+  'NIL',
+  'Wellness',
+  'Tech',
+  'Brands',
   'Viral Rivals',
   'Trending Culture',
   'Off The Clock',
-  'Wellness',
   'Flag Football',
-  'Athletes',
-  'NIL',
   'Creators',
   'Events',
-  'Brands',
 ];
 
 export const MARKET_SORT_OPTIONS: SelectOption<MarketSort>[] = [

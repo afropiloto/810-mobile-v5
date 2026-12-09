@@ -1,13 +1,7 @@
 'use client';
 
 import {useState} from 'react';
-import {
-  ArrowUpRight,
-  CheckCircle2,
-  LogIn,
-  Sparkles,
-  Users,
-} from 'lucide-react';
+import {ArrowUpRight, CheckCircle2, LogIn, Sparkles} from 'lucide-react';
 import type {
   AttentionMarket,
   BidSide,
@@ -17,10 +11,8 @@ import type {
 import {
   calculateParimutuelQuote,
   formatCoinAmount,
-  formatMetricProgress,
   getSideDisplayLabel,
 } from '@/lib/parimutuel';
-import {HostSourceLogo} from './SocialBrandLogo';
 
 interface BidSlipPanelProps {
   market: AttentionMarket;
@@ -36,7 +28,6 @@ interface BidSlipPanelProps {
     coin: CoinType
   ) => Promise<{ok: boolean; message: string}>;
   onOpenDailyAttn: () => void;
-  compactHeader?: boolean;
 }
 
 const PRESET_STAKES = [500, 2500, 5000, 10000];
@@ -50,7 +41,6 @@ export default function BidSlipPanel({
   onOpenPrivyLogin,
   onPlaceBid,
   onOpenDailyAttn,
-  compactHeader = false,
 }: BidSlipPanelProps) {
   const [stakeInput, setStakeInput] = useState<string>('5000');
   const [submitting, setSubmitting] = useState(false);
@@ -67,11 +57,6 @@ export default function BidSlipPanel({
     pool.no,
     selectedSide,
     parsedStake
-  );
-
-  const metricPct = Math.min(
-    100,
-    Math.max(0, (market.currentMetricValue / market.targetMetricValue) * 100)
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -113,88 +98,13 @@ export default function BidSlipPanel({
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      {!compactHeader && (
-        <div className="border-b border-white/10 pb-3">
-          <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
-            <span>810 Social Forecast Slip</span>
-            <span className="font-mono tabular-nums text-zinc-300">
-              {market.handle}
-            </span>
-          </div>
-          <h3 className="mt-1.5 font-display text-base font-bold leading-snug text-zinc-50 [text-wrap:balance]">
-            {market.question}
-          </h3>
-        </div>
-      )}
-
-      {/* Market Status Bar (Sentiment % + Attention Metric Progress) */}
-      <div className="rounded-xl border border-white/10 bg-[#100F12] p-3 space-y-2">
-        <div className="flex items-center justify-between text-xs font-mono tabular-nums">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-[#FAF4EA]">
-            <HostSourceLogo source={market.socialSource} />
-            <span>
-              {formatMetricProgress(
-                market.currentMetricValue,
-                market.targetMetricValue,
-                market.metricLabel,
-                market.metricPrefix
-              )}
-            </span>
-          </span>
-          <span className="font-bold text-[#FEC70A]">
-            {metricPct.toFixed(0)}%
-          </span>
-        </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800/90">
-          <div
-            style={{width: `${metricPct.toFixed(2)}%`}}
-            className="h-full bg-gradient-to-r from-[#004ABA] via-[#ED0A2C] to-[#FEC70A] transition-all duration-300"
-          />
-        </div>
-        <div className="flex items-center justify-between text-[11px] font-mono tabular-nums pt-0.5">
-          <span className="font-bold text-[#FF4BA2]">
-            {market.rivalsMatchup?.leftLabel ?? 'NO'}{' '}
-            {quote.currentNoPct.toFixed(0)}%
-          </span>
-          <span className="text-zinc-400">
-            {market.rivalsMatchup ? 'Rivals Split' : 'Sentiment'}
-          </span>
-          <span className="font-bold text-[#FEC70A]">
-            {market.rivalsMatchup?.rightLabel ?? 'YES'}{' '}
-            {quote.currentYesPct.toFixed(0)}%
-          </span>
-        </div>
-      </div>
-
-      {/* Unified Free-to-Play ATTN Balance Bar */}
-      <div className="flex items-center justify-between rounded-xl border border-[#FEC70A]/30 bg-[#FEC70A]/8 px-3.5 py-2.5 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-[#FEC70A]">
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{privySession ? 'Free-to-Play ATTN' : 'View-Only Mode'}</span>
-        </span>
-        <div className="flex items-center gap-2.5">
-          <span className="font-mono font-bold tabular-nums text-[#FAF4EA]">
-            {privySession ? formatCoinAmount(attnBalance, 'CC') : '25,000 ATTN on Sign In'}
-          </span>
-          {privySession && (
-            <button
-              type="button"
-              onClick={onOpenDailyAttn}
-              className="text-xs font-semibold text-[#FEC70A] hover:underline whitespace-nowrap cursor-pointer"
-            >
-              Daily Drop
-            </button>
-          )}
-        </div>
-      </div>
-
+    <div className="flex flex-col gap-2">
       {/* Binary Side Picker */}
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={() => onChangeSide('NO')}
-          className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+          className={`flex min-h-[38px] items-center justify-between gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
             selectedSide === 'NO'
               ? 'border-[#FF3D96] bg-[#FF3D96]/15 text-[#FF4BA2]'
               : 'border-white/10 bg-[#100F12] text-zinc-300 hover:border-white/25'
@@ -211,7 +121,7 @@ export default function BidSlipPanel({
         <button
           type="button"
           onClick={() => onChangeSide('YES')}
-          className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+          className={`flex min-h-[38px] items-center justify-between gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
             selectedSide === 'YES'
               ? 'border-[#FEC70A] bg-[#FEC70A]/15 text-[#FEC70A]'
               : 'border-white/10 bg-[#100F12] text-zinc-300 hover:border-white/25'
@@ -226,15 +136,35 @@ export default function BidSlipPanel({
         </button>
       </div>
 
-      {/* Stake Input & Quick Presets */}
-      <form onSubmit={handleSubmit} noValidate className="space-y-3">
+      {/* Amount & Quick Presets */}
+      <form onSubmit={handleSubmit} noValidate className="space-y-2">
         <div>
-          <label
-            htmlFor={`stake-input-${market.id}`}
-            className="block text-xs font-medium text-zinc-400 mb-1.5"
-          >
-            lockIn stake (ATTN · Zero buy-in)
-          </label>
+          <div className="flex items-center justify-between gap-2 text-[11px] mb-1">
+            <label
+              htmlFor={`stake-input-${market.id}`}
+              className="font-medium text-zinc-400"
+            >
+              Amount
+            </label>
+            <div className="flex items-center gap-2 font-mono tabular-nums">
+              <span className="inline-flex items-center gap-1 text-[#FEC70A]">
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                {privySession
+                  ? formatCoinAmount(attnBalance, 'CC')
+                  : '25K ATTN free'}
+              </span>
+              {privySession && (
+                <button
+                  type="button"
+                  onClick={onOpenDailyAttn}
+                  className="font-sans font-semibold text-[#F7DBB0] hover:underline cursor-pointer"
+                >
+                  Daily
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="relative">
             <input
               id={`stake-input-${market.id}`}
@@ -247,14 +177,14 @@ export default function BidSlipPanel({
                 setStakeInput(e.target.value);
                 setFeedback(null);
               }}
-              className="w-full min-h-[46px] rounded-xl border border-white/15 bg-[#100F12] px-3.5 pr-16 font-mono text-base font-bold tabular-nums text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
+              className="w-full min-h-[40px] rounded-xl border border-white/15 bg-[#100F12] px-3 pr-14 font-mono text-sm font-bold tabular-nums text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
             />
-            <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-[#FEC70A]">
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] font-bold text-[#FEC70A]">
               ATTN
             </span>
           </div>
 
-          <div className="mt-2 grid grid-cols-4 gap-1.5">
+          <div className="mt-1.5 grid grid-cols-4 gap-1.5">
             {PRESET_STAKES.map((preset) => (
               <button
                 key={preset}
@@ -263,7 +193,7 @@ export default function BidSlipPanel({
                   setStakeInput(String(preset));
                   setFeedback(null);
                 }}
-                className={`min-h-[36px] rounded-lg border text-xs font-mono font-semibold tabular-nums cursor-pointer transition-colors ${
+                className={`min-h-[30px] rounded-lg border text-xs font-mono font-semibold tabular-nums cursor-pointer transition-colors ${
                   parsedStake === preset
                     ? 'border-[#FEC70A]/65 bg-[#FEC70A]/15 text-[#FEC70A]'
                     : 'border-white/10 bg-[#100F12] text-zinc-300 hover:border-white/25 hover:text-white'
@@ -275,40 +205,52 @@ export default function BidSlipPanel({
           </div>
         </div>
 
-        {/* Dynamic Parimutuel Quote */}
-        <div className="space-y-2 rounded-xl border border-white/10 bg-[#100F12] p-3.5 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-zinc-400">Total active pool</span>
-            <span className="font-mono font-semibold tabular-nums text-[#FAF4EA]">
-              {formatCoinAmount(quote.postTotalPool, 'CC')}
-            </span>
+        {/* Streamlined Call Quote (Post-play Sentiment + Odds + Est. Payout) */}
+        <div className="rounded-xl border border-white/10 bg-[#100F12] px-3 py-2 space-y-1.5 text-[11px]">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-zinc-400">Odds</span>
+              <span className="font-mono font-bold tabular-nums text-[#FEC70A]">
+                {quote.projectedMult.toFixed(2)}x
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-zinc-400">Est. payout</span>
+              <span className="font-mono font-bold tabular-nums text-[#F7DBB0]">
+                {formatCoinAmount(quote.projectedPayout, 'CC')}
+              </span>
+            </div>
           </div>
 
-          <div className="flex items-center justify-between">
-            <span className="text-zinc-400">Projected multiplier</span>
-            <span className="font-mono font-bold tabular-nums text-[#FEC70A]">
-              {quote.projectedMult.toFixed(2)}x
-            </span>
-          </div>
-
-          <div className="border-t border-white/10 pt-2 flex items-center justify-between">
-            <span className="font-medium text-zinc-300">Est. payout</span>
-            <span className="font-mono text-sm font-bold tabular-nums text-[#F7DBB0]">
-              {formatCoinAmount(quote.projectedPayout, 'CC')}
-            </span>
+          <div className="flex items-center justify-between gap-2 border-t border-white/5 pt-1 text-[10px] font-mono tabular-nums">
+            <span className="text-zinc-400 font-sans">After play</span>
+            <div className="flex items-center gap-2">
+              <span className="text-[#FF4BA2]">
+                {market.rivalsMatchup?.leftLabel ?? 'NO'}{' '}
+                {quote.postNoPct.toFixed(1)}%
+              </span>
+              <span className="text-zinc-600">·</span>
+              <span className="text-[#FEC70A]">
+                {market.rivalsMatchup?.rightLabel ?? 'YES'}{' '}
+                {quote.postYesPct.toFixed(1)}%
+              </span>
+            </div>
           </div>
         </div>
 
         {feedback && (
           <div
             role="status"
-            className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium ${
+            className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
               feedback.type === 'success'
                 ? 'border-[#FEC70A]/40 bg-[#FEC70A]/10 text-[#FEC70A]'
                 : 'border-[#ED0A2C]/45 bg-[#ED0A2C]/10 text-[#FF5E73]'
             }`}
           >
-            <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <CheckCircle2
+              className="h-3.5 w-3.5 shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
             <span>{feedback.text}</span>
           </div>
         )}
@@ -317,7 +259,7 @@ export default function BidSlipPanel({
           <button
             type="button"
             onClick={onOpenPrivyLogin}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#FEC70A] px-4 py-3 text-sm font-bold text-black hover:bg-[#FFD646] active:scale-[0.98] transition-all cursor-pointer"
+            className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-[#FEC70A] px-4 py-2 text-sm font-bold text-black hover:bg-[#FFD646] active:scale-[0.98] transition-all cursor-pointer"
           >
             <LogIn className="h-4 w-4" aria-hidden="true" />
             <span>Sign in to lockIn</span>
@@ -326,7 +268,7 @@ export default function BidSlipPanel({
           <button
             type="submit"
             disabled={market.status !== 'LIVE' || submitting}
-            className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98] ${
+            className={`flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98] ${
               selectedSide === 'YES'
                 ? 'bg-[#FEC70A] text-black hover:bg-[#FFD646]'
                 : 'bg-[#FF3D96] text-black hover:bg-[#FF63AB]'
@@ -349,55 +291,10 @@ export default function BidSlipPanel({
         )}
       </form>
 
-      {/* Resolution Criteria */}
-      <div className="border-t border-white/10 pt-3">
-        <p className="text-xs leading-relaxed text-zinc-400">
-          {market.resolutionCriteria}
-        </p>
-      </div>
-
-      {/* Live Crowd Tape */}
-      <div className="border-t border-white/10 pt-3">
-        <div className="flex items-center justify-between text-xs font-medium text-zinc-400 mb-2">
-          <span className="inline-flex items-center gap-1.5">
-            <Users className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Recent pool flow</span>
-          </span>
-          <span className="font-mono tabular-nums">
-            {market.recentActivity.length} lockIns
-          </span>
-        </div>
-
-        <div className="divide-y divide-white/5">
-          {market.recentActivity.slice(0, 4).map((item) => (
-            <div
-              key={item.id}
-              className="flex items-center justify-between py-2 text-xs"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="font-medium text-zinc-200 truncate">
-                  {item.handle}
-                </span>
-                <span className="text-zinc-500">{item.timeAgo}</span>
-              </div>
-              <div className="flex items-center gap-2 font-mono tabular-nums shrink-0">
-                <span
-                  className={
-                    item.side === 'YES'
-                      ? 'font-bold text-[#FEC70A]'
-                      : 'font-bold text-[#FF4BA2]'
-                  }
-                >
-                  {item.side}
-                </span>
-                <span className="text-zinc-300">
-                  {formatCoinAmount(item.amount, item.coin)}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      {/* Settlement Rule */}
+      <p className="border-t border-white/10 pt-2 text-[11px] leading-snug text-zinc-400 line-clamp-2">
+        {market.resolutionCriteria}
+      </p>
     </div>
   );
 }

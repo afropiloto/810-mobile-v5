@@ -509,7 +509,7 @@ async function fetchJsonWithTimeout(
   }
 }
 
-export async function fetchRealProviderMetrics(
+async function fetchRealProviderMetrics(
   market: AttentionMarket
 ): Promise<{
   verified: boolean;

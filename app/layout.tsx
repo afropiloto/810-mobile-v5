@@ -29,7 +29,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: '810 — Social Attention Markets',
   description:
-    'Free-to-play mobile social attention markets with dynamic parimutuel binary predictions across trending culture, athletes, NIL, creators, events, and brands.',
+    'Predict what goes viral next — free-to-play social calls across sports, creators, culture, tech, and brand drops.',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
@@ -42,14 +42,14 @@ export const metadata: Metadata = {
   openGraph: {
     title: '810 — Social Attention Markets',
     description:
-      'Free-to-play mobile social attention markets with dynamic parimutuel binary predictions across trending culture, athletes, NIL, creators, events, and brands.',
+      'Predict what goes viral next — free-to-play social calls across sports, creators, culture, tech, and brand drops.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
     title: '810 — Social Attention Markets',
     description:
-      'Free-to-play mobile social attention markets with dynamic parimutuel binary predictions across trending culture, athletes, NIL, creators, events, and brands.',
+      'Predict what goes viral next — free-to-play social calls across sports, creators, culture, tech, and brand drops.',
   },
 };
 

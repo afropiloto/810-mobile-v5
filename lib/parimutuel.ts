@@ -13,16 +13,18 @@ export type SocialProvider =
 
 export type MarketCategory =
   | 'All'
+  | "Women's Basketball"
+  | 'Athletes'
+  | 'NIL'
+  | 'Wellness'
+  | 'Tech'
+  | 'Brands'
   | 'Viral Rivals'
   | 'Trending Culture'
   | 'Off The Clock'
-  | 'Wellness'
   | 'Flag Football'
-  | 'Athletes'
-  | 'NIL'
   | 'Creators'
-  | 'Events'
-  | 'Brands';
+  | 'Events';
 
 export type MarketStatus = 'LIVE' | 'AWAITING_RESOLVE' | 'SETTLED';
 
@@ -132,6 +134,7 @@ export interface AttentionMarket {
   externalMediaUrl?: string;
   sourcePostUrl?: string;
   videoUrl?: string;
+  mediaLayout?: 'portrait' | 'landscape';
   fallbackGradient: string;
   pools: {
     CC: PoolPair;
@@ -352,11 +355,6 @@ export function calculateParimutuelQuote(
     projectedPayout,
     poolSharePct,
   };
-}
-
-export function getCoinTicker(_coin?: CoinType): 'ATTN' {
-  void _coin;
-  return 'ATTN';
 }
 
 export function formatCoinAmount(amount: number, _coin?: CoinType): string {

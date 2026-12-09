@@ -48,7 +48,7 @@ export function signPlayerId(playerId: string): string {
   return `${payload}.${sig}`;
 }
 
-export function verifySignedPlayerCookie(
+function verifySignedPlayerCookie(
   rawCookie?: string | null
 ): string | undefined {
   if (!rawCookie) return undefined;
@@ -84,7 +84,7 @@ export function getVerifiedPlayerId(req: NextRequest): string | undefined {
   return verifySignedPlayerCookie(cookieVal);
 }
 
-export function isRequestSecure(req: NextRequest): boolean {
+function isRequestSecure(req: NextRequest): boolean {
   const proto = req.headers.get('x-forwarded-proto') || req.nextUrl.protocol;
   return proto.includes('https');
 }
@@ -183,7 +183,7 @@ export function signAdminSessionCookie(): string {
   return `${payload}.${sig}`;
 }
 
-export function verifyAdminSessionCookie(rawCookie?: string | null): boolean {
+function verifyAdminSessionCookie(rawCookie?: string | null): boolean {
   if (!rawCookie) return false;
   const dotIdx = rawCookie.indexOf('.');
   if (dotIdx === -1) return false;

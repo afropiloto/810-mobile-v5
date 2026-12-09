@@ -31,7 +31,7 @@ function getOAuthStateSecret(): string {
   return globalThis.__810SessionSecret;
 }
 
-export function signOAuthState(payload: OAuthStatePayload): string {
+function signOAuthState(payload: OAuthStatePayload): string {
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString(
     'base64url'
   );
@@ -82,7 +82,7 @@ const SUPABASE_PROVIDER_MAP: Partial<Record<OAuthSocialProvider, string>> = {
   Apple: 'apple',
 };
 
-export function hasDirectProviderOAuthCreds(
+function hasDirectProviderOAuthCreds(
   provider: OAuthSocialProvider
 ): boolean {
   switch (provider) {

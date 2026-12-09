@@ -64,13 +64,13 @@ function buildAdminMarketPayload(
   const yesPool = Math.max(
     1000,
     Math.round(
-      Number(rawPools?.CC?.yes ?? raw.initialPoolYes) || 500_000
+      Number(rawPools?.CC?.yes ?? raw.initialPoolYes) || 15_000
     )
   );
   const noPool = Math.max(
     1000,
     Math.round(
-      Number(rawPools?.CC?.no ?? raw.initialPoolNo) || 500_000
+      Number(rawPools?.CC?.no ?? raw.initialPoolNo) || 15_000
     )
   );
 
@@ -133,6 +133,9 @@ function buildAdminMarketPayload(
     mediaKey: String(raw.mediaKey || '').trim() || 'viral_bodega_shoot',
     ...(safeExtMedia ? {externalMediaUrl: safeExtMedia} : {}),
     ...(safeVideoUrl ? {videoUrl: safeVideoUrl} : {}),
+    ...(raw.mediaLayout === 'landscape' || raw.mediaLayout === 'portrait'
+      ? {mediaLayout: raw.mediaLayout as 'portrait' | 'landscape'}
+      : {}),
     fallbackGradient:
       String(raw.fallbackGradient || '').trim() ||
       'from-zinc-900 via-black to-black',
@@ -252,6 +255,21 @@ export async function POST(req: NextRequest) {
             : undefined,
       });
       return NextResponse.json(res);
+    }
+
+    if (body.action === 'revive_expired') {
+      const res = adminManageMarkets({
+        action: 'revive_expired',
+        closesInSeconds:
+          typeof body.closesInSeconds === 'number'
+            ? body.closesInSeconds
+            : undefined,
+      });
+      const audit = adminManageMarkets({action: 'list_audit'});
+      return NextResponse.json({
+        ...audit,
+        revivedCount: res.revivedCount,
+      });
     }
 
     if (body.action === 'sync_apis') {

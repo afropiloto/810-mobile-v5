@@ -2,6 +2,9 @@
   "name": "ai-studio-applet",
   "version": "0.1.0",
   "private": true,
+  "bin": {
+    "attn": "./cli/attn.mjs"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",

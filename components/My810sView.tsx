@@ -37,16 +37,15 @@ export default function My810sView({
 
   if (!isSignedIn) {
     return (
-      <section className="mx-auto w-full max-w-4xl px-4 py-10 pb-24 lg:pb-12">
+      <section className="mx-auto w-full max-w-4xl px-4 py-10 pb-24 md:pb-12">
         <div className="rounded-3xl border border-[#F7DBB0]/15 bg-[#100F12] p-8 text-center">
           <Trophy className="mx-auto h-10 w-10 text-[#FEC70A]" aria-hidden="true" />
           <h1 className="mt-4 font-display text-2xl font-extrabold text-[#F7DBB0]">
             My 810s
           </h1>
           <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
-            You&apos;re in View-Only mode. Sign in with a social account to
-            claim 25,000 free ATTN, lockIn on live markets, and earn XP on the
-            Leaderboard.
+            Sign in with social or email to grab 25,000 free ATTN, make your
+            calls, and climb the Leaderboard.
           </p>
           <button
             type="button"
@@ -62,15 +61,14 @@ export default function My810sView({
   }
 
   return (
-    <section className="mx-auto w-full max-w-4xl px-4 py-6 pb-24 lg:pb-12">
+    <section className="mx-auto w-full max-w-4xl px-4 py-6 pb-24 md:pb-12">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/10 pb-5">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#F7DBB0]">
             My 810s
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
-            Live lockIns, settled wins, and closed calls across your attention
-            markets.
+            All your open calls, wins, and past picks in one place.
           </p>
         </div>
 

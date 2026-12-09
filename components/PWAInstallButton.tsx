@@ -21,7 +21,7 @@ function getIsIOSSnapshot() {
   return /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase());
 }
 
-export function usePWAInstall() {
+function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [installedViaEvent, setInstalledViaEvent] = useState(false);

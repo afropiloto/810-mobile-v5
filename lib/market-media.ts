@@ -2,15 +2,11 @@ import type {StaticImageData} from 'next/image';
 
 import athleteTunnelImg from '@/src/assets/images/athlete_tunnel_fit_1794939753355.jpg';
 import nilSneakerImg from '@/src/assets/images/nil_sneaker_unbox_1794939753798.jpg';
-import creatorDinerImg from '@/src/assets/images/creator_night_diner_1794939753846.jpg';
 import festivalStageImg from '@/src/assets/images/festival_stage_lights_1794939755449.jpg';
-import sohoPopupImg from '@/src/assets/images/soho_popup_line_1794939755470.jpg';
-import esportsWalkoutImg from '@/src/assets/images/esports_lan_walkout_1794939755949.jpg';
 import gtaViceImg from '@/src/assets/images/gta_vice_sunset_1794940736033.jpg';
 import mrbeastVaultImg from '@/src/assets/images/mrbeast_vault_host_1795083890629.jpg';
 import boxingWalkoutImg from '@/src/assets/images/jake_paul_walkout_1795083891233.jpg';
 import mmaLockerImg from '@/src/assets/images/cedric_doumbe_locker_1795083890942.jpg';
-import poppiBloomImg from '@/src/assets/images/poppi_bloom_aesthetic_1794940738832.jpg';
 import nudeProjectImg from '@/src/assets/images/nude_project_studio_1794940739818.jpg';
 import flagFootballImg from '@/src/assets/images/flag_football_lights_1794941422837.jpg';
 import wellnessPlungeImg from '@/src/assets/images/wellness_cold_plunge_1794941423299.jpg';
@@ -29,7 +25,6 @@ import rivalCreatorDuelImg from '@/src/assets/images/bulin47_kevinwai_exact_1795
 import rivalRonaldoMessiImg from '@/src/assets/images/rival_ronaldo_messi_1795083432028.jpg';
 import gta6WastedParodyImg from '@/src/assets/images/gta6_wasted_parody_1795083413027.jpg';
 import arenaTicketSelloutImg from '@/src/assets/images/arena_ticket_sellout_1795083412998.jpg';
-import offcourtBasketballPadelImg from '@/src/assets/images/offcourt_basketball_padel_1795083412751.jpg';
 import redbullDanceBattleImg from '@/src/assets/images/redbull_dance_frame1_1795086932602.jpg';
 import redbullAlpineCarImg from '@/src/assets/images/redbull_alpine_stunt_1795083413429.jpg';
 import carabaoWembleyCelebrationImg from '@/src/assets/images/carabao_wembley_celebration_1795083413147.jpg';
@@ -65,19 +60,21 @@ import misfitsBoxingDec18Img from '@/src/assets/images/misfits_boxing_dec18_1796
 import shopifyCreatorProductsImg from '@/src/assets/images/shopify_creator_products_1796708780070.jpg';
 import fanaticsMerchLockerImg from '@/src/assets/images/fanatics_merch_locker_1796708780665.jpg';
 import livenationStadiumPresaleImg from '@/src/assets/images/livenation_stadium_presale_1796708780301.jpg';
+import womensBasketballTunnelImg from '@/src/assets/images/womens_basketball_tunnel_1796805263930.jpg';
+import femaleWellnessStudioImg from '@/src/assets/images/female_wellness_studio_1796805263453.jpg';
+import courtsideVenturesVcImg from '@/src/assets/images/courtside_ventures_vc_1796805265202.jpg';
+import onSneakersRunnerImg from '@/src/assets/images/on_sneakers_runner_1796805265595.jpg';
+import nikeViralDropImg from '@/src/assets/images/nike_viral_drop_1796805265999.jpg';
+import viralTechLaunchImg from '@/src/assets/images/viral_tech_launch_1796805265802.jpg';
 
 export const MARKET_MEDIA: Record<string, StaticImageData> = {
   athlete_tunnel: athleteTunnelImg,
   nil_sneaker: nilSneakerImg,
-  creator_diner: creatorDinerImg,
   festival_stage: festivalStageImg,
-  soho_popup: sohoPopupImg,
-  esports_lan: esportsWalkoutImg,
   gta_vice: gtaViceImg,
   mrbeast_vault: mrbeastVaultImg,
   boxing_walkout: boxingWalkoutImg,
   mma_locker: mmaLockerImg,
-  poppi_bloom: poppiBloomImg,
   nude_project: nudeProjectImg,
   flag_football: flagFootballImg,
   wellness_plunge: wellnessPlungeImg,
@@ -96,7 +93,6 @@ export const MARKET_MEDIA: Record<string, StaticImageData> = {
   rival_ronaldo_messi: rivalRonaldoMessiImg,
   gta6_wasted_parody: gta6WastedParodyImg,
   arena_ticket_sellout: arenaTicketSelloutImg,
-  offcourt_basketball_padel: offcourtBasketballPadelImg,
   redbull_alpine_stunt: redbullAlpineCarImg,
   redbull_dance_battle: redbullDanceBattleImg,
   carabao_wembley_celebration: carabaoWembleyCelebrationImg,
@@ -132,4 +128,10 @@ export const MARKET_MEDIA: Record<string, StaticImageData> = {
   shopify_creator_products: shopifyCreatorProductsImg,
   fanatics_merch_locker: fanaticsMerchLockerImg,
   livenation_stadium_presale: livenationStadiumPresaleImg,
+  womens_basketball_tunnel: womensBasketballTunnelImg,
+  female_wellness_studio: femaleWellnessStudioImg,
+  courtside_ventures_vc: courtsideVenturesVcImg,
+  on_sneakers_runner: onSneakersRunnerImg,
+  nike_viral_drop: nikeViralDropImg,
+  viral_tech_launch: viralTechLaunchImg,
 };

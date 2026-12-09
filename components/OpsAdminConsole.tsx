@@ -8,6 +8,7 @@ import {
   History,
   Lock,
   LogOut,
+  PlayCircle,
   PlusCircle,
   Radio,
   RefreshCw,
@@ -180,7 +181,6 @@ export default function OpsAdminConsole() {
 
   const [handle, setHandle] = useState('@');
   const [creatorName, setCreatorName] = useState('');
-  const [creatorRole, setCreatorRole] = useState('');
   const [socialSource, setSocialSource] =
     useState<AttentionMarket['socialSource']>('YouTube Shorts');
   const [category, setCategory] =
@@ -387,6 +387,32 @@ export default function OpsAdminConsole() {
     }
   };
 
+  const handleReviveExpired = async () => {
+    setSyncingApis(true);
+    try {
+      const res = await fetch('/api/admin/markets', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action: 'revive_expired'}),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        if (Array.isArray(data.markets)) setMarkets(data.markets);
+        if (data.engagementSummary) setSummary(data.engagementSummary);
+        showNotice(
+          'ok',
+          `Reopened ${data.revivedCount ?? 0} awaiting/settled market(s) back to LIVE.`
+        );
+      } else {
+        showNotice('err', data.error || 'Could not revive markets.');
+      }
+    } catch {
+      showNotice('err', 'Network error reviving markets.');
+    } finally {
+      setSyncingApis(false);
+    }
+  };
+
   const handlePatchMarket = async (
     marketId: string,
     patch: {
@@ -501,7 +527,7 @@ export default function OpsAdminConsole() {
           market: {
             handle: handle.trim(),
             creatorName: creatorName.trim() || handle.trim().replace(/^@/, ''),
-            creatorRole: creatorRole.trim() || `${category} · Featured`,
+            creatorRole: `${category} · Featured`,
             socialSource,
             category,
             ...(sourcePostUrl.trim() ? {sourcePostUrl: sourcePostUrl.trim()} : {}),
@@ -819,6 +845,16 @@ export default function OpsAdminConsole() {
             >
               <Activity className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Demo Ticks: {settings.demoTelemetryEnabled ? 'On' : 'Off'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleReviveExpired()}
+              disabled={syncingApis}
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-950/35 px-3 text-xs font-semibold text-emerald-200 hover:bg-emerald-900/45 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Revive Expired</span>
             </button>
 
             <button

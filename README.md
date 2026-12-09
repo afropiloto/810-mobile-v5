@@ -57,6 +57,15 @@ Or in `.mcp.json` / Cursor MCP config:
 - `campaign_intelligence_brief`
 - `creator_brand_spotlight`
 
+### Terminal CLI & Agent Skill (`attn` · `cli/SKILL.md`)
+For coding agents (Claude Code, Cursor, Codex, Gemini CLI) and automation scripts, run the zero-dependency CLI directly against your REST + SSE endpoints:
+```bash
+ATTN_BASE_URL="https://<your-domain>" node cli/attn.mjs pulse --sort clicks --json
+ATTN_BASE_URL="https://<your-domain>" node cli/attn.mjs divergences --json
+ATTN_BASE_URL="https://<your-domain>" node cli/attn.mjs watch --limit 3 --json
+```
+See [`cli/SKILL.md`](./cli/SKILL.md) for the full agent skill specification.
+
 ---
 
 ## 2. REST & Admin Developer Endpoints

@@ -7,6 +7,7 @@ import type {StravaCourseTelemetry} from '@/lib/parimutuel';
 interface StravaCourseHudProps {
   telemetry: StravaCourseTelemetry;
   isActive: boolean;
+  className?: string;
 }
 
 function interpolateRoutePoint(
@@ -58,6 +59,7 @@ function interpolateRoutePoint(
 export default function StravaCourseHud({
   telemetry,
   isActive,
+  className = 'mt-2',
 }: StravaCourseHudProps) {
   const [expanded, setExpanded] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -208,7 +210,7 @@ export default function StravaCourseHud({
       aria-label="Strava course mini-map and event status"
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
-      className="mt-2 rounded-xl border border-[#FC4C02]/35 bg-zinc-950/75 backdrop-blur-md px-2.5 py-2"
+      className={`${className} rounded-xl border border-[#FC4C02]/35 bg-zinc-950/75 backdrop-blur-md px-2.5 py-2`}
     >
       <div className="flex items-center justify-between gap-2 text-[10px] font-mono tracking-wide text-zinc-300">
         <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[#FC4C02]">

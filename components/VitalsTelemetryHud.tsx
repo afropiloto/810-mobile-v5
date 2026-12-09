@@ -1,5 +1,6 @@
 'use client';
 
+import {useEffect, useState} from 'react';
 import {Activity} from 'lucide-react';
 import type {
   AttentionMetricLabel,
@@ -10,7 +11,10 @@ interface VitalsTelemetryHudProps {
   vitals: BiometricVitalsTelemetry;
   metricLabel: AttentionMetricLabel;
   currentMetricValue: number;
-  vitalTick: number;
+  vitalTick?: number;
+  isActive?: boolean;
+  isLive?: boolean;
+  className?: string;
 }
 
 export default function VitalsTelemetryHud({
@@ -18,19 +22,41 @@ export default function VitalsTelemetryHud({
   metricLabel,
   currentMetricValue,
   vitalTick,
+  isActive = true,
+  isLive = true,
+  className = 'mt-2',
 }: VitalsTelemetryHudProps) {
-  const bpmJitter = vitalTick === 1 ? 1 : vitalTick === 3 ? -1 : 0;
+  const [internalTick, setInternalTick] = useState(0);
+
+  useEffect(() => {
+    if (typeof vitalTick === 'number') return;
+    if (!isActive || !isLive) return;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return;
+
+    const timer = setInterval(() => {
+      setInternalTick((t) => (t + 1) % 4);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [vitalTick, isActive, isLive]);
+
+  const effectiveTick = typeof vitalTick === 'number' ? vitalTick : internalTick;
+  const bpmJitter = effectiveTick === 1 ? 1 : effectiveTick === 3 ? -1 : 0;
 
   return (
     <div
       aria-label="Live athlete biometric vitals"
-      className="mt-2 rounded-xl border border-[#00F0B5]/25 bg-zinc-950/65 backdrop-blur-md px-2.5 py-2"
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      className={`${className} rounded-xl border border-[#00F0B5]/25 bg-zinc-950/75 backdrop-blur-md px-2.5 py-2`}
     >
       <div className="flex items-center justify-between gap-2 text-[10px] font-mono tracking-wide text-zinc-300">
         <span className="inline-flex items-center gap-1.5 font-semibold text-[#00F0B5]">
           <Activity
             className={`h-3 w-3 transition-transform duration-300 ${
-              vitalTick % 2 === 1 ? 'scale-110' : 'scale-100'
+              effectiveTick % 2 === 1 ? 'scale-110' : 'scale-100'
             }`}
             aria-hidden="true"
           />
@@ -74,7 +100,7 @@ export default function VitalsTelemetryHud({
                 {(metricLabel === 'BPM'
                   ? Math.round(currentMetricValue)
                   : vitals.rivalComparison.rightBpm) +
-                  (vitalTick === 2 ? 1 : 0)}{' '}
+                  (effectiveTick === 2 ? 1 : 0)}{' '}
                 BPM
               </span>
             </div>

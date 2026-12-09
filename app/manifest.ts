@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: '810 — Social Attention Markets',
     short_name: '810',
     description:
-      'Free-to-play mobile social attention markets with dynamic parimutuel binary predictions across trending culture, athletes, NIL, creators, events, and brands.',
+      'Predict what goes viral next — free-to-play social calls across sports, creators, culture, tech, and brand drops.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
