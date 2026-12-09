@@ -39,7 +39,7 @@ export default function TopHeader({
       className={
         isMobileFullBleedFeed
           ? 'fixed inset-x-0 top-0 z-30 bg-gradient-to-b from-black/85 via-black/40 to-transparent pt-[env(safe-area-inset-top)] sm:relative sm:shrink-0 sm:bg-black/95 sm:backdrop-blur-md sm:pt-0'
-          : 'sticky top-0 z-30 bg-black/95 backdrop-blur-md'
+          : 'sticky top-0 z-30 bg-black/95 pt-[env(safe-area-inset-top)] backdrop-blur-md'
       }
     >
       {/* Wide / Whop / Desktop 3-Zone Top Bar (md: 768px+) */}
