@@ -47,9 +47,22 @@ export const metadata: Metadata = {
     description:
       'Predict what goes viral next — free-to-play social calls across sports, creators, culture, tech, and brand drops.',
     type: 'website',
+    url: 'https://swipe.810.one',
+    siteName: '810',
+    locale: 'en_US',
+    images: [
+      {
+        url: '/og.jpg',
+        width: 1200,
+        height: 630,
+        type: 'image/jpeg',
+        alt: '810 — The market for internet culture',
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',
+    images: [{url: '/og.jpg', alt: '810 — The market for internet culture'}],
     title: '810 — Social Attention Markets',
     description:
       'Predict what goes viral next — free-to-play social calls across sports, creators, culture, tech, and brand drops.',
