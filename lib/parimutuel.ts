@@ -53,7 +53,9 @@ export type AttentionMetricLabel =
   | 'BPM'
   | 'Strain'
   | 'Recovery %'
-  | 'HRV ms';
+  | 'HRV ms'
+  | 'Creators'
+  | 'Deals';
 
 export interface CrowdActivityItem {
   id: string;

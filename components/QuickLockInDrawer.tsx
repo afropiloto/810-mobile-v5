@@ -23,6 +23,7 @@ interface QuickLockInDrawerProps {
   onChangeSide: (side: BidSide) => void;
   attnBalance: number;
   privySession: PrivySession | null;
+  hasPlayedMarket?: boolean;
   onOpenPrivyLogin: () => void;
   onPlaceBid: (
     marketId: string,
@@ -43,18 +44,36 @@ export default function QuickLockInDrawer({
   onChangeSide,
   attnBalance,
   privySession,
+  hasPlayedMarket = false,
   onOpenPrivyLogin,
   onPlaceBid,
   onOpenDailyAttn,
 }: QuickLockInDrawerProps) {
   const [stakeInput, setStakeInput] = useState<string>('5000');
+  const [hasEditedStake, setHasEditedStake] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
 
   if (!market) return null;
 
-  const parsedStake = Math.max(0, Math.round(Number(stakeInput) || 0));
+  const roundedBalance = Math.max(0, Math.floor(attnBalance));
+  const rawStake = Math.max(0, Math.round(Number(stakeInput) || 0));
+  const autoAdjustedStake =
+    privySession && !hasEditedStake && roundedBalance > 0 && rawStake > roundedBalance
+      ? roundedBalance >= 2500
+        ? 2500
+        : roundedBalance >= 500
+          ? 500
+          : roundedBalance
+      : rawStake;
+  const parsedStake = autoAdjustedStake;
+  const displayStakeValue =
+    privySession && !hasEditedStake && roundedBalance > 0 && rawStake > roundedBalance
+      ? String(autoAdjustedStake)
+      : stakeInput;
+
   const pool = market.pools.CC;
+  const isSentimentVisible = hasPlayedMarket || market.status !== 'LIVE';
   const quote = calculateParimutuelQuote(
     pool.yes,
     pool.no,
@@ -81,8 +100,12 @@ export default function QuickLockInDrawer({
       setErrorText('Enter an amount above zero.');
       return;
     }
-    if (parsedStake > attnBalance) {
-      setErrorText('Not enough ATTN.');
+    if (parsedStake > roundedBalance) {
+      setErrorText(
+        roundedBalance > 0
+          ? `${parsedStake.toLocaleString('en-US')} exceeds your ${roundedBalance.toLocaleString('en-US')} ATTN balance.`
+          : 'Balance is 0 ATTN. Claim your free daily ATTN drop.'
+      );
       return;
     }
 
@@ -137,8 +160,8 @@ export default function QuickLockInDrawer({
                       : 'text-zinc-400 hover:text-zinc-100'
                   }`}
                 >
-                  {market.rivalsMatchup?.leftLabel ?? 'NO'}{' '}
-                  {quote.currentNoMult.toFixed(2)}x
+                  {market.rivalsMatchup?.leftLabel ?? 'NO'}
+                  {isSentimentVisible ? ` ${quote.currentNoMult.toFixed(2)}x` : ''}
                 </button>
                 <button
                   type="button"
@@ -149,8 +172,8 @@ export default function QuickLockInDrawer({
                       : 'text-zinc-400 hover:text-zinc-100'
                   }`}
                 >
-                  {market.rivalsMatchup?.rightLabel ?? 'YES'}{' '}
-                  {quote.currentYesMult.toFixed(2)}x
+                  {market.rivalsMatchup?.rightLabel ?? 'YES'}
+                  {isSentimentVisible ? ` ${quote.currentYesMult.toFixed(2)}x` : ''}
                 </button>
               </div>
 
@@ -183,8 +206,9 @@ export default function QuickLockInDrawer({
                     inputMode="numeric"
                     min="1"
                     step="1"
-                    value={stakeInput}
+                    value={displayStakeValue}
                     onChange={(e) => {
+                      setHasEditedStake(true);
                       setStakeInput(e.target.value);
                       setErrorText(null);
                     }}
@@ -198,20 +222,28 @@ export default function QuickLockInDrawer({
 
                 <div className="text-right font-mono text-xs tabular-nums shrink-0">
                   <div className="text-zinc-400">
-                    Balance {formatCoinAmount(attnBalance, 'CC')}
+                    Balance {formatCoinAmount(roundedBalance, 'CC')}
                   </div>
-                  <div className="font-bold text-[#FEC70A]">
-                    Est. {formatCoinAmount(quote.projectedPayout, 'CC')}
-                  </div>
+                  {isSentimentVisible ? (
+                    <div className="font-bold text-[#FEC70A]">
+                      {quote.projectedMult.toFixed(2)}x ·{' '}
+                      {formatCoinAmount(quote.projectedPayout, 'CC')}
+                    </div>
+                  ) : (
+                    <div className="font-bold text-[#F7DBB0]">
+                      Pool {formatCoinAmount(quote.currentTotalPool, 'CC')}
+                    </div>
+                  )}
                 </div>
               </div>
 
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-5 gap-1.5">
                 {QUICK_AMOUNTS.map((preset) => (
                   <button
                     key={preset}
                     type="button"
                     onClick={() => {
+                      setHasEditedStake(true);
                       setStakeInput(String(preset));
                       setErrorText(null);
                     }}
@@ -224,21 +256,72 @@ export default function QuickLockInDrawer({
                     {preset >= 1000 ? `${preset / 1000}K` : preset}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  disabled={!privySession || roundedBalance <= 0}
+                  onClick={() => {
+                    setHasEditedStake(true);
+                    setStakeInput(String(roundedBalance));
+                    setErrorText(null);
+                  }}
+                  className={`min-h-[36px] rounded-lg border text-xs font-mono font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                    privySession && roundedBalance > 0 && parsedStake === roundedBalance
+                      ? 'border-[#FEC70A]/65 bg-[#FEC70A]/15 text-[#FEC70A]'
+                      : 'border-white/10 bg-[#100F12] text-zinc-300 hover:border-white/25'
+                  }`}
+                >
+                  Max
+                </button>
               </div>
 
+              {isSentimentVisible ? (
+                <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#100F12] px-3 py-1.5 text-[11px] font-mono tabular-nums">
+                  <span className="font-sans text-zinc-400">After play</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[#FF4BA2]">
+                      {market.rivalsMatchup?.leftLabel ?? 'NO'}{' '}
+                      {quote.postNoPct.toFixed(1)}%
+                    </span>
+                    <span className="text-zinc-600">·</span>
+                    <span className="text-[#FEC70A]">
+                      {market.rivalsMatchup?.rightLabel ?? 'YES'}{' '}
+                      {quote.postYesPct.toFixed(1)}%
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#100F12] px-3 py-1.5 text-[11px] text-zinc-400">
+                  <span>Blind Call · Crowd split &amp; odds reveal after lockIn</span>
+                </div>
+              )}
+
               {errorText && (
-                <div className="flex items-center justify-between text-xs font-medium text-[#FF5E73]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[#FF5E73]">
                   <span>{errorText}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenDailyAttn();
-                    }}
-                    className="font-bold text-[#FEC70A] underline cursor-pointer"
-                  >
-                    Claim Daily ATTN
-                  </button>
+                  {privySession && parsedStake > roundedBalance && roundedBalance > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHasEditedStake(true);
+                        setStakeInput(String(roundedBalance));
+                        setErrorText(null);
+                      }}
+                      className="font-bold text-[#FEC70A] underline cursor-pointer shrink-0"
+                    >
+                      Use {roundedBalance.toLocaleString('en-US')} ATTN
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenDailyAttn();
+                      }}
+                      className="font-bold text-[#FEC70A] underline cursor-pointer shrink-0"
+                    >
+                      Claim Daily ATTN
+                    </button>
+                  )}
                 </div>
               )}
 

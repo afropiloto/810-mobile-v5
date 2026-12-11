@@ -308,7 +308,9 @@ function reconcileMarketsWithInitial(
     const existingTotal = existingYes + existingNo;
     const initTotal = init.pools.CC.yes + init.pools.CC.no;
     const shouldRecalibrateLegacyPool =
-      existingTotal > 300_000 && initTotal < 200_000;
+      (existingTotal > 300_000 || existingTotal < 34_000) &&
+      initTotal >= 34_000 &&
+      initTotal <= 250_000;
 
     return {
       ...init,
@@ -359,11 +361,11 @@ function reconcileMarketsWithInitial(
     .map((m) => ({
       ...m,
       pools: {
-        CC: {...(m.pools?.CC ?? {yes: 15000, no: 15000})},
+        CC: {...(m.pools?.CC ?? {yes: 25000, no: 25000})},
       },
       creatorPool: {
         ...m.creatorPool,
-        ccAmount: m.creatorPool?.ccAmount ?? 1500,
+        ccAmount: m.creatorPool?.ccAmount ?? 2500,
       },
     }));
 

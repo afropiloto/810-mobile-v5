@@ -64,13 +64,13 @@ function buildAdminMarketPayload(
   const yesPool = Math.max(
     1000,
     Math.round(
-      Number(rawPools?.CC?.yes ?? raw.initialPoolYes) || 15_000
+      Number(rawPools?.CC?.yes ?? raw.initialPoolYes) || 25_000
     )
   );
   const noPool = Math.max(
     1000,
     Math.round(
-      Number(rawPools?.CC?.no ?? raw.initialPoolNo) || 15_000
+      Number(rawPools?.CC?.no ?? raw.initialPoolNo) || 25_000
     )
   );
 

@@ -326,10 +326,10 @@ export async function POST(req: NextRequest) {
       videoUrl,
       fallbackGradient: 'from-purple-950 via-zinc-900 to-black',
       pools: {
-        CC: {yes: 15000, no: 15000},
+        CC: {yes: 25000, no: 25000},
       },
       creatorPool: {
-        ccAmount: 1500,
+        ccAmount: 2500,
         claimStatus: 'UNCLAIMED',
         claimToken: `claim-${slug}`,
         notified: false,

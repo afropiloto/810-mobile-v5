@@ -17,11 +17,7 @@ export default function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile navigation"
-      className={`${
-        activeView === 'feed'
-          ? 'fixed bottom-0 left-0 right-0 bg-gradient-to-t from-black/95 via-black/80 to-transparent pt-2 sm:static sm:shrink-0 sm:border-t sm:border-white/10 sm:bg-black/95 sm:pt-0 sm:backdrop-blur-md'
-          : 'fixed bottom-0 left-0 right-0 border-t border-white/10 bg-black/95 backdrop-blur-md'
-      } z-40 grid min-h-[50px] grid-cols-4 items-center pb-[max(0.25rem,env(safe-area-inset-bottom))] md:hidden`}
+      className="fixed bottom-0 left-0 right-0 z-40 grid min-h-[52px] grid-cols-4 items-center border-t border-white/10 bg-black/95 backdrop-blur-md pb-[max(0.25rem,env(safe-area-inset-bottom))] md:hidden"
     >
       <button
         type="button"

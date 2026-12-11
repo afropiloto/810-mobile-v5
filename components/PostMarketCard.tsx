@@ -38,6 +38,7 @@ interface PostMarketCardProps {
   isActive: boolean;
   shouldPrioritize?: boolean;
   hideCardTelemetryOnStage?: boolean;
+  hasPlayedMarket?: boolean;
   isLiked: boolean;
   isFollowing: boolean;
   isCommentsOpen: boolean;
@@ -76,6 +77,7 @@ export default function PostMarketCard({
   isActive,
   shouldPrioritize = false,
   hideCardTelemetryOnStage = false,
+  hasPlayedMarket = false,
   isLiked,
   isFollowing,
   isCommentsOpen,
@@ -106,6 +108,7 @@ export default function PostMarketCard({
 
   const effectiveMuted = isVideoMuted || audioNeedsGesture;
   const pool = market.pools[activeCoin];
+  const isSentimentVisible = hasPlayedMarket || market.status !== 'LIVE';
   const quote = calculateParimutuelQuote(pool.yes, pool.no, 'YES', 0);
   const mediaSrc = MARKET_MEDIA[market.mediaKey];
   const activeMediaKey =
@@ -204,7 +207,7 @@ export default function PostMarketCard({
   );
 
   const renderMetricHeader = () => (
-    <div className="rounded-xl border border-[#F7DBB0]/15 bg-black/75 backdrop-blur-md px-2.5 py-2">
+    <div className="rounded-xl bg-black/45 md:border md:border-[#F7DBB0]/15 md:bg-black/75 backdrop-blur-sm md:backdrop-blur-md px-2.5 py-1.5 md:py-2">
       <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
         <div className="flex min-w-0 items-center gap-1.5 font-semibold text-[#FAF4EA]">
           <HostSourceLogo source={market.socialSource} />
@@ -238,7 +241,7 @@ export default function PostMarketCard({
         </div>
       </div>
 
-      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800/90">
+      <div className="mt-1 md:mt-1.5 h-1 md:h-1.5 w-full overflow-hidden rounded-full bg-zinc-800/80">
         <div
           style={{width: `${metricPct.toFixed(2)}%`}}
           className="h-full bg-gradient-to-r from-[#004ABA] via-[#ED0A2C] to-[#FEC70A] transition-all duration-300"
@@ -289,9 +292,9 @@ export default function PostMarketCard({
         }}
         onPointerDown={(e) => e.stopPropagation()}
         aria-label={`Open ${market.handle} on ${market.socialSource}`}
-        className="group inline-flex items-center gap-2 rounded-full py-0.5 text-left transition-opacity hover:opacity-90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FEC70A]"
+        className="group inline-flex items-center gap-1.5 md:gap-2 rounded-full py-0.5 text-left transition-opacity hover:opacity-90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FEC70A]"
       >
-        <span className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#F7DBB0]/55 bg-zinc-900">
+        <span className="relative flex h-6 w-6 md:h-7 md:w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#F7DBB0]/45 bg-zinc-900">
           {market.externalMediaUrl && !imgFailed ? (
             // eslint-disable-next-line @next/next/no-img-element -- dynamic runtime-imported media URL
             <img
@@ -317,7 +320,7 @@ export default function PostMarketCard({
         <span className="inline-flex items-center gap-1 font-semibold text-[#FAF4EA] group-hover:underline">
           <span>{market.handle}</span>
           <ExternalLink
-            className="h-3 w-3 text-zinc-400 group-hover:text-[#FEC70A]"
+            className="hidden md:inline-block h-3 w-3 text-zinc-400 group-hover:text-[#FEC70A]"
             aria-hidden="true"
           />
         </span>
@@ -336,9 +339,9 @@ export default function PostMarketCard({
             : `Follow ${market.handle}`
         }
         aria-pressed={isFollowing}
-        className={`inline-flex min-h-[26px] items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold leading-none transition-colors active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FEC70A] ${
+        className={`inline-flex min-h-[24px] md:min-h-[26px] items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold leading-none transition-colors active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FEC70A] ${
           isFollowing
-            ? 'border border-[#F7DBB0]/25 bg-black/85 text-zinc-200 hover:bg-zinc-900'
+            ? 'border border-[#F7DBB0]/25 bg-black/80 text-zinc-200 hover:bg-zinc-900'
             : 'bg-[#F7DBB0] text-black hover:bg-[#FFE6BF]'
         }`}
       >
@@ -354,45 +357,54 @@ export default function PostMarketCard({
 
   const renderSentimentAndCtas = (hideCtaRowOnDesktop = false) => (
     <>
-      <div className="space-y-1">
-        <div className="flex items-center justify-between text-xs font-mono tabular-nums">
-          <span className="font-bold text-[#FF4BA2] truncate max-w-[36%]">
-            {market.rivalsMatchup
-              ? `${market.rivalsMatchup.leftLabel} ${quote.currentNoPct.toFixed(1)}%`
-              : `NO ${quote.currentNoPct.toFixed(1)}%`}
-          </span>
-          <span className="text-zinc-300 shrink-0">
+      {isSentimentVisible ? (
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-xs font-mono tabular-nums">
+            <span className="font-bold text-[#FF4BA2] truncate max-w-[36%]">
+              {market.rivalsMatchup
+                ? `${market.rivalsMatchup.leftLabel} ${quote.currentNoPct.toFixed(1)}%`
+                : `NO ${quote.currentNoPct.toFixed(1)}%`}
+            </span>
+            <span className="text-zinc-300 shrink-0">
+              Pool {formatCoinAmount(quote.currentTotalPool, activeCoin)}
+            </span>
+            <span className="font-bold text-[#FEC70A] truncate max-w-[36%] text-right">
+              {market.rivalsMatchup
+                ? `${market.rivalsMatchup.rightLabel} ${quote.currentYesPct.toFixed(1)}%`
+                : `YES ${quote.currentYesPct.toFixed(1)}%`}
+            </span>
+          </div>
+
+          <div
+            aria-label={`Sentiment split: ${
+              market.rivalsMatchup?.leftLabel ?? 'NO'
+            } ${quote.currentNoPct.toFixed(0)} percent, ${
+              market.rivalsMatchup?.rightLabel ?? 'YES'
+            } ${quote.currentYesPct.toFixed(0)} percent`}
+            className="flex h-1.5 md:h-2 w-full overflow-hidden rounded-full bg-zinc-800/90"
+          >
+            <div
+              style={{width: `${quote.currentNoPct.toFixed(2)}%`}}
+              className="h-full bg-[#FF3D96] transition-all duration-300"
+            />
+            <div
+              style={{width: `${quote.currentYesPct.toFixed(2)}%`}}
+              className="h-full bg-[#FEC70A] transition-all duration-300"
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-zinc-400">
+          <span>
             Pool {formatCoinAmount(quote.currentTotalPool, activeCoin)}
           </span>
-          <span className="font-bold text-[#FEC70A] truncate max-w-[36%] text-right">
-            {market.rivalsMatchup
-              ? `${market.rivalsMatchup.rightLabel} ${quote.currentYesPct.toFixed(1)}%`
-              : `YES ${quote.currentYesPct.toFixed(1)}%`}
-          </span>
+          <span>Blind Call · Reveals after lockIn</span>
         </div>
-
-        <div
-          aria-label={`Sentiment split: ${
-            market.rivalsMatchup?.leftLabel ?? 'NO'
-          } ${quote.currentNoPct.toFixed(0)} percent, ${
-            market.rivalsMatchup?.rightLabel ?? 'YES'
-          } ${quote.currentYesPct.toFixed(0)} percent`}
-          className="flex h-2 w-full overflow-hidden rounded-full bg-zinc-800/90"
-        >
-          <div
-            style={{width: `${quote.currentNoPct.toFixed(2)}%`}}
-            className="h-full bg-[#FF3D96] transition-all duration-300"
-          />
-          <div
-            style={{width: `${quote.currentYesPct.toFixed(2)}%`}}
-            className="h-full bg-[#FEC70A] transition-all duration-300"
-          />
-        </div>
-      </div>
+      )}
 
       {market.status === 'SETTLED' ? (
         <div
-          className={`${hideCtaRowOnDesktop ? 'md:hidden ' : ''}flex min-h-[48px] items-center justify-between rounded-xl border border-white/15 bg-[#100F12]/90 px-4 py-2.5 text-sm`}
+          className={`${hideCtaRowOnDesktop ? 'md:hidden ' : ''}flex min-h-[44px] md:min-h-[48px] items-center justify-between rounded-xl border border-white/15 bg-[#100F12]/90 px-4 py-2 text-sm`}
         >
           <span className="font-semibold text-[#FAF4EA]">
             Market Settled:{' '}
@@ -408,7 +420,7 @@ export default function PostMarketCard({
         </div>
       ) : market.status === 'AWAITING_RESOLVE' ? (
         <div
-          className={`${hideCtaRowOnDesktop ? 'md:hidden ' : ''}flex min-h-[48px] items-center justify-between rounded-xl border border-[#FEC70A]/30 bg-[#100F12]/90 px-4 py-2.5 text-sm`}
+          className={`${hideCtaRowOnDesktop ? 'md:hidden ' : ''}flex min-h-[44px] md:min-h-[48px] items-center justify-between rounded-xl border border-[#FEC70A]/30 bg-[#100F12]/90 px-4 py-2 text-sm`}
         >
           <span className="font-semibold text-[#FEC70A]">
             Closed · Awaiting Outcome Verification
@@ -424,31 +436,39 @@ export default function PostMarketCard({
           <button
             type="button"
             onClick={() => onSelectBid(market.id, 'NO', 'tap')}
-            className="flex min-h-[48px] items-center justify-between gap-2 rounded-xl bg-[#FF3D96] px-3.5 py-2.5 text-black hover:bg-[#FF63AB] active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7DBB0]"
+            className={`flex min-h-[44px] md:min-h-[48px] items-center gap-2 rounded-xl bg-[#FF3D96] px-3.5 py-2 text-black hover:bg-[#FF63AB] active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7DBB0] ${
+              isSentimentVisible ? 'justify-between' : 'justify-center'
+            }`}
           >
             <span className="text-sm font-bold tracking-tight truncate">
               {market.rivalsMatchup
                 ? market.rivalsMatchup.leftLabel
                 : 'lockIn NO'}
             </span>
-            <span className="font-mono text-sm font-bold tabular-nums shrink-0">
-              {quote.currentNoMult.toFixed(2)}x
-            </span>
+            {isSentimentVisible && (
+              <span className="font-mono text-sm font-bold tabular-nums shrink-0">
+                {quote.currentNoMult.toFixed(2)}x
+              </span>
+            )}
           </button>
 
           <button
             type="button"
             onClick={() => onSelectBid(market.id, 'YES', 'tap')}
-            className="flex min-h-[48px] items-center justify-between gap-2 rounded-xl bg-[#FEC70A] px-3.5 py-2.5 text-black hover:bg-[#FFD646] active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7DBB0]"
+            className={`flex min-h-[44px] md:min-h-[48px] items-center gap-2 rounded-xl bg-[#FEC70A] px-3.5 py-2 text-black hover:bg-[#FFD646] active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7DBB0] ${
+              isSentimentVisible ? 'justify-between' : 'justify-center'
+            }`}
           >
             <span className="text-sm font-bold tracking-tight truncate">
               {market.rivalsMatchup
                 ? market.rivalsMatchup.rightLabel
                 : 'lockIn YES'}
             </span>
-            <span className="font-mono text-sm font-bold tabular-nums shrink-0">
-              {quote.currentYesMult.toFixed(2)}x
-            </span>
+            {isSentimentVisible && (
+              <span className="font-mono text-sm font-bold tabular-nums shrink-0">
+                {quote.currentYesMult.toFixed(2)}x
+              </span>
+            )}
           </button>
         </div>
       )}
@@ -494,12 +514,12 @@ export default function PostMarketCard({
             onToggleLike(market.id);
           }
         }}
-        className={`relative flex h-full w-full flex-col justify-between overflow-hidden rounded-none sm:rounded-3xl sm:border sm:border-[#F7DBB0]/15 bg-[#09080B] select-none transition-opacity duration-200 ${
+        className={`relative flex h-full w-full flex-col justify-between overflow-hidden rounded-none md:rounded-3xl md:border md:border-[#F7DBB0]/15 bg-[#09080B] select-none transition-opacity duration-200 ${
           isActive ? 'opacity-100' : 'opacity-80'
         }`}
       >
         {/* Top Live Status Strip above 16:9 stream */}
-        <div className="relative z-10 shrink-0 px-3 sm:px-4 pt-[calc(env(safe-area-inset-top)+3.35rem)] sm:pt-3 pb-2">
+        <div className="relative z-10 shrink-0 px-3 sm:px-4 pt-[calc(env(safe-area-inset-top)+3.35rem)] md:pt-3 pb-2">
           {renderMetricHeader()}
         </div>
 
@@ -619,7 +639,7 @@ export default function PostMarketCard({
         </div>
 
         {/* Bottom Stream Controls, Question & Binary Call Bar */}
-        <div className="relative z-10 shrink-0 flex flex-col gap-2 px-3.5 sm:px-4 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+3.75rem)] sm:pb-3.5 border-t border-white/10 bg-gradient-to-b from-[#100F13] to-[#08070A]">
+        <div className="relative z-10 shrink-0 flex flex-col gap-2 px-3.5 sm:px-4 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+3.75rem)] md:pb-3.5 border-t border-white/10 bg-gradient-to-b from-[#100F13] to-[#08070A]">
           <CommentDrawer
             market={market}
             isOpen={isCommentsOpen}
@@ -729,7 +749,7 @@ export default function PostMarketCard({
           onToggleLike(market.id);
         }
       }}
-      className={`relative h-full w-full overflow-hidden rounded-none sm:rounded-3xl sm:border sm:border-[#F7DBB0]/15 bg-[#0B0A0D] select-none transition-opacity duration-200 ${
+      className={`relative h-full w-full overflow-hidden rounded-none md:rounded-3xl md:border md:border-[#F7DBB0]/15 bg-[#0B0A0D] select-none transition-opacity duration-200 ${
         isActive ? 'opacity-100' : 'opacity-80'
       }`}
     >
@@ -815,21 +835,21 @@ export default function PostMarketCard({
       {/* Measured Contrast Scrims */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-32 sm:h-28 bg-gradient-to-b from-black/85 via-black/40 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 h-24 md:h-28 bg-gradient-to-b from-black/80 via-black/30 to-transparent"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[56%] sm:h-[50%] bg-gradient-to-t from-black via-black/85 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] md:h-[50%] bg-gradient-to-t from-black/95 via-black/65 to-transparent"
       />
 
       {/* Live Attention Market Status Bar (Host Logo + Metric Progress + Countdown) */}
-      <div className="relative z-10 px-3 sm:px-4 pt-[calc(env(safe-area-inset-top)+3.35rem)] sm:pt-3.5">
+      <div className="relative z-10 px-3 sm:px-4 pt-[calc(env(safe-area-inset-top)+3.35rem)] md:pt-3.5">
         {renderMetricHeader()}
         {renderTelemetryBlock()}
       </div>
 
       {/* Right-Side Social, Live Comments & Creator Claim Rail */}
-      <div className="absolute right-2.5 bottom-44 sm:bottom-32 z-20 flex flex-col items-center gap-2">
+      <div className="absolute right-2.5 bottom-36 md:bottom-32 z-20 flex flex-col items-center gap-1.5 md:gap-2">
         {market.videoUrl && (
           <button
             type="button"
@@ -837,7 +857,7 @@ export default function PostMarketCard({
             onClick={handleToggleMute}
             aria-label={effectiveMuted ? 'Turn sound on' : 'Mute video'}
             aria-pressed={!effectiveMuted}
-            className="flex min-h-[44px] min-w-[44px] flex-col items-center justify-center rounded-xl bg-zinc-950/60 backdrop-blur-sm px-1.5 py-1.5 text-zinc-100 hover:bg-zinc-950/85 active:scale-95 transition-transform cursor-pointer"
+            className="flex min-h-[40px] min-w-[40px] md:min-h-[44px] md:min-w-[44px] flex-col items-center justify-center rounded-xl bg-black/35 md:bg-zinc-950/60 backdrop-blur-sm px-1.5 py-1 md:py-1.5 text-zinc-100 hover:bg-zinc-950/85 active:scale-95 transition-transform cursor-pointer"
           >
             {effectiveMuted ? (
               <VolumeX
@@ -867,7 +887,7 @@ export default function PostMarketCard({
           type="button"
           onClick={() => onToggleLike(market.id)}
           aria-label={isLiked ? 'Unlike post' : 'Like post'}
-          className="flex min-h-[44px] min-w-[44px] flex-col items-center justify-center rounded-xl bg-black/60 backdrop-blur-sm px-1.5 py-1.5 text-zinc-100 hover:bg-black/85 active:scale-95 transition-transform cursor-pointer"
+          className="flex min-h-[40px] min-w-[40px] md:min-h-[44px] md:min-w-[44px] flex-col items-center justify-center rounded-xl bg-black/35 md:bg-black/60 backdrop-blur-sm px-1.5 py-1 md:py-1.5 text-zinc-100 hover:bg-black/85 active:scale-95 transition-transform cursor-pointer"
         >
           <Heart
             className={`h-5 w-5 ${
@@ -885,10 +905,10 @@ export default function PostMarketCard({
           onClick={() => onOpenComments(market.id)}
           aria-label={isCommentsOpen ? 'Close live chat' : 'Open live chat'}
           aria-pressed={isCommentsOpen}
-          className={`flex min-h-[44px] min-w-[44px] flex-col items-center justify-center rounded-xl backdrop-blur-sm px-1.5 py-1.5 active:scale-95 transition-all cursor-pointer ${
+          className={`flex min-h-[40px] min-w-[40px] md:min-h-[44px] md:min-w-[44px] flex-col items-center justify-center rounded-xl backdrop-blur-sm px-1.5 py-1 md:py-1.5 active:scale-95 transition-all cursor-pointer ${
             isCommentsOpen
               ? 'border border-[#FEC70A]/75 bg-black/90 text-[#FEC70A]'
-              : 'bg-black/60 text-zinc-100 hover:bg-black/85'
+              : 'bg-black/35 md:bg-black/60 text-zinc-100 hover:bg-black/85'
           }`}
         >
           <MessageCircle className="h-5 w-5" aria-hidden="true" />
@@ -901,7 +921,7 @@ export default function PostMarketCard({
           type="button"
           onClick={() => onOpenCreatorClaim(market.id)}
           aria-label="Creator pool claim link"
-          className="flex min-h-[44px] min-w-[44px] flex-col items-center justify-center rounded-xl bg-black/60 backdrop-blur-sm px-1.5 py-1.5 text-zinc-100 hover:bg-black/85 active:scale-95 transition-transform cursor-pointer"
+          className="flex min-h-[40px] min-w-[40px] md:min-h-[44px] md:min-w-[44px] flex-col items-center justify-center rounded-xl bg-black/35 md:bg-black/60 backdrop-blur-sm px-1.5 py-1 md:py-1.5 text-zinc-100 hover:bg-black/85 active:scale-95 transition-transform cursor-pointer"
         >
           <Gift className="h-5 w-5 text-[#FEC70A]" aria-hidden="true" />
           <span className="mt-0.5 text-[10px] font-medium text-[#FEC70A]">
@@ -913,7 +933,7 @@ export default function PostMarketCard({
           type="button"
           onClick={handleShare}
           aria-label="Share market to socials"
-          className="flex min-h-[44px] min-w-[44px] flex-col items-center justify-center rounded-xl bg-black/60 backdrop-blur-sm px-1.5 py-1.5 text-zinc-100 hover:bg-black/85 active:scale-95 transition-transform cursor-pointer"
+          className="flex min-h-[40px] min-w-[40px] md:min-h-[44px] md:min-w-[44px] flex-col items-center justify-center rounded-xl bg-black/35 md:bg-black/60 backdrop-blur-sm px-1.5 py-1 md:py-1.5 text-zinc-100 hover:bg-black/85 active:scale-95 transition-transform cursor-pointer"
         >
           <Share2 className="h-5 w-5" aria-hidden="true" />
           <span className="mt-0.5 text-[11px] font-mono tabular-nums">
@@ -923,7 +943,7 @@ export default function PostMarketCard({
       </div>
 
       {/* Bottom Live Chat Pop-up, Post Question & Sentiment % Status Bar */}
-      <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2 sm:gap-2.5 px-3.5 sm:px-4 pb-[calc(env(safe-area-inset-bottom)+3.75rem)] sm:pb-3.5">
+      <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-1.5 md:gap-2.5 px-3.5 sm:px-4 pb-[calc(env(safe-area-inset-bottom)+3.75rem)] md:pb-3.5">
         <CommentDrawer
           market={market}
           isOpen={isCommentsOpen}

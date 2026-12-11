@@ -93,6 +93,8 @@ const METRIC_LABELS: AttentionMetricLabel[] = [
   'Peak Viewers',
   'BPM',
   'Strain',
+  'Creators',
+  'Deals',
 ];
 
 const CATEGORIES: Exclude<MarketCategory, 'All'>[] = MARKET_CATEGORIES.filter(

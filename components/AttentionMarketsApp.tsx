@@ -480,6 +480,17 @@ export default function AttentionMarketsApp() {
       (activeMarket.mediaLayout === 'landscape' ||
         landscapeMarketIds[activeMarket.id])
   );
+  const playedMarketIds = useMemo(
+    () => toBooleanLookup(userBids.map((b) => b.marketId)),
+    [userBids]
+  );
+  const hasPlayedActiveMarket = Boolean(
+    activeMarket && playedMarketIds[activeMarket.id]
+  );
+  const isActiveSentimentVisible = Boolean(
+    activeMarket &&
+      (hasPlayedActiveMarket || activeMarket.status !== 'LIVE')
+  );
 
   const filteredMarketsRef = useRef(filteredMarkets);
   const currentIndexRef = useRef(currentFeedIndex);
@@ -1005,6 +1016,10 @@ export default function AttentionMarketsApp() {
         sideLabel,
         projectedMult: data.quote.projectedMult,
         projectedPayout: data.quote.projectedPayout,
+        crowdPct:
+          side === 'YES'
+            ? data.quote?.postYesPct
+            : data.quote?.postNoPct,
         handle: data.market.handle,
       });
 
@@ -1134,7 +1149,32 @@ export default function AttentionMarketsApp() {
           markets={markets}
           activeCoin={activeCoin}
           selectedCategory={selectedCategory}
-          onSelectCategory={setSelectedCategory}
+          onSelectCategory={(cat) => {
+            userNavigatedFeedRef.current = true;
+            setSelectedCategory(cat);
+            setCommentMarketId(null);
+            const nextList = filterAndSortMarkets(markets, {
+              category: cat,
+              sortBy,
+              activeCoin,
+            });
+            if (nextList[0]) setActiveMarketId(nextList[0].id);
+          }}
+          sortBy={sortBy}
+          onChangeSort={(val) => {
+            userNavigatedFeedRef.current = true;
+            setSortBy(val);
+            setCommentMarketId(null);
+            const nextList = filterAndSortMarkets(markets, {
+              category: selectedCategory,
+              sortBy: val,
+              activeCoin,
+            });
+            if (nextList[0]) setActiveMarketId(nextList[0].id);
+          }}
+          attnBalance={ccBalance}
+          playedMarketIds={playedMarketIds}
+          onOpenLeaderboard={openLeaderboardWithTab}
           onOpenInFeed={handleJumpToMarket}
         />
       )}
@@ -1164,7 +1204,7 @@ export default function AttentionMarketsApp() {
       )}
 
       {activeView === 'feed' && (
-        <main className="mx-auto w-full max-w-[1680px] flex-1 min-h-0 flex flex-col px-0 sm:py-2 md:px-4 md:py-3 lg:px-4 lg:py-4 xl:px-5 2xl:px-6 md:overflow-hidden">
+        <main className="mx-auto w-full max-w-[1680px] flex-1 min-h-0 flex flex-col px-0 md:px-4 md:py-3 lg:px-4 lg:py-4 xl:px-5 2xl:px-6 md:overflow-hidden">
           {/* Tablet / Narrow Whop Channel Strip (visible md only when left rail is hidden below lg) */}
           <div className="hidden md:flex lg:hidden items-center justify-between gap-3 pb-3 shrink-0">
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -1280,18 +1320,18 @@ export default function AttentionMarketsApp() {
               className={
                 desktopStageMode === 'stage' && isActiveLandscape
                   ? 'flex-1 min-h-0 flex flex-col md:h-full md:gap-3 min-w-0'
-                  : 'relative flex-1 min-h-0 flex flex-col sm:mx-auto sm:w-full sm:max-w-[420px] md:mx-0 md:max-w-none md:h-full md:flex-row md:items-center md:justify-center md:gap-2.5 xl:gap-2 2xl:gap-3'
+                  : 'relative flex-1 min-h-0 flex flex-col md:mx-0 md:max-w-none md:h-full md:flex-row md:items-center md:justify-center md:gap-2.5 xl:gap-2 2xl:gap-3'
               }
             >
               <div
                 className={
                   desktopStageMode === 'stage' && isActiveLandscape
-                    ? 'relative flex-1 min-h-0 flex flex-col sm:mx-auto sm:w-full sm:max-w-[420px] md:mx-0 md:max-w-none md:flex-row md:items-stretch md:justify-center md:gap-2'
+                    ? 'relative flex-1 min-h-0 flex flex-col md:mx-0 md:max-w-none md:flex-row md:items-stretch md:justify-center md:gap-2'
                     : 'contents'
                 }
               >
                 {filteredMarkets.length === 0 ? (
-                  <div className="flex flex-1 min-h-0 md:flex-none md:w-[392px] lg:w-[388px] xl:w-full xl:max-w-[392px] 2xl:max-w-[436px] md:h-full md:max-h-[800px] md:min-h-[440px] flex-col items-center justify-center rounded-none sm:rounded-3xl border border-white/10 bg-[#100F12] p-8 text-center">
+                  <div className="flex flex-1 min-h-0 md:flex-none md:w-[392px] lg:w-[388px] xl:w-full xl:max-w-[392px] 2xl:max-w-[436px] md:h-full md:max-h-[800px] md:min-h-[440px] flex-col items-center justify-center rounded-none md:rounded-3xl border border-white/10 bg-[#100F12] p-8 text-center">
                     <p className="font-display text-lg font-bold text-[#FAF4EA]">
                       No posts in {selectedCategory}
                     </p>
@@ -1311,7 +1351,7 @@ export default function AttentionMarketsApp() {
                       onTouchMove={handleFeedTouchMove}
                       onTouchEnd={handleFeedTouchEnd}
                       onTouchCancel={handleFeedTouchEnd}
-                      className={`relative flex-1 min-h-0 w-full overflow-hidden touch-none select-none rounded-none sm:rounded-3xl transition-[max-width,width] duration-200 ${
+                      className={`relative flex-1 min-h-0 w-full overflow-hidden touch-none select-none rounded-none md:rounded-3xl transition-[max-width,width] duration-200 ${
                         isActiveLandscape
                           ? desktopStageMode === 'stage'
                             ? 'md:h-full md:min-h-[260px]'
@@ -1349,6 +1389,9 @@ export default function AttentionMarketsApp() {
                               hideCardTelemetryOnStage={
                                 desktopStageMode === 'stage'
                               }
+                              hasPlayedMarket={Boolean(
+                                playedMarketIds[market.id]
+                              )}
                               isLiked={Boolean(likedIds[market.id])}
                               isFollowing={Boolean(
                                 followedCreators[market.handle]
@@ -1441,6 +1484,7 @@ export default function AttentionMarketsApp() {
                           onChangeSide={setSelectedSide}
                           attnBalance={ccBalance}
                           privySession={privySession}
+                          hasPlayedMarket={hasPlayedActiveMarket}
                           onOpenPrivyLogin={() => setPrivyModalOpen(true)}
                           onPlaceBid={handlePlaceBid}
                           onOpenDailyAttn={() => openLeaderboardWithTab('daily')}
@@ -1514,34 +1558,42 @@ export default function AttentionMarketsApp() {
                                         )}
                                       </span>
                                     </div>
-                                    <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800 flex">
-                                      <div
-                                        style={{width: `${noPct}%`}}
-                                        className="h-full bg-[#FF3D96]"
-                                      />
-                                      <div
-                                        style={{width: `${yesPct}%`}}
-                                        className="h-full bg-[#FEC70A]"
-                                      />
-                                    </div>
-                                    <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
-                                      <span className="font-bold text-[#FF4BA2]">
-                                        {getSideDisplayLabel(
-                                          activeMarket,
-                                          'NO'
-                                        )}{' '}
-                                        {noPct}% ·{' '}
-                                        {formatCoinAmount(noPool, 'CC')}
-                                      </span>
-                                      <span className="font-bold text-[#FEC70A]">
-                                        {getSideDisplayLabel(
-                                          activeMarket,
-                                          'YES'
-                                        )}{' '}
-                                        {yesPct}% ·{' '}
-                                        {formatCoinAmount(yesPool, 'CC')}
-                                      </span>
-                                    </div>
+                                    {isActiveSentimentVisible ? (
+                                      <>
+                                        <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800 flex">
+                                          <div
+                                            style={{width: `${noPct}%`}}
+                                            className="h-full bg-[#FF3D96]"
+                                          />
+                                          <div
+                                            style={{width: `${yesPct}%`}}
+                                            className="h-full bg-[#FEC70A]"
+                                          />
+                                        </div>
+                                        <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
+                                          <span className="font-bold text-[#FF4BA2]">
+                                            {getSideDisplayLabel(
+                                              activeMarket,
+                                              'NO'
+                                            )}{' '}
+                                            {noPct}% ·{' '}
+                                            {formatCoinAmount(noPool, 'CC')}
+                                          </span>
+                                          <span className="font-bold text-[#FEC70A]">
+                                            {getSideDisplayLabel(
+                                              activeMarket,
+                                              'YES'
+                                            )}{' '}
+                                            {yesPct}% ·{' '}
+                                            {formatCoinAmount(yesPool, 'CC')}
+                                          </span>
+                                        </div>
+                                      </>
+                                    ) : (
+                                      <p className="text-[11px] font-mono text-zinc-400">
+                                        Blind Call active · Lock in to reveal crowd split &amp; odds
+                                      </p>
+                                    )}
                                   </div>
                                 );
                               })()}
@@ -1566,28 +1618,36 @@ export default function AttentionMarketsApp() {
                                       {formatCoinAmount(yesPool + noPool, 'CC')}
                                     </span>
                                   </div>
-                                  <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800 flex">
-                                    <div
-                                      style={{width: `${noPct}%`}}
-                                      className="h-full bg-[#FF3D96]"
-                                    />
-                                    <div
-                                      style={{width: `${yesPct}%`}}
-                                      className="h-full bg-[#FEC70A]"
-                                    />
-                                  </div>
-                                  <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
-                                    <span className="font-bold text-[#FF4BA2]">
-                                      {getSideDisplayLabel(activeMarket, 'NO')}{' '}
-                                      {noPct}% ·{' '}
-                                      {formatCoinAmount(noPool, 'CC')}
-                                    </span>
-                                    <span className="font-bold text-[#FEC70A]">
-                                      {getSideDisplayLabel(activeMarket, 'YES')}{' '}
-                                      {yesPct}% ·{' '}
-                                      {formatCoinAmount(yesPool, 'CC')}
-                                    </span>
-                                  </div>
+                                  {isActiveSentimentVisible ? (
+                                    <>
+                                      <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800 flex">
+                                        <div
+                                          style={{width: `${noPct}%`}}
+                                          className="h-full bg-[#FF3D96]"
+                                        />
+                                        <div
+                                          style={{width: `${yesPct}%`}}
+                                          className="h-full bg-[#FEC70A]"
+                                        />
+                                      </div>
+                                      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
+                                        <span className="font-bold text-[#FF4BA2]">
+                                          {getSideDisplayLabel(activeMarket, 'NO')}{' '}
+                                          {noPct}% ·{' '}
+                                          {formatCoinAmount(noPool, 'CC')}
+                                        </span>
+                                        <span className="font-bold text-[#FEC70A]">
+                                          {getSideDisplayLabel(activeMarket, 'YES')}{' '}
+                                          {yesPct}% ·{' '}
+                                          {formatCoinAmount(yesPool, 'CC')}
+                                        </span>
+                                      </div>
+                                    </>
+                                  ) : (
+                                    <p className="text-[11px] font-mono text-zinc-400">
+                                      Blind Call active · Lock in to reveal crowd split &amp; side flow
+                                    </p>
+                                  )}
                                 </div>
 
                                 <div className="divide-y divide-white/5 rounded-xl border border-white/10 bg-black/40 px-2.5">
@@ -1605,18 +1665,24 @@ export default function AttentionMarketsApp() {
                                         </span>
                                       </div>
                                       <div className="flex items-center gap-2 font-mono tabular-nums shrink-0 ml-2">
-                                        <span
-                                          className={
-                                            item.side === 'YES'
-                                              ? 'font-bold text-[#FEC70A]'
-                                              : 'font-bold text-[#FF4BA2]'
-                                          }
-                                        >
-                                          {getSideDisplayLabel(
-                                            activeMarket,
-                                            item.side
-                                          )}
-                                        </span>
+                                        {isActiveSentimentVisible ? (
+                                          <span
+                                            className={
+                                              item.side === 'YES'
+                                                ? 'font-bold text-[#FEC70A]'
+                                                : 'font-bold text-[#FF4BA2]'
+                                            }
+                                          >
+                                            {getSideDisplayLabel(
+                                              activeMarket,
+                                              item.side
+                                            )}
+                                          </span>
+                                        ) : (
+                                          <span className="text-zinc-500">
+                                            Blind
+                                          </span>
+                                        )}
                                         <span className="text-zinc-300">
                                           {formatCoinAmount(
                                             item.amount,
@@ -1679,6 +1745,7 @@ export default function AttentionMarketsApp() {
                         onChangeSide={setSelectedSide}
                         attnBalance={ccBalance}
                         privySession={privySession}
+                        hasPlayedMarket={hasPlayedActiveMarket}
                         onOpenPrivyLogin={() => setPrivyModalOpen(true)}
                         onPlaceBid={handlePlaceBid}
                         onOpenDailyAttn={() => openLeaderboardWithTab('daily')}
@@ -1709,27 +1776,35 @@ export default function AttentionMarketsApp() {
                               </span>
                             </div>
 
-                            <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800 flex">
-                              <div
-                                style={{width: `${noPct}%`}}
-                                className="h-full bg-[#FF3D96]"
-                              />
-                              <div
-                                style={{width: `${yesPct}%`}}
-                                className="h-full bg-[#FEC70A]"
-                              />
-                            </div>
+                            {isActiveSentimentVisible ? (
+                              <>
+                                <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800 flex">
+                                  <div
+                                    style={{width: `${noPct}%`}}
+                                    className="h-full bg-[#FF3D96]"
+                                  />
+                                  <div
+                                    style={{width: `${yesPct}%`}}
+                                    className="h-full bg-[#FEC70A]"
+                                  />
+                                </div>
 
-                            <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
-                              <span className="font-bold text-[#FF4BA2]">
-                                {getSideDisplayLabel(activeMarket, 'NO')} {noPct}% ·{' '}
-                                {formatCoinAmount(noPool, 'CC')}
-                              </span>
-                              <span className="font-bold text-[#FEC70A]">
-                                {getSideDisplayLabel(activeMarket, 'YES')} {yesPct}% ·{' '}
-                                {formatCoinAmount(yesPool, 'CC')}
-                              </span>
-                            </div>
+                                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
+                                  <span className="font-bold text-[#FF4BA2]">
+                                    {getSideDisplayLabel(activeMarket, 'NO')} {noPct}% ·{' '}
+                                    {formatCoinAmount(noPool, 'CC')}
+                                  </span>
+                                  <span className="font-bold text-[#FEC70A]">
+                                    {getSideDisplayLabel(activeMarket, 'YES')} {yesPct}% ·{' '}
+                                    {formatCoinAmount(yesPool, 'CC')}
+                                  </span>
+                                </div>
+                              </>
+                            ) : (
+                              <p className="text-[11px] font-mono text-zinc-400">
+                                Blind Call active · Lock in to reveal crowd split &amp; side flow
+                              </p>
+                            )}
                           </div>
 
                           <div className="rounded-xl border border-white/10 bg-black/40 p-3">
@@ -1766,15 +1841,21 @@ export default function AttentionMarketsApp() {
                                   </span>
                                 </div>
                                 <div className="flex items-center gap-2 font-mono tabular-nums shrink-0 ml-2">
-                                  <span
-                                    className={
-                                      item.side === 'YES'
-                                        ? 'font-bold text-[#FEC70A]'
-                                        : 'font-bold text-[#FF4BA2]'
-                                    }
-                                  >
-                                    {getSideDisplayLabel(activeMarket, item.side)}
-                                  </span>
+                                  {isActiveSentimentVisible ? (
+                                    <span
+                                      className={
+                                        item.side === 'YES'
+                                          ? 'font-bold text-[#FEC70A]'
+                                          : 'font-bold text-[#FF4BA2]'
+                                      }
+                                    >
+                                      {getSideDisplayLabel(activeMarket, item.side)}
+                                    </span>
+                                  ) : (
+                                    <span className="text-zinc-500">
+                                      Blind
+                                    </span>
+                                  )}
                                   <span className="text-zinc-300">
                                     {formatCoinAmount(item.amount, item.coin)}
                                   </span>
@@ -1846,6 +1927,7 @@ export default function AttentionMarketsApp() {
         onChangeSide={setSelectedSide}
         attnBalance={ccBalance}
         privySession={privySession}
+        hasPlayedMarket={hasPlayedActiveMarket}
         onOpenPrivyLogin={() => setPrivyModalOpen(true)}
         onPlaceBid={handlePlaceBid}
         onOpenDailyAttn={() => openLeaderboardWithTab('daily')}

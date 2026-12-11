@@ -66,6 +66,18 @@ import courtsideVenturesVcImg from '@/src/assets/images/courtside_ventures_vc_17
 import onSneakersRunnerImg from '@/src/assets/images/on_sneakers_runner_1796805265595.jpg';
 import nikeViralDropImg from '@/src/assets/images/nike_viral_drop_1796805265999.jpg';
 import viralTechLaunchImg from '@/src/assets/images/viral_tech_launch_1796805265802.jpg';
+import anvaraDealStageImg from '@/src/assets/images/anvara_deal_stage_1796965984276.jpg';
+import cherubCreatorsHouseImg from '@/src/assets/images/cherub_creators_house_1796965983730.jpg';
+import caaUpfrontsStageImg from '@/src/assets/images/caa_upfronts_stage_1796965985163.jpg';
+import duettiVinylStudioImg from '@/src/assets/images/duetti_vinyl_studio_1796965986553.jpg';
+import a24MidnightCinemaImg from '@/src/assets/images/a24_midnight_cinema_1796965984306.jpg';
+import boardroom35vTunnelImg from '@/src/assets/images/boardroom_35v_tunnel_1796965985152.jpg';
+import hartbeatComedyStageImg from '@/src/assets/images/hartbeat_comedy_stage_1796966001275.jpg';
+import soundVenturesAiImg from '@/src/assets/images/sound_ventures_ai_1796966002140.jpg';
+import sevenSevenSixVcImg from '@/src/assets/images/seven_seven_six_vc_1796966001458.jpg';
+import a16zSpeedrunHubImg from '@/src/assets/images/a16z_speedrun_hub_1796966003460.jpg';
+import tcgSportsMediaImg from '@/src/assets/images/tcg_sports_media_1796966002134.jpg';
+import nightVenturesStudioImg from '@/src/assets/images/night_ventures_studio_1796966002056.jpg';
 
 export const MARKET_MEDIA: Record<string, StaticImageData> = {
   athlete_tunnel: athleteTunnelImg,
@@ -134,4 +146,16 @@ export const MARKET_MEDIA: Record<string, StaticImageData> = {
   on_sneakers_runner: onSneakersRunnerImg,
   nike_viral_drop: nikeViralDropImg,
   viral_tech_launch: viralTechLaunchImg,
+  anvara_deal_stage: anvaraDealStageImg,
+  cherub_creators_house: cherubCreatorsHouseImg,
+  caa_upfronts_stage: caaUpfrontsStageImg,
+  duetti_vinyl_studio: duettiVinylStudioImg,
+  a24_midnight_cinema: a24MidnightCinemaImg,
+  boardroom_35v_tunnel: boardroom35vTunnelImg,
+  hartbeat_comedy_stage: hartbeatComedyStageImg,
+  sound_ventures_ai: soundVenturesAiImg,
+  seven_seven_six_vc: sevenSevenSixVcImg,
+  a16z_speedrun_hub: a16zSpeedrunHubImg,
+  tcg_sports_media: tcgSportsMediaImg,
+  night_ventures_studio: nightVenturesStudioImg,
 };

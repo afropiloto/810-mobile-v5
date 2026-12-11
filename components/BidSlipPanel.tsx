@@ -20,6 +20,7 @@ interface BidSlipPanelProps {
   onChangeSide: (side: BidSide) => void;
   attnBalance: number;
   privySession: PrivySession | null;
+  hasPlayedMarket?: boolean;
   onOpenPrivyLogin: () => void;
   onPlaceBid: (
     marketId: string,
@@ -38,19 +39,37 @@ export default function BidSlipPanel({
   onChangeSide,
   attnBalance,
   privySession,
+  hasPlayedMarket = false,
   onOpenPrivyLogin,
   onPlaceBid,
   onOpenDailyAttn,
 }: BidSlipPanelProps) {
   const [stakeInput, setStakeInput] = useState<string>('5000');
+  const [hasEditedStake, setHasEditedStake] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
   } | null>(null);
 
-  const parsedStake = Math.max(0, Math.round(Number(stakeInput) || 0));
+  const roundedBalance = Math.max(0, Math.floor(attnBalance));
+  const rawStake = Math.max(0, Math.round(Number(stakeInput) || 0));
+  const autoAdjustedStake =
+    privySession && !hasEditedStake && roundedBalance > 0 && rawStake > roundedBalance
+      ? roundedBalance >= 2500
+        ? 2500
+        : roundedBalance >= 500
+          ? 500
+          : roundedBalance
+      : rawStake;
+  const parsedStake = autoAdjustedStake;
+  const displayStakeValue =
+    privySession && !hasEditedStake && roundedBalance > 0 && rawStake > roundedBalance
+      ? String(autoAdjustedStake)
+      : stakeInput;
+
   const pool = market.pools.CC;
+  const isSentimentVisible = hasPlayedMarket || market.status !== 'LIVE';
 
   const quote = calculateParimutuelQuote(
     pool.yes,
@@ -80,10 +99,13 @@ export default function BidSlipPanel({
       setFeedback({type: 'error', text: 'Enter an amount above zero.'});
       return;
     }
-    if (parsedStake > attnBalance) {
+    if (parsedStake > roundedBalance) {
       setFeedback({
         type: 'error',
-        text: 'Not enough ATTN. Claim your free daily ATTN drop.',
+        text:
+          roundedBalance > 0
+            ? `${parsedStake.toLocaleString('en-US')} exceeds your ${roundedBalance.toLocaleString('en-US')} ATTN balance.`
+            : 'Balance is 0 ATTN. Claim your free daily ATTN drop.',
       });
       return;
     }
@@ -104,7 +126,9 @@ export default function BidSlipPanel({
         <button
           type="button"
           onClick={() => onChangeSide('NO')}
-          className={`flex min-h-[38px] items-center justify-between gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+          className={`flex min-h-[38px] items-center ${
+            isSentimentVisible ? 'justify-between' : 'justify-center'
+          } gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
             selectedSide === 'NO'
               ? 'border-[#FF3D96] bg-[#FF3D96]/15 text-[#FF4BA2]'
               : 'border-white/10 bg-[#100F12] text-zinc-300 hover:border-white/25'
@@ -113,15 +137,19 @@ export default function BidSlipPanel({
           <span className="truncate">
             {market.rivalsMatchup?.leftLabel ?? 'NO'}
           </span>
-          <span className="font-mono tabular-nums shrink-0">
-            {quote.currentNoMult.toFixed(2)}x
-          </span>
+          {isSentimentVisible && (
+            <span className="font-mono tabular-nums shrink-0">
+              {quote.currentNoMult.toFixed(2)}x
+            </span>
+          )}
         </button>
 
         <button
           type="button"
           onClick={() => onChangeSide('YES')}
-          className={`flex min-h-[38px] items-center justify-between gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+          className={`flex min-h-[38px] items-center ${
+            isSentimentVisible ? 'justify-between' : 'justify-center'
+          } gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
             selectedSide === 'YES'
               ? 'border-[#FEC70A] bg-[#FEC70A]/15 text-[#FEC70A]'
               : 'border-white/10 bg-[#100F12] text-zinc-300 hover:border-white/25'
@@ -130,9 +158,11 @@ export default function BidSlipPanel({
           <span className="truncate">
             {market.rivalsMatchup?.rightLabel ?? 'YES'}
           </span>
-          <span className="font-mono tabular-nums shrink-0">
-            {quote.currentYesMult.toFixed(2)}x
-          </span>
+          {isSentimentVisible && (
+            <span className="font-mono tabular-nums shrink-0">
+              {quote.currentYesMult.toFixed(2)}x
+            </span>
+          )}
         </button>
       </div>
 
@@ -150,7 +180,7 @@ export default function BidSlipPanel({
               <span className="inline-flex items-center gap-1 text-[#FEC70A]">
                 <Sparkles className="h-3 w-3" aria-hidden="true" />
                 {privySession
-                  ? formatCoinAmount(attnBalance, 'CC')
+                  ? formatCoinAmount(roundedBalance, 'CC')
                   : '25K ATTN free'}
               </span>
               {privySession && (
@@ -172,8 +202,9 @@ export default function BidSlipPanel({
               inputMode="numeric"
               min="1"
               step="1"
-              value={stakeInput}
+              value={displayStakeValue}
               onChange={(e) => {
+                setHasEditedStake(true);
                 setStakeInput(e.target.value);
                 setFeedback(null);
               }}
@@ -184,12 +215,13 @@ export default function BidSlipPanel({
             </span>
           </div>
 
-          <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+          <div className="mt-1.5 grid grid-cols-5 gap-1.5">
             {PRESET_STAKES.map((preset) => (
               <button
                 key={preset}
                 type="button"
                 onClick={() => {
+                  setHasEditedStake(true);
                   setStakeInput(String(preset));
                   setFeedback(null);
                 }}
@@ -202,56 +234,101 @@ export default function BidSlipPanel({
                 {preset >= 1000 ? `${preset / 1000}K` : preset}
               </button>
             ))}
+            <button
+              type="button"
+              disabled={!privySession || roundedBalance <= 0}
+              onClick={() => {
+                setHasEditedStake(true);
+                setStakeInput(String(roundedBalance));
+                setFeedback(null);
+              }}
+              className={`min-h-[30px] rounded-lg border text-xs font-mono font-semibold cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                privySession && roundedBalance > 0 && parsedStake === roundedBalance
+                  ? 'border-[#FEC70A]/65 bg-[#FEC70A]/15 text-[#FEC70A]'
+                  : 'border-white/10 bg-[#100F12] text-zinc-300 hover:border-white/25 hover:text-white'
+              }`}
+            >
+              Max
+            </button>
           </div>
         </div>
 
-        {/* Streamlined Call Quote (Post-play Sentiment + Odds + Est. Payout) */}
-        <div className="rounded-xl border border-white/10 bg-[#100F12] px-3 py-2 space-y-1.5 text-[11px]">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-zinc-400">Odds</span>
-              <span className="font-mono font-bold tabular-nums text-[#FEC70A]">
-                {quote.projectedMult.toFixed(2)}x
-              </span>
+        {/* Streamlined Call Quote (Blind before play, Live Odds + Sentiment after play) */}
+        {isSentimentVisible ? (
+          <div className="rounded-xl border border-white/10 bg-[#100F12] px-3 py-2 space-y-1.5 text-[11px]">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-zinc-400">Odds</span>
+                <span className="font-mono font-bold tabular-nums text-[#FEC70A]">
+                  {quote.projectedMult.toFixed(2)}x
+                </span>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-zinc-400">Est. payout</span>
+                <span className="font-mono font-bold tabular-nums text-[#F7DBB0]">
+                  {formatCoinAmount(quote.projectedPayout, 'CC')}
+                </span>
+              </div>
             </div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-zinc-400">Est. payout</span>
-              <span className="font-mono font-bold tabular-nums text-[#F7DBB0]">
-                {formatCoinAmount(quote.projectedPayout, 'CC')}
-              </span>
-            </div>
-          </div>
 
-          <div className="flex items-center justify-between gap-2 border-t border-white/5 pt-1 text-[10px] font-mono tabular-nums">
-            <span className="text-zinc-400 font-sans">After play</span>
-            <div className="flex items-center gap-2">
-              <span className="text-[#FF4BA2]">
-                {market.rivalsMatchup?.leftLabel ?? 'NO'}{' '}
-                {quote.postNoPct.toFixed(1)}%
-              </span>
-              <span className="text-zinc-600">·</span>
-              <span className="text-[#FEC70A]">
-                {market.rivalsMatchup?.rightLabel ?? 'YES'}{' '}
-                {quote.postYesPct.toFixed(1)}%
-              </span>
+            <div className="flex items-center justify-between gap-2 border-t border-white/5 pt-1 text-[10px] font-mono tabular-nums">
+              <span className="text-zinc-400 font-sans">After play</span>
+              <div className="flex items-center gap-2">
+                <span className="text-[#FF4BA2]">
+                  {market.rivalsMatchup?.leftLabel ?? 'NO'}{' '}
+                  {quote.postNoPct.toFixed(1)}%
+                </span>
+                <span className="text-zinc-600">·</span>
+                <span className="text-[#FEC70A]">
+                  {market.rivalsMatchup?.rightLabel ?? 'YES'}{' '}
+                  {quote.postYesPct.toFixed(1)}%
+                </span>
+              </div>
             </div>
           </div>
-        </div>
+        ) : (
+          <div className="rounded-xl border border-white/10 bg-[#100F12] px-3 py-2 text-[11px] flex items-center justify-between gap-2">
+            <span className="text-zinc-400">
+              Blind Call · Crowd split &amp; odds reveal after lockIn
+            </span>
+            <span className="font-mono font-semibold tabular-nums text-[#F7DBB0] shrink-0">
+              {formatCoinAmount(quote.currentTotalPool, 'CC')}
+            </span>
+          </div>
+        )}
 
         {feedback && (
           <div
             role="status"
-            className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
               feedback.type === 'success'
                 ? 'border-[#FEC70A]/40 bg-[#FEC70A]/10 text-[#FEC70A]'
                 : 'border-[#ED0A2C]/45 bg-[#ED0A2C]/10 text-[#FF5E73]'
             }`}
           >
-            <CheckCircle2
-              className="h-3.5 w-3.5 shrink-0 mt-0.5"
-              aria-hidden="true"
-            />
-            <span>{feedback.text}</span>
+            <div className="flex items-start gap-2 min-w-0">
+              <CheckCircle2
+                className="h-3.5 w-3.5 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <span>{feedback.text}</span>
+            </div>
+            {feedback.type === 'error' &&
+              privySession &&
+              parsedStake > roundedBalance &&
+              roundedBalance > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHasEditedStake(true);
+                    setStakeInput(String(roundedBalance));
+                    setFeedback(null);
+                  }}
+                  className="font-bold text-[#FEC70A] underline cursor-pointer shrink-0"
+                >
+                  Use {roundedBalance.toLocaleString('en-US')} ATTN
+                </button>
+              )}
           </div>
         )}
 

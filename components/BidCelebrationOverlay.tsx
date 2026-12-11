@@ -13,6 +13,7 @@ export interface BidCelebrationEvent {
   sideLabel: string;
   projectedMult: number;
   projectedPayout: number;
+  crowdPct?: number;
   handle: string;
 }
 
@@ -168,6 +169,14 @@ export default function BidCelebrationOverlay({
               </div>
 
               <div className="mt-0.5 text-center font-mono text-[11px] font-semibold tabular-nums text-zinc-300">
+                {typeof celebration.crowdPct === 'number' && (
+                  <>
+                    <span className="text-[#FAF4EA]">
+                      {celebration.crowdPct.toFixed(1)}% crowd
+                    </span>
+                    <span className="mx-1.5 text-zinc-500">·</span>
+                  </>
+                )}
                 Est. payout{' '}
                 <span className="text-[#F7DBB0]">
                   {formatCoinAmount(celebration.projectedPayout, celebration.coin)}

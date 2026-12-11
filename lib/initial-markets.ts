@@ -23,10 +23,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'womens_basketball_tunnel',
     fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 42000, no: 18500},
+      CC: {yes: 69500, no: 30500},
     },
     creatorPool: {
-      ccAmount: 3025,
+      ccAmount: 5000,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-womens-hoops-810',
       notified: false,
@@ -114,10 +114,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
       ],
     },
     pools: {
-      CC: {yes: 36000, no: 17500},
+      CC: {yes: 59500, no: 29000},
     },
     creatorPool: {
-      ccAmount: 2675,
+      ccAmount: 4425,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-on-sneakers-810',
       notified: false,
@@ -159,10 +159,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'female_wellness_studio',
     fallbackGradient: 'from-amber-950 via-stone-900 to-black',
     pools: {
-      CC: {yes: 33000, no: 14500},
+      CC: {yes: 54500, no: 24000},
     },
     creatorPool: {
-      ccAmount: 2375,
+      ccAmount: 3925,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-female-wellness-810',
       notified: false,
@@ -242,10 +242,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
       ],
     },
     pools: {
-      CC: {yes: 45000, no: 20500},
+      CC: {yes: 74500, no: 34000},
     },
     creatorPool: {
-      ccAmount: 3275,
+      ccAmount: 5425,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-nike-infrared-810',
       notified: false,
@@ -287,10 +287,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'courtside_ventures_vc',
     fallbackGradient: 'from-slate-900 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 30500, no: 15500},
+      CC: {yes: 50500, no: 25500},
     },
     creatorPool: {
-      ccAmount: 2300,
+      ccAmount: 3800,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-courtside-vc-810',
       notified: false,
@@ -307,6 +307,549 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
         text: 'Every sports operator, NIL collective, and media founder is quoting the Courtside breakdown.',
         stance: 'YES',
         timeAgo: '2m',
+      },
+    ],
+  },
+  {
+    id: 'mkt-anvara-sponsorships',
+    handle: '@anvara',
+    creatorName: 'Anvara · Brand Deal Marketplace',
+    creatorRole: 'Anvara · Creator & Sports Sponsorships',
+    category: 'Creators',
+    subCategory: 'Tech',
+    isOffTheClock: false,
+    socialSource: 'IG Reels',
+    question:
+      'Anvara Sponsorships: Will @anvara match 10,000 live creator-to-brand sponsorships before quarter close?',
+    resolutionCriteria:
+      'Settles YES if @anvara reaches 10,000+ matched creator, league, and experiential brand sponsorship deals on the Anvara marketplace before quarter close.',
+    metricLabel: 'Deals',
+    currentMetricValue: 7850,
+    targetMetricValue: 10000,
+    closesInSeconds: 32400,
+    status: 'LIVE',
+    likesCount: 286000,
+    mediaKey: 'anvara_deal_stage',
+    fallbackGradient: 'from-amber-950 via-zinc-900 to-black',
+    pools: {
+      CC: {yes: 56000, no: 24500},
+    },
+    creatorPool: {
+      ccAmount: 4025,
+      claimStatus: 'UNCLAIMED',
+      claimToken: 'claim-anvara-810',
+      notified: false,
+    },
+    recentActivity: [
+      {id: 'anv1', handle: '@sponsor.desk', side: 'YES', amount: 25000, coin: 'CC', timeAgo: '5s'},
+      {id: 'anv2', handle: '@creator.deals', side: 'YES', amount: 15000, coin: 'CC', timeAgo: '18s'},
+      {id: 'anv3', handle: '@agency.short', side: 'NO', amount: 5000, coin: 'CC', timeAgo: '41s'},
+    ],
+    comments: [
+      {
+        id: 'canv1',
+        handle: '@sponsor.desk',
+        text: 'Sports & creator rights holders are moving budgets onto Anvara nonstop — 7.8K+ deals closed and climbing.',
+        stance: 'YES',
+        timeAgo: '1m',
+      },
+    ],
+  },
+  {
+    id: 'mkt-invest-cherub-10k',
+    handle: '@investcherub',
+    creatorName: 'Invest Cherub · Creator Equity',
+    creatorRole: 'Invest Cherub · 10K Creator Milestone',
+    category: 'Creators',
+    subCategory: 'Tech',
+    isOffTheClock: false,
+    socialSource: 'IG Reels',
+    question:
+      'Invest Cherub: Will @investcherub reach 10,000 verified creators on the platform before Q1 close?',
+    resolutionCriteria:
+      'Settles YES if @investcherub passes 10,000 verified creators signed up to launch creator-backed ventures and campaigns before Q1 close.',
+    metricLabel: 'Creators',
+    currentMetricValue: 7420,
+    targetMetricValue: 10000,
+    closesInSeconds: 34200,
+    status: 'LIVE',
+    likesCount: 342000,
+    mediaKey: 'cherub_creators_house',
+    fallbackGradient: 'from-indigo-950 via-zinc-900 to-black',
+    pools: {
+      CC: {yes: 59000, no: 26000},
+    },
+    creatorPool: {
+      ccAmount: 4250,
+      claimStatus: 'UNCLAIMED',
+      claimToken: 'claim-cherub-810',
+      notified: false,
+    },
+    recentActivity: [
+      {id: 'chr1', handle: '@angel.creator', side: 'YES', amount: 25000, coin: 'CC', timeAgo: '4s'},
+      {id: 'chr2', handle: '@nyc.founders', side: 'YES', amount: 15000, coin: 'CC', timeAgo: '19s'},
+      {id: 'chr3', handle: '@deal.skeptic', side: 'NO', amount: 5000, coin: 'CC', timeAgo: '44s'},
+    ],
+    comments: [
+      {
+        id: 'cchr1',
+        handle: '@angel.creator',
+        text: '7.4K creators already onboarded on Cherub — every indie filmmaker & creator brand is applying right now.',
+        stance: 'YES',
+        timeAgo: '1m',
+      },
+    ],
+  },
+  {
+    id: 'mkt-caa-creator-ventures',
+    handle: '@creativeartists',
+    creatorName: 'CAA · Creator & Sports Ventures',
+    creatorRole: 'CAA · Entertainment & Talent Upfronts',
+    category: 'Creators',
+    subCategory: 'Trending Culture',
+    isOffTheClock: false,
+    socialSource: 'IG Reels',
+    question:
+      'CAA Upfronts: Will @creativeartists’ Creator-to-Hollywood showcase reel pass 4M Views in 48h?',
+    resolutionCriteria:
+      'Settles YES if the official CAA Digital Talent & Sports Brand Showcase reel surpasses 4,000,000 combined IG Reels & TikTok views within 48 hours.',
+    metricLabel: 'Views',
+    currentMetricValue: 3180000,
+    targetMetricValue: 4000000,
+    closesInSeconds: 29400,
+    status: 'LIVE',
+    likesCount: 512000,
+    mediaKey: 'caa_upfronts_stage',
+    fallbackGradient: 'from-red-950 via-zinc-900 to-black',
+    pools: {
+      CC: {yes: 62500, no: 28500},
+    },
+    creatorPool: {
+      ccAmount: 4550,
+      claimStatus: 'UNCLAIMED',
+      claimToken: 'claim-caa-810',
+      notified: false,
+    },
+    recentActivity: [
+      {id: 'caa1', handle: '@century.city', side: 'YES', amount: 25000, coin: 'CC', timeAgo: '5s'},
+      {id: 'caa2', handle: '@talent.desk', side: 'YES', amount: 15000, coin: 'CC', timeAgo: '21s'},
+      {id: 'caa3', handle: '@reel.fade', side: 'NO', amount: 10000, coin: 'CC', timeAgo: '47s'},
+    ],
+    comments: [
+      {
+        id: 'ccaa1',
+        handle: '@century.city',
+        text: 'CAA packaging top creators alongside A-list athletes at upfronts always prints massive social numbers.',
+        stance: 'YES',
+        timeAgo: '2m',
+      },
+    ],
+  },
+  {
+    id: 'mkt-duetti-music-catalogs',
+    handle: '@duetti',
+    creatorName: 'Duetti · Indie Catalog Breakout',
+    creatorRole: 'Duetti · Music Creator Financing',
+    category: 'Creators',
+    subCategory: 'Trending Culture',
+    isOffTheClock: true,
+    socialSource: 'Spotify',
+    question:
+      'Duetti Music Catalogs: Will @duetti’s indie artist viral catalog spotlight hit 25M Listens across Spotify & TikTok in 72h?',
+    resolutionCriteria:
+      'Settles YES if the featured @duetti independent artist catalog track pack exceeds 25,000,000 combined Spotify streams and TikTok sounds within 72 hours.',
+    metricLabel: 'Listens',
+    currentMetricValue: 19400000,
+    targetMetricValue: 25000000,
+    closesInSeconds: 38400,
+    status: 'LIVE',
+    likesCount: 418000,
+    mediaKey: 'duetti_vinyl_studio',
+    fallbackGradient: 'from-fuchsia-950 via-zinc-900 to-black',
+    pools: {
+      CC: {yes: 52500, no: 25500},
+    },
+    creatorPool: {
+      ccAmount: 3900,
+      claimStatus: 'UNCLAIMED',
+      claimToken: 'claim-duetti-810',
+      notified: false,
+    },
+    recentActivity: [
+      {id: 'due1', handle: '@indie.royalty', side: 'YES', amount: 20000, coin: 'CC', timeAgo: '6s'},
+      {id: 'due2', handle: '@sound.rights', side: 'YES', amount: 15000, coin: 'CC', timeAgo: '24s'},
+      {id: 'due3', handle: '@major.label', side: 'NO', amount: 5000, coin: 'CC', timeAgo: '52s'},
+    ],
+    comments: [
+      {
+        id: 'cdue1',
+        handle: '@indie.royalty',
+        text: '19.4M streams already — indie artists unlocking catalog cash via Duetti are dominating TikTok sounds.',
+        stance: 'YES',
+        timeAgo: '2m',
+      },
+    ],
+  },
+  {
+    id: 'mkt-a24-midnight-trailer',
+    handle: '@a24',
+    creatorName: 'A24 · Surprise Midnight Trailer',
+    creatorRole: 'A24 Films · Cult Cinema Drop',
+    category: 'Trending Culture',
+    subCategory: 'Events',
+    isOffTheClock: false,
+    socialSource: 'YouTube Shorts',
+    question:
+      'A24 Midnight Drop: Will @a24’s surprise thriller teaser pass 18M Views across YouTube & IG in 24h?',
+    resolutionCriteria:
+      'Settles YES if @a24’s official surprise trailer upload surpasses 18,000,000 combined YouTube, IG Reels, and TikTok views within 24 hours.',
+    metricLabel: 'Views',
+    currentMetricValue: 14100000,
+    targetMetricValue: 18000000,
+    closesInSeconds: 26400,
+    status: 'LIVE',
+    likesCount: 1120000,
+    mediaKey: 'a24_midnight_cinema',
+    mediaLayout: 'landscape',
+    fallbackGradient: 'from-rose-950 via-zinc-900 to-black',
+    pools: {
+      CC: {yes: 68500, no: 31500},
+    },
+    creatorPool: {
+      ccAmount: 5000,
+      claimStatus: 'UNCLAIMED',
+      claimToken: 'claim-a24-810',
+      notified: false,
+    },
+    recentActivity: [
+      {id: 'a24_1', handle: '@film.twitter', side: 'YES', amount: 25000, coin: 'CC', timeAgo: '3s'},
+      {id: 'a24_2', handle: '@imax.cult', side: 'YES', amount: 15000, coin: 'CC', timeAgo: '16s'},
+      {id: 'a24_3', handle: '@box.short', side: 'NO', amount: 10000, coin: 'CC', timeAgo: '39s'},
+    ],
+    comments: [
+      {
+        id: 'ca24_1',
+        handle: '@film.twitter',
+        text: 'Every A24 midnight drop breaks film Twitter & Letterboxd inside an hour — 18M is locked.',
+        stance: 'YES',
+        timeAgo: '1m',
+      },
+    ],
+  },
+  {
+    id: 'mkt-35v-boardroom-durant',
+    handle: '@boardroom',
+    creatorName: '35V & Boardroom · Kevin Durant',
+    creatorRole: '35V (Kevin Durant & Rich Kleiman) · Sports & Culture',
+    category: 'Athletes',
+    subCategory: 'Tech',
+    isOffTheClock: true,
+    socialSource: 'IG Reels',
+    question:
+      '35V & Boardroom (Kevin Durant): Will @boardroom’s Athlete-Investor & Tunnel Culture reel pass 6M Views in 48h?',
+    resolutionCriteria:
+      'Settles YES if Kevin Durant & Rich Kleiman’s official @boardroom episode clip exceeds 6,000,000 combined IG Reels and YouTube views within 48 hours.',
+    metricLabel: 'Views',
+    currentMetricValue: 4650000,
+    targetMetricValue: 6000000,
+    closesInSeconds: 31200,
+    status: 'LIVE',
+    likesCount: 685000,
+    mediaKey: 'boardroom_35v_tunnel',
+    fallbackGradient: 'from-amber-950 via-zinc-900 to-black',
+    pools: {
+      CC: {yes: 64000, no: 29000},
+    },
+    creatorPool: {
+      ccAmount: 4650,
+      claimStatus: 'UNCLAIMED',
+      claimToken: 'claim-35v-boardroom-810',
+      notified: false,
+    },
+    recentActivity: [
+      {id: 'kd1', handle: '@hoops.vc', side: 'YES', amount: 25000, coin: 'CC', timeAgo: '4s'},
+      {id: 'kd2', handle: '@easymoneysniper', side: 'YES', amount: 15000, coin: 'CC', timeAgo: '18s'},
+      {id: 'kd3', handle: '@fade.desk', side: 'NO', amount: 10000, coin: 'CC', timeAgo: '45s'},
+    ],
+    comments: [
+      {
+        id: 'ckd1',
+        handle: '@hoops.vc',
+        text: '35V + Boardroom clips hit both NBA Twitter and sports VC feeds simultaneously — 4.65M views already.',
+        stance: 'YES',
+        timeAgo: '1m',
+      },
+    ],
+  },
+  {
+    id: 'mkt-hartbeat-ventures',
+    handle: '@hartbeat',
+    creatorName: 'Hartbeat Ventures · Kevin Hart',
+    creatorRole: 'Hartbeat (Kevin Hart) · Comedy & Creator Live',
+    category: 'Creators',
+    subCategory: 'Events',
+    isOffTheClock: false,
+    socialSource: 'Live Stream',
+    question:
+      'Hartbeat Ventures (Kevin Hart): Will @hartbeat’s Comedy x Creator Live Roast Stage clear 150K Peak Viewers?',
+    resolutionCriteria:
+      'Settles YES if the @hartbeat live comedy roast & creator backstage broadcast surpasses 150,000 peak concurrent live viewers across platforms.',
+    metricLabel: 'Peak Viewers',
+    currentMetricValue: 118000,
+    targetMetricValue: 150000,
+    closesInSeconds: 22800,
+    status: 'LIVE',
+    likesCount: 842000,
+    mediaKey: 'hartbeat_comedy_stage',
+    mediaLayout: 'landscape',
+    fallbackGradient: 'from-red-950 via-amber-950 to-black',
+    pools: {
+      CC: {yes: 61500, no: 27500},
+    },
+    creatorPool: {
+      ccAmount: 4450,
+      claimStatus: 'UNCLAIMED',
+      claimToken: 'claim-hartbeat-810',
+      notified: false,
+    },
+    recentActivity: [
+      {id: 'hb1', handle: '@la.comedy', side: 'YES', amount: 25000, coin: 'CC', timeAgo: '5s'},
+      {id: 'hb2', handle: '@creator.roast', side: 'YES', amount: 15000, coin: 'CC', timeAgo: '20s'},
+      {id: 'hb3', handle: '@stream.short', side: 'NO', amount: 10000, coin: 'CC', timeAgo: '43s'},
+    ],
+    comments: [
+      {
+        id: 'chb1',
+        handle: '@la.comedy',
+        text: 'Kevin Hart bringing Twitch streamers onto the Hartbeat comedy stage has concurrency soaring.',
+        stance: 'YES',
+        timeAgo: '1m',
+      },
+    ],
+  },
+  {
+    id: 'mkt-sound-ventures-oseary',
+    handle: '@soundventures',
+    creatorName: 'Sound Ventures · Oseary & Kutcher',
+    creatorRole: 'Sound Ventures (Guy Oseary & Ashton Kutcher) · AI & Culture',
+    category: 'Tech',
+    subCategory: 'Creators',
+    isOffTheClock: false,
+    socialSource: 'Substack',
+    question:
+      'Sound Ventures (Guy Oseary & Ashton Kutcher): Will @soundventures’ AI x Consumer Culture memo cross 100K Restacks & shares in 48h?',
+    resolutionCriteria:
+      'Settles YES if the Sound Ventures AI & Culture Summit thesis post reaches 100,000+ combined Substack Restacks and X/IG founder shares within 48 hours.',
+    metricLabel: 'Restacks',
+    currentMetricValue: 74500,
+    targetMetricValue: 100000,
+    closesInSeconds: 33600,
+    status: 'LIVE',
+    likesCount: 396000,
+    mediaKey: 'sound_ventures_ai',
+    fallbackGradient: 'from-slate-900 via-zinc-900 to-black',
+    pools: {
+      CC: {yes: 57500, no: 26500},
+    },
+    creatorPool: {
+      ccAmount: 4200,
+      claimStatus: 'UNCLAIMED',
+      claimToken: 'claim-sound-ventures-810',
+      notified: false,
+    },
+    recentActivity: [
+      {id: 'sv1', handle: '@beverly.vc', side: 'YES', amount: 25000, coin: 'CC', timeAgo: '6s'},
+      {id: 'sv2', handle: '@ai.culture', side: 'YES', amount: 15000, coin: 'CC', timeAgo: '22s'},
+      {id: 'sv3', handle: '@bear.thesis', side: 'NO', amount: 5000, coin: 'CC', timeAgo: '48s'},
+    ],
+    comments: [
+      {
+        id: 'csv1',
+        handle: '@beverly.vc',
+        text: 'Guy Oseary & Ashton Kutcher bridging entertainment icons with frontier consumer AI always moves the market.',
+        stance: 'YES',
+        timeAgo: '2m',
+      },
+    ],
+  },
+  {
+    id: 'mkt-seven-seven-six',
+    handle: '@sevensevensix',
+    creatorName: 'Seven Seven Six · Alexis Ohanian',
+    creatorRole: "Seven Seven Six · Women's Sports & Culture",
+    category: "Women's Basketball",
+    subCategory: 'Tech',
+    isOffTheClock: false,
+    socialSource: 'IG Reels',
+    question:
+      "Seven Seven Six (Alexis Ohanian): Will @sevensevensix’s Women's Sports & Creator Ownership reel top 3.5M Views in 48h?",
+    resolutionCriteria:
+      "Settles YES if Alexis Ohanian & @sevensevensix's Women's Sports court-side ownership video passes 3,500,000 combined IG Reels and TikTok views in 48 hours.",
+    metricLabel: 'Views',
+    currentMetricValue: 2740000,
+    targetMetricValue: 3500000,
+    closesInSeconds: 29800,
+    status: 'LIVE',
+    likesCount: 468000,
+    mediaKey: 'seven_seven_six_vc',
+    fallbackGradient: 'from-pink-950 via-zinc-900 to-black',
+    pools: {
+      CC: {yes: 55000, no: 24500},
+    },
+    creatorPool: {
+      ccAmount: 3975,
+      claimStatus: 'UNCLAIMED',
+      claimToken: 'claim-776-810',
+      notified: false,
+    },
+    recentActivity: [
+      {id: 's76_1', handle: '@womens.hoops', side: 'YES', amount: 25000, coin: 'CC', timeAgo: '5s'},
+      {id: 's76_2', handle: '@athlos.fan', side: 'YES', amount: 15000, coin: 'CC', timeAgo: '19s'},
+      {id: 's76_3', handle: '@short.view', side: 'NO', amount: 5000, coin: 'CC', timeAgo: '46s'},
+    ],
+    comments: [
+      {
+        id: 'cs76_1',
+        handle: '@womens.hoops',
+        text: "Alexis & 776 have been early on women's sports valuation surges — 2.7M views and running hot.",
+        stance: 'YES',
+        timeAgo: '2m',
+      },
+    ],
+  },
+  {
+    id: 'mkt-a16z-speedrun-consumer',
+    handle: '@a16z',
+    creatorName: 'a16z Speedrun · Consumer Social',
+    creatorRole: 'Andreessen Horowitz · Games & Social Tech',
+    category: 'Tech',
+    subCategory: 'Creators',
+    isOffTheClock: false,
+    socialSource: 'Substack',
+    question:
+      'a16z Speedrun & Consumer: Will @a16z’s Interactive Social & Attention Apps memo clear 90K Restacks in 48h?',
+    resolutionCriteria:
+      'Settles YES if the @a16z Speedrun & Consumer team thesis post surpasses 90,000 combined Substack Restacks and founder shares within 48 hours.',
+    metricLabel: 'Restacks',
+    currentMetricValue: 68200,
+    targetMetricValue: 90000,
+    closesInSeconds: 35100,
+    status: 'LIVE',
+    likesCount: 388000,
+    mediaKey: 'a16z_speedrun_hub',
+    fallbackGradient: 'from-amber-950 via-zinc-900 to-black',
+    pools: {
+      CC: {yes: 60500, no: 27500},
+    },
+    creatorPool: {
+      ccAmount: 4400,
+      claimStatus: 'UNCLAIMED',
+      claimToken: 'claim-a16z-speedrun-810',
+      notified: false,
+    },
+    recentActivity: [
+      {id: 'az1', handle: '@sf.builders', side: 'YES', amount: 25000, coin: 'CC', timeAgo: '4s'},
+      {id: 'az2', handle: '@consumer.app', side: 'YES', amount: 15000, coin: 'CC', timeAgo: '17s'},
+      {id: 'az3', handle: '@saas.bear', side: 'NO', amount: 10000, coin: 'CC', timeAgo: '44s'},
+    ],
+    comments: [
+      {
+        id: 'caz1',
+        handle: '@sf.builders',
+        text: 'Speedrun cohorts are shipping consumer social x gaming hits nonstop right now.',
+        stance: 'YES',
+        timeAgo: '1m',
+      },
+    ],
+  },
+  {
+    id: 'mkt-tcg-chernin-sports',
+    handle: '@tcg',
+    creatorName: 'The Chernin Group (TCG) · Media',
+    creatorRole: 'TCG · Sports Media & Fan Ownership',
+    category: 'Brands',
+    subCategory: 'Athletes',
+    isOffTheClock: false,
+    socialSource: 'Substack',
+    question:
+      'The Chernin Group (TCG): Will @tcg’s Sports Media & Fan Economy report cross 75K Shares & Restacks in 48h?',
+    resolutionCriteria:
+      'Settles YES if @tcg’s annual Sports Media & Creator IP breakdown reaches 75,000+ verified founder & media executive shares within 48 hours.',
+    metricLabel: 'Shares',
+    currentMetricValue: 56400,
+    targetMetricValue: 75000,
+    closesInSeconds: 31800,
+    status: 'LIVE',
+    likesCount: 294000,
+    mediaKey: 'tcg_sports_media',
+    fallbackGradient: 'from-blue-950 via-zinc-900 to-black',
+    pools: {
+      CC: {yes: 51500, no: 24500},
+    },
+    creatorPool: {
+      ccAmount: 3800,
+      claimStatus: 'UNCLAIMED',
+      claimToken: 'claim-tcg-810',
+      notified: false,
+    },
+    recentActivity: [
+      {id: 'tcg1', handle: '@sports.exec', side: 'YES', amount: 25000, coin: 'CC', timeAgo: '6s'},
+      {id: 'tcg2', handle: '@media.rights', side: 'YES', amount: 15000, coin: 'CC', timeAgo: '23s'},
+      {id: 'tcg3', handle: '@linear.tv', side: 'NO', amount: 5000, coin: 'CC', timeAgo: '49s'},
+    ],
+    comments: [
+      {
+        id: 'ctcg1',
+        handle: '@sports.exec',
+        text: 'From Barstool to Funko to Exploding Kittens, TCG always nails where sports fans spend attention.',
+        stance: 'YES',
+        timeAgo: '2m',
+      },
+    ],
+  },
+  {
+    id: 'mkt-night-ventures-drop',
+    handle: '@nightmedia',
+    creatorName: 'Night Ventures · Creator Drop',
+    creatorRole: 'Night Media & Ventures · Austin',
+    category: 'Creators',
+    subCategory: 'Brands',
+    isOffTheClock: false,
+    socialSource: 'Shopify',
+    question:
+      'Night Ventures: Will @nightmedia’s next creator-incubated CPG launch hit $1.5M Shopify Sales in 24h?',
+    resolutionCriteria:
+      'Settles YES if verified Shopify checkout volume on Night Ventures’ featured creator product drop crosses $1,500,000 within 24 hours of launch.',
+    metricLabel: 'Shopify Sales',
+    metricPrefix: '$',
+    currentMetricValue: 1140000,
+    targetMetricValue: 1500000,
+    closesInSeconds: 24600,
+    status: 'LIVE',
+    likesCount: 542000,
+    mediaKey: 'night_ventures_studio',
+    fallbackGradient: 'from-fuchsia-950 via-zinc-900 to-black',
+    pools: {
+      CC: {yes: 56500, no: 26000},
+    },
+    creatorPool: {
+      ccAmount: 4125,
+      claimStatus: 'UNCLAIMED',
+      claimToken: 'claim-night-ventures-810',
+      notified: false,
+    },
+    recentActivity: [
+      {id: 'nv1', handle: '@austin.drops', side: 'YES', amount: 25000, coin: 'CC', timeAgo: '5s'},
+      {id: 'nv2', handle: '@creator.cpg', side: 'YES', amount: 15000, coin: 'CC', timeAgo: '19s'},
+      {id: 'nv3', handle: '@retail.bear', side: 'NO', amount: 5000, coin: 'CC', timeAgo: '42s'},
+    ],
+    comments: [
+      {
+        id: 'cnv1',
+        handle: '@austin.drops',
+        text: 'Night Media creator distribution turns every studio CPG product drop into an instant sellout.',
+        stance: 'YES',
+        timeAgo: '1m',
       },
     ],
   },
@@ -332,10 +875,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'nil_sneaker',
     fallbackGradient: 'from-rose-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 35000, no: 15000},
+      CC: {yes: 58000, no: 25000},
     },
     creatorPool: {
-      ccAmount: 2500,
+      ccAmount: 4150,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-nil-juju-810',
       notified: false,
@@ -377,10 +920,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'viral_tech_launch',
     fallbackGradient: 'from-amber-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 38500, no: 17000},
+      CC: {yes: 63500, no: 28000},
     },
     creatorPool: {
-      ccAmount: 2775,
+      ccAmount: 4575,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-viral-tech-810',
       notified: false,
@@ -422,10 +965,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'whoop_ant_arena',
     fallbackGradient: 'from-cyan-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 32000, no: 15000},
+      CC: {yes: 53000, no: 25000},
     },
     creatorPool: {
-      ccAmount: 2350,
+      ccAmount: 3900,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-athletes-padel-810',
       notified: false,
@@ -505,10 +1048,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
       ],
     },
     pools: {
-      CC: {yes: 29500, no: 15500},
+      CC: {yes: 48500, no: 25500},
     },
     creatorPool: {
-      ccAmount: 2250,
+      ccAmount: 3700,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-rhode-shopify-810',
       notified: false,
@@ -595,10 +1138,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
       ],
     },
     pools: {
-      CC: {yes: 32500, no: 18500},
+      CC: {yes: 53500, no: 30500},
     },
     creatorPool: {
-      ccAmount: 2550,
+      ccAmount: 4200,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-fanatics-merch-810',
       notified: false,
@@ -685,10 +1228,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
       ],
     },
     pools: {
-      CC: {yes: 38000, no: 17500},
+      CC: {yes: 62500, no: 29000},
     },
     creatorPool: {
-      ccAmount: 2775,
+      ccAmount: 4575,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-livenation-tour-810',
       notified: false,
@@ -765,10 +1308,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
       ],
     },
     pools: {
-      CC: {yes: 33500, no: 15500},
+      CC: {yes: 55500, no: 25500},
     },
     creatorPool: {
-      ccAmount: 2450,
+      ccAmount: 4050,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-hyrox-strava-810',
       notified: false,
@@ -817,10 +1360,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'higgsfield_creator_campaign',
     fallbackGradient: 'from-amber-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 37500, no: 17000},
+      CC: {yes: 62000, no: 28000},
     },
     creatorPool: {
-      ccAmount: 2725,
+      ccAmount: 4500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-higgsfield-creator-810',
       notified: false,
@@ -869,10 +1412,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'joshua_fury_hype',
     fallbackGradient: 'from-amber-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 46500, no: 20000},
+      CC: {yes: 76500, no: 33000},
     },
     creatorPool: {
-      ccAmount: 3325,
+      ccAmount: 5475,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-joshua-fury-hype-810',
       notified: false,
@@ -921,10 +1464,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'paul_cedric_xmaseve',
     fallbackGradient: 'from-rose-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 39500, no: 18500},
+      CC: {yes: 65000, no: 30500},
     },
     creatorPool: {
-      ccAmount: 2900,
+      ccAmount: 4775,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-paul-cedric-xmaseve-810',
       notified: false,
@@ -973,10 +1516,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'misfits_boxing_dec18',
     fallbackGradient: 'from-fuchsia-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 35500, no: 15500},
+      CC: {yes: 58500, no: 25500},
     },
     creatorPool: {
-      ccAmount: 2550,
+      ccAmount: 4200,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-misfits-dec18-810',
       notified: false,
@@ -1029,10 +1572,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
       rightLabel: 'Logan Paul',
     },
     pools: {
-      CC: {yes: 40500, no: 35500},
+      CC: {yes: 67000, no: 58500},
     },
     creatorPool: {
-      ccAmount: 3800,
+      ccAmount: 6275,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-rivals-paul-810',
       notified: false,
@@ -1087,10 +1630,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
       rightLabel: 'Kevin Wai',
     },
     pools: {
-      CC: {yes: 28000, no: 25000},
+      CC: {yes: 46000, no: 41500},
     },
     creatorPool: {
-      ccAmount: 2650,
+      ccAmount: 4375,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-rivals-builn-810',
       notified: false,
@@ -1135,10 +1678,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
       rightLabel: 'Ronaldo',
     },
     pools: {
-      CC: {yes: 54000, no: 50500},
+      CC: {yes: 89000, no: 83500},
     },
     creatorPool: {
-      ccAmount: 5225,
+      ccAmount: 8625,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-rivals-goat-810',
       notified: false,
@@ -1211,10 +1754,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
       },
     },
     pools: {
-      CC: {yes: 37000, no: 35000},
+      CC: {yes: 61000, no: 58000},
     },
     creatorPool: {
-      ccAmount: 3600,
+      ccAmount: 5950,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-whoop-f1-rivals-810',
       notified: false,
@@ -1273,10 +1816,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
       },
     },
     pools: {
-      CC: {yes: 33000, no: 17500},
+      CC: {yes: 54500, no: 29000},
     },
     creatorPool: {
-      ccAmount: 2525,
+      ccAmount: 4175,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-whoop-f1-cockpit-810',
       notified: false,
@@ -1328,10 +1871,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
       },
     },
     pools: {
-      CC: {yes: 40000, no: 15500},
+      CC: {yes: 66000, no: 25500},
     },
     creatorPool: {
-      ccAmount: 2775,
+      ccAmount: 4575,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-whoop-ant-810',
       notified: false,
@@ -1383,10 +1926,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
       },
     },
     pools: {
-      CC: {yes: 29500, no: 15000},
+      CC: {yes: 48500, no: 25000},
     },
     creatorPool: {
-      ccAmount: 2225,
+      ccAmount: 3675,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-whoop-invitational-810',
       notified: false,
@@ -1427,10 +1970,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'rholdn_reunion_amanda',
     fallbackGradient: 'from-fuchsia-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 43500, no: 18000},
+      CC: {yes: 72000, no: 29500},
     },
     creatorPool: {
-      ccAmount: 3075,
+      ccAmount: 5075,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-rholdn-amanda-810',
       notified: false,
@@ -1481,10 +2024,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     videoUrl: '/assets/bricksbykhaled_rholdn_lego.mp4',
     fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 35500, no: 16500},
+      CC: {yes: 58500, no: 27000},
     },
     creatorPool: {
-      ccAmount: 2600,
+      ccAmount: 4275,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-bricksbykhaled-810',
       notified: false,
@@ -1534,10 +2077,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     videoUrl: '/assets/redbull_dance_your_style.mp4',
     fallbackGradient: 'from-red-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 34500, no: 15500},
+      CC: {yes: 57000, no: 25500},
     },
     creatorPool: {
-      ccAmount: 2500,
+      ccAmount: 4125,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-redbulldance-810',
       notified: false,
@@ -1613,10 +2156,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
       ],
     },
     pools: {
-      CC: {yes: 28000, no: 12000},
+      CC: {yes: 46000, no: 20000},
     },
     creatorPool: {
-      ccAmount: 2000,
+      ccAmount: 3300,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-wiz-strava-810',
       notified: false,
@@ -1657,10 +2200,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'steven_bartlett_podcast',
     fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 26000, no: 13000},
+      CC: {yes: 43000, no: 21500},
     },
     creatorPool: {
-      ccAmount: 1950,
+      ccAmount: 3225,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-steven-doac-810',
       notified: false,
@@ -1701,10 +2244,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'internet_invitational_golf',
     fallbackGradient: 'from-sky-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 31500, no: 13500},
+      CC: {yes: 52000, no: 22500},
     },
     creatorPool: {
-      ccAmount: 2250,
+      ccAmount: 3725,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-invitational-810',
       notified: false,
@@ -1754,10 +2297,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'shopify_drop_packing',
     fallbackGradient: 'from-zinc-900 via-stone-900 to-black',
     pools: {
-      CC: {yes: 29500, no: 12500},
+      CC: {yes: 48500, no: 20500},
     },
     creatorPool: {
-      ccAmount: 2100,
+      ccAmount: 3450,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-corteiz-shopify-810',
       notified: false,
@@ -1799,10 +2342,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'amp_marathon_stream',
     fallbackGradient: 'from-violet-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 33000, no: 13500},
+      CC: {yes: 54500, no: 22500},
     },
     creatorPool: {
-      ccAmount: 2325,
+      ccAmount: 3850,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-amp-live-810',
       notified: false,
@@ -1843,10 +2386,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'stadium_ticket_sellout',
     fallbackGradient: 'from-blue-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 36500, no: 15000},
+      CC: {yes: 60000, no: 25000},
     },
     creatorPool: {
-      ccAmount: 2575,
+      ccAmount: 4250,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-badbunny-tix-810',
       notified: false,
@@ -1887,10 +2430,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'netflix_premiere_night',
     fallbackGradient: 'from-red-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 33500, no: 16000},
+      CC: {yes: 55500, no: 26500},
     },
     creatorPool: {
-      ccAmount: 2475,
+      ccAmount: 4100,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-netflix-views-810',
       notified: false,
@@ -1932,10 +2475,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'imax_box_office_opening',
     fallbackGradient: 'from-amber-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 31000, no: 17000},
+      CC: {yes: 51000, no: 28000},
     },
     creatorPool: {
-      ccAmount: 2400,
+      ccAmount: 3950,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-boxoffice-810',
       notified: false,
@@ -1976,10 +2519,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'uk_studio_shazam_snippet',
     fallbackGradient: 'from-sky-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 24500, no: 11000},
+      CC: {yes: 40500, no: 18000},
     },
     creatorPool: {
-      ccAmount: 1775,
+      ccAmount: 2925,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-cench-shazam-810',
       notified: false,
@@ -2020,10 +2563,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'snkrs_shock_drop_queue',
     fallbackGradient: 'from-stone-900 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 30500, no: 12000},
+      CC: {yes: 50500, no: 20000},
     },
     creatorPool: {
-      ccAmount: 2125,
+      ccAmount: 3525,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-snkrs-drop-810',
       notified: false,
@@ -2064,10 +2607,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'gary_vee_nyc',
     fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 20500, no: 10000},
+      CC: {yes: 34000, no: 16500},
     },
     creatorPool: {
-      ccAmount: 1525,
+      ccAmount: 2525,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-garyvee-810',
       notified: false,
@@ -2108,10 +2651,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'david_beckham_pitch',
     fallbackGradient: 'from-pink-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 35000, no: 13500},
+      CC: {yes: 58000, no: 22500},
     },
     creatorPool: {
-      ccAmount: 2425,
+      ccAmount: 4025,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-beckham-810',
       notified: false,
@@ -2152,10 +2695,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'rio_ferdinand_five',
     fallbackGradient: 'from-red-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 22500, no: 11000},
+      CC: {yes: 37000, no: 18000},
     },
     creatorPool: {
-      ccAmount: 1675,
+      ccAmount: 2750,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-rio-810',
       notified: false,
@@ -2196,10 +2739,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'travis_scott_stage',
     fallbackGradient: 'from-orange-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 38500, no: 15000},
+      CC: {yes: 63500, no: 25000},
     },
     creatorPool: {
-      ccAmount: 2675,
+      ccAmount: 4425,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-travis-810',
       notified: false,
@@ -2240,10 +2783,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'snoop_dogg_sideline',
     fallbackGradient: 'from-blue-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 29500, no: 10500},
+      CC: {yes: 48500, no: 17500},
     },
     creatorPool: {
-      ccAmount: 2000,
+      ccAmount: 3300,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-snoop-810',
       notified: false,
@@ -2284,10 +2827,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'alex_pereira_ufc',
     fallbackGradient: 'from-red-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 34000, no: 11500},
+      CC: {yes: 56000, no: 19000},
     },
     creatorPool: {
-      ccAmount: 2275,
+      ccAmount: 3750,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-poatan-810',
       notified: false,
@@ -2328,10 +2871,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'shohei_ohtani_dodgers',
     fallbackGradient: 'from-blue-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 30500, no: 11000},
+      CC: {yes: 50500, no: 18000},
     },
     creatorPool: {
-      ccAmount: 2075,
+      ccAmount: 3425,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-ohtani-810',
       notified: false,
@@ -2372,10 +2915,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'gta6_wasted_parody',
     fallbackGradient: 'from-fuchsia-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 35500, no: 15500},
+      CC: {yes: 58500, no: 25500},
     },
     creatorPool: {
-      ccAmount: 2550,
+      ccAmount: 4200,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-wasted-810',
       notified: false,
@@ -2416,10 +2959,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'arena_ticket_sellout',
     fallbackGradient: 'from-violet-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 29500, no: 15000},
+      CC: {yes: 48500, no: 25000},
     },
     creatorPool: {
-      ccAmount: 2225,
+      ccAmount: 3675,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-tickets-810',
       notified: false,
@@ -2460,10 +3003,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'athlete_tunnel',
     fallbackGradient: 'from-amber-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 23000, no: 10000},
+      CC: {yes: 38000, no: 16500},
     },
     creatorPool: {
-      ccAmount: 1650,
+      ccAmount: 2725,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-padel-810',
       notified: false,
@@ -2504,10 +3047,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'redbull_alpine_stunt',
     fallbackGradient: 'from-blue-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 37500, no: 13000},
+      CC: {yes: 62000, no: 21500},
     },
     creatorPool: {
-      ccAmount: 2525,
+      ccAmount: 4175,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-redbull-810',
       notified: false,
@@ -2548,10 +3091,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'carabao_wembley_celebration',
     fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 18500, no: 8500},
+      CC: {yes: 30500, no: 15000},
     },
     creatorPool: {
-      ccAmount: 1350,
+      ccAmount: 2275,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-carabao-810',
       notified: false,
@@ -2592,10 +3135,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'gta_leonida_aerial',
     fallbackGradient: 'from-orange-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 33000, no: 13500},
+      CC: {yes: 54500, no: 22500},
     },
     creatorPool: {
-      ccAmount: 2325,
+      ccAmount: 3850,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-gta6map-810',
       notified: false,
@@ -2644,10 +3187,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'kai_marathon_room',
     fallbackGradient: 'from-purple-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 39500, no: 18000},
+      CC: {yes: 65000, no: 29500},
     },
     creatorPool: {
-      ccAmount: 2875,
+      ccAmount: 4725,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-kaicenat-810',
       notified: false,
@@ -2688,10 +3231,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'speed_shibuya_flip',
     fallbackGradient: 'from-rose-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 24500, no: 10500},
+      CC: {yes: 40500, no: 17500},
     },
     creatorPool: {
-      ccAmount: 1750,
+      ccAmount: 2900,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-speed-810',
       notified: false,
@@ -2732,10 +3275,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'gta_beach_boardwalk',
     fallbackGradient: 'from-pink-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 29000, no: 17500},
+      CC: {yes: 48000, no: 29000},
     },
     creatorPool: {
-      ccAmount: 2325,
+      ccAmount: 3850,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-gta6npc-810',
       notified: false,
@@ -2776,10 +3319,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'viral_bodega_shoot',
     fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 19000, no: 12500},
+      CC: {yes: 31500, no: 20500},
     },
     creatorPool: {
-      ccAmount: 1575,
+      ccAmount: 2600,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-sound-810',
       notified: false,
@@ -2820,10 +3363,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'golf_sunset_green',
     fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 21000, no: 9500},
+      CC: {yes: 34500, no: 15500},
     },
     creatorPool: {
-      ccAmount: 1525,
+      ccAmount: 2500,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-golf-810',
       notified: false,
@@ -2864,10 +3407,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'basketball_tunnel_fit',
     fallbackGradient: 'from-sky-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 27500, no: 12000},
+      CC: {yes: 45500, no: 20000},
     },
     creatorPool: {
-      ccAmount: 1975,
+      ccAmount: 3275,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-nba-810',
       notified: false,
@@ -2908,10 +3451,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'f1_night_pitlane',
     fallbackGradient: 'from-cyan-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 31500, no: 13500},
+      CC: {yes: 52000, no: 22500},
     },
     creatorPool: {
-      ccAmount: 2250,
+      ccAmount: 3725,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-f1-810',
       notified: false,
@@ -2952,10 +3495,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'nascar_superspeedway_pack',
     fallbackGradient: 'from-amber-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 20000, no: 10500},
+      CC: {yes: 33000, no: 17500},
     },
     creatorPool: {
-      ccAmount: 1525,
+      ccAmount: 2525,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-nascar-810',
       notified: false,
@@ -2996,10 +3539,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'gta_vice_highway',
     fallbackGradient: 'from-indigo-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 46000, no: 19000},
+      CC: {yes: 76000, no: 31500},
     },
     creatorPool: {
-      ccAmount: 3250,
+      ccAmount: 5375,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-gta6-810',
       notified: false,
@@ -3048,10 +3591,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'flag_football',
     fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 19500, no: 9000},
+      CC: {yes: 32000, no: 15000},
     },
     creatorPool: {
-      ccAmount: 1425,
+      ccAmount: 2350,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-flag-810',
       notified: false,
@@ -3092,10 +3635,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'wellness_plunge',
     fallbackGradient: 'from-cyan-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 15500, no: 8500},
+      CC: {yes: 25500, no: 15000},
     },
     creatorPool: {
-      ccAmount: 1200,
+      ccAmount: 2025,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-wellness-810',
       notified: false,
@@ -3136,10 +3679,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'mrbeast_vault',
     fallbackGradient: 'from-slate-900 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 35500, no: 17000},
+      CC: {yes: 58500, no: 28000},
     },
     creatorPool: {
-      ccAmount: 2625,
+      ccAmount: 4325,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-mrbeast-810',
       notified: false,
@@ -3188,10 +3731,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'mma_locker',
     fallbackGradient: 'from-amber-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 22500, no: 10500},
+      CC: {yes: 37000, no: 17500},
     },
     creatorPool: {
-      ccAmount: 1650,
+      ccAmount: 2725,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-doumbe-810',
       notified: false,
@@ -3240,10 +3783,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'boxing_walkout',
     fallbackGradient: 'from-neutral-900 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 27000, no: 20500},
+      CC: {yes: 44500, no: 34000},
     },
     creatorPool: {
-      ccAmount: 2375,
+      ccAmount: 3925,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-jakepaul-810',
       notified: false,
@@ -3292,10 +3835,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'poppi_product',
     fallbackGradient: 'from-rose-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 15500, no: 8500},
+      CC: {yes: 25500, no: 15000},
     },
     creatorPool: {
-      ccAmount: 1200,
+      ccAmount: 2025,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-poppi-810',
       notified: false,
@@ -3336,10 +3879,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'bloom_product',
     fallbackGradient: 'from-emerald-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 12000, no: 11000},
+      CC: {yes: 20000, no: 18000},
     },
     creatorPool: {
-      ccAmount: 1150,
+      ccAmount: 1900,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-bloom-810',
       notified: false,
@@ -3380,10 +3923,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'nude_project',
     fallbackGradient: 'from-stone-900 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 18500, no: 7500},
+      CC: {yes: 30500, no: 15000},
     },
     creatorPool: {
-      ccAmount: 1300,
+      ccAmount: 2275,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-nudeproject-810',
       notified: false,
@@ -3424,10 +3967,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'nil_sneaker',
     fallbackGradient: 'from-amber-950 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 16000, no: 7500},
+      CC: {yes: 26500, no: 15000},
     },
     creatorPool: {
-      ccAmount: 1175,
+      ccAmount: 2075,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-maya-810',
       notified: false,
@@ -3468,10 +4011,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'athlete_tunnel',
     fallbackGradient: 'from-slate-900 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 12000, no: 8000},
+      CC: {yes: 20000, no: 15000},
     },
     creatorPool: {
-      ccAmount: 1000,
+      ccAmount: 1750,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-marcus-810',
       notified: false,
@@ -3512,10 +4055,10 @@ export const INITIAL_MARKETS: AttentionMarket[] = [
     mediaKey: 'festival_stage',
     fallbackGradient: 'from-stone-900 via-zinc-900 to-black',
     pools: {
-      CC: {yes: 23000, no: 11000},
+      CC: {yes: 38000, no: 18000},
     },
     creatorPool: {
-      ccAmount: 1700,
+      ccAmount: 2800,
       claimStatus: 'UNCLAIMED',
       claimToken: 'claim-solstice-810',
       notified: false,
