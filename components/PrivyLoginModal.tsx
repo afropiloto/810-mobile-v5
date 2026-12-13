@@ -2,7 +2,17 @@
 
 import {useEffect, useState} from 'react';
 import Link from 'next/link';
-import {Check, KeyRound, Mail, ShieldCheck, Trash2, X} from 'lucide-react';
+import {
+  Check,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  Mail,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type {
   PrivySession,
   SocialProvider,
@@ -12,6 +22,7 @@ import BrandWordmark, {SpectrumRule} from './BrandWordmark';
 import SocialBrandLogo from './SocialBrandLogo';
 
 interface AuthenticatedPayload {
+  sessionToken?: string;
   session: PrivySession;
   account: {
     ccBalance: number;
@@ -34,6 +45,7 @@ interface PrivyLoginModalProps {
   isOpen: boolean;
   onClose: () => void;
   session: PrivySession | null;
+  sessionToken?: string | null;
   onAuthenticated: (payload: AuthenticatedPayload) => void;
   onLogout: () => void;
   onDeleteAccount: () => Promise<void>;
@@ -42,60 +54,32 @@ interface PrivyLoginModalProps {
 const SOCIAL_PROVIDERS: {
   provider: Exclude<SocialProvider, 'Email'>;
   label: string;
-  defaultHandle: string;
-  displayName: string;
 }[] = [
-  {
-    provider: 'Apple',
-    label: 'Continue with Apple',
-    defaultHandle: '@alex.apple',
-    displayName: 'Alex · Apple',
-  },
-  {
-    provider: 'Google',
-    label: 'Continue with Google',
-    defaultHandle: '@alex.810',
-    displayName: 'Alex · Google',
-  },
-  {
-    provider: 'TikTok',
-    label: 'Continue with TikTok',
-    defaultHandle: '@alex.tok',
-    displayName: 'Alex · TikTok',
-  },
-  {
-    provider: 'Instagram',
-    label: 'Continue with Instagram',
-    defaultHandle: '@alex.ig',
-    displayName: 'Alex · Instagram',
-  },
-  {
-    provider: 'Snapchat',
-    label: 'Continue with Snapchat',
-    defaultHandle: '@alex.snap',
-    displayName: 'Alex · Snapchat',
-  },
-  {
-    provider: 'Whop',
-    label: 'Continue with Whop',
-    defaultHandle: '@alex.whop',
-    displayName: 'Alex · Whop',
-  },
+  {provider: 'Apple', label: 'Apple'},
+  {provider: 'Google', label: 'Google'},
+  {provider: 'TikTok', label: 'TikTok'},
+  {provider: 'Instagram', label: 'Instagram'},
+  {provider: 'Snapchat', label: 'Snapchat'},
+  {provider: 'Whop', label: 'Whop'},
 ];
 
 export default function PrivyLoginModal({
   isOpen,
   onClose,
   session,
+  sessionToken,
   onAuthenticated,
   onLogout,
   onDeleteAccount,
 }: PrivyLoginModalProps) {
-  const [authTab, setAuthTab] = useState<'social' | 'email'>('social');
+  const [authTab, setAuthTab] = useState<'password' | 'otp' | 'social'>('social');
+  const [emailAuthMode, setEmailAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [customHandle, setCustomHandle] = useState('');
   const [draftHandle, setDraftHandle] = useState<string | null>(null);
   const [profileSaved, setProfileSaved] = useState(false);
-  const [email, setEmail] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [previewOtpHint, setPreviewOtpHint] = useState<string | null>(null);
@@ -130,6 +114,7 @@ export default function PrivyLoginModal({
       if (event.data.type === 'OAUTH_AUTH_SUCCESS' && event.data.payload) {
         const p = event.data.payload;
         onAuthenticated({
+          sessionToken: p.sessionToken,
           session: p.session,
           account: p.account,
           bids: p.bids ?? [],
@@ -149,6 +134,55 @@ export default function PrivyLoginModal({
   }, [isOpen, onAuthenticated, onClose]);
 
   if (!isOpen) return null;
+
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setErrorText(null);
+    try {
+      const mode = emailAuthMode === 'signup' ? 'email_signup' : 'email_signin';
+      const res = await fetch('/api/auth/session', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          mode,
+          provider: 'Email',
+          email: email.trim(),
+          password,
+          ...(emailAuthMode === 'signup' && customHandle.trim()
+            ? {handle: customHandle.trim()}
+            : {}),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setErrorText(
+          data.error ||
+            (emailAuthMode === 'signup'
+              ? 'Could not create account.'
+              : 'Invalid email or password.')
+        );
+      } else {
+        onAuthenticated({
+          sessionToken: data.sessionToken,
+          session: data.session,
+          account: data.account,
+          bids: data.bids ?? [],
+          likedMarketIds: data.likedMarketIds,
+          followedHandles: data.followedHandles,
+        });
+        setEmail('');
+        setPassword('');
+        setCustomHandle('');
+        setShowPassword(false);
+        onClose();
+      }
+    } catch {
+      setErrorText('Network error reaching server. Try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -203,9 +237,10 @@ export default function PrivyLoginModal({
         setErrorText(data.error || 'Verification failed.');
       } else {
         onAuthenticated({
+          sessionToken: data.sessionToken,
           session: data.session,
           account: data.account,
-          bids: data.bids,
+          bids: data.bids ?? [],
           likedMarketIds: data.likedMarketIds,
           followedHandles: data.followedHandles,
         });
@@ -223,17 +258,22 @@ export default function PrivyLoginModal({
     }
   };
 
-  const handleSocialLogin = async (item: (typeof SOCIAL_PROVIDERS)[number]) => {
+  const handleSocialLogin = (item: (typeof SOCIAL_PROVIDERS)[number]) => {
     setErrorText(null);
     const config = oauthConfigs[item.provider];
 
-    // Real custom external OAuth popup (Supabase Auth or direct provider OAuth)
     if (config?.configured && config.url) {
       setSubmitting(true);
       const width = 520;
       const height = 660;
-      const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - width) / 2));
-      const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - height) / 2));
+      const left = Math.max(
+        0,
+        Math.round(window.screenX + (window.outerWidth - width) / 2)
+      );
+      const top = Math.max(
+        0,
+        Math.round(window.screenY + (window.outerHeight - height) / 2)
+      );
       const popup = window.open(
         config.url,
         '810_social_oauth',
@@ -246,47 +286,9 @@ export default function PrivyLoginModal({
       return;
     }
 
-    // Instant signed session fallback when provider OAuth keys are not yet configured in env
-    setSubmitting(true);
-    const clean = customHandle.trim();
-    const formattedHandle = clean
-      ? clean.startsWith('@')
-        ? clean
-        : `@${clean}`
-      : item.defaultHandle;
-
-    try {
-      const res = await fetch('/api/auth/session', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          mode: 'social',
-          provider: item.provider,
-          handle: formattedHandle,
-          displayName: clean
-            ? `${formattedHandle} · ${item.provider}`
-            : item.displayName,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        setErrorText(data.error || 'Could not complete sign in.');
-      } else {
-        onAuthenticated({
-          session: data.session,
-          account: data.account,
-          bids: data.bids,
-          likedMarketIds: data.likedMarketIds,
-          followedHandles: data.followedHandles,
-        });
-        setCustomHandle('');
-        onClose();
-      }
-    } catch {
-      setErrorText('Network error signing in.');
-    } finally {
-      setSubmitting(false);
-    }
+    setErrorText(
+      `${item.provider} sign-in isn’t connected yet. Sign in with Email or Email Code below.`
+    );
   };
 
   const handleSaveHandle = async (e: React.FormEvent) => {
@@ -295,9 +297,15 @@ export default function PrivyLoginModal({
     setSubmitting(true);
     setErrorText(null);
     try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (sessionToken) {
+        headers.Authorization = `Bearer ${sessionToken}`;
+      }
       const res = await fetch('/api/auth/session', {
         method: 'PATCH',
-        headers: {'Content-Type': 'application/json'},
+        headers,
         body: JSON.stringify({handle: editHandle.trim()}),
       });
       const data = await res.json();
@@ -341,12 +349,16 @@ export default function PrivyLoginModal({
             <div>
               <BrandWordmark size="sm" className="mb-1.5" />
               <h2 className="font-display text-lg font-extrabold text-[#F7DBB0]">
-                {session ? 'Your 810 Account' : 'Sign in to 810'}
+                {session
+                  ? 'Your 810 Account'
+                  : authTab === 'password' && emailAuthMode === 'signup'
+                    ? 'Create your 810 Account'
+                    : 'Sign in to 810'}
               </h2>
               <p className="mt-0.5 text-xs text-zinc-400">
                 {session
                   ? 'Signed in · Synced ATTN, XP & rankings'
-                  : 'Sign in with social or email to make calls, chat, and earn XP'}
+                  : 'Save your ATTN balance, predictions, and XP across sessions'}
               </p>
             </div>
             <button
@@ -369,7 +381,7 @@ export default function PrivyLoginModal({
                   </p>
                   <p className="text-xs text-zinc-400 truncate">
                     {session.email
-                      ? `${session.email} · Verified`
+                      ? `${session.email} · Synced`
                       : `Connected via ${session.provider}`}
                   </p>
                 </div>
@@ -390,6 +402,7 @@ export default function PrivyLoginModal({
                     onChange={(e) => {
                       setDraftHandle(e.target.value);
                       setProfileSaved(false);
+                      setErrorText(null);
                     }}
                     placeholder="@yourhandle"
                     className="min-h-[42px] flex-1 rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-sm text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none"
@@ -460,8 +473,8 @@ export default function PrivyLoginModal({
             </div>
           ) : (
             <div className="mt-4 space-y-4">
-              {/* Switch between Social OAuth & Email OTP */}
-              <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-[#100F12] p-1">
+              {/* Auth Method Tabs: Social | Email | Email Code */}
+              <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-[#100F12] p-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -480,11 +493,26 @@ export default function PrivyLoginModal({
                 <button
                   type="button"
                   onClick={() => {
-                    setAuthTab('email');
+                    setAuthTab('password');
                     setErrorText(null);
                   }}
                   className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-                    authTab === 'email'
+                    authTab === 'password'
+                      ? 'bg-[#FEC70A] text-black'
+                      : 'text-zinc-400 hover:text-[#FAF4EA]'
+                  }`}
+                >
+                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Email</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthTab('otp');
+                    setErrorText(null);
+                  }}
+                  className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    authTab === 'otp'
                       ? 'bg-[#FEC70A] text-black'
                       : 'text-zinc-400 hover:text-[#FAF4EA]'
                   }`}
@@ -494,26 +522,163 @@ export default function PrivyLoginModal({
                 </button>
               </div>
 
-              <div>
-                <label
-                  htmlFor="privy-social-handle"
-                  className="block text-xs font-medium text-zinc-400 mb-1"
-                >
-                  Display handle (optional)
-                </label>
-                <input
-                  id="privy-social-handle"
-                  type="text"
-                  value={customHandle}
-                  onChange={(e) => setCustomHandle(e.target.value)}
-                  placeholder="@yourhandle"
-                  className="min-h-[42px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
-                />
-              </div>
+              {authTab === 'password' ? (
+                <form onSubmit={handlePasswordSubmit} className="space-y-3">
+                  <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-[#100F12]/70 p-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmailAuthMode('signin');
+                        setErrorText(null);
+                      }}
+                      className={`min-h-[34px] rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                        emailAuthMode === 'signin'
+                          ? 'bg-white/12 text-[#FAF4EA]'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      Sign In
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmailAuthMode('signup');
+                        setErrorText(null);
+                      }}
+                      className={`min-h-[34px] rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                        emailAuthMode === 'signup'
+                          ? 'bg-white/12 text-[#FAF4EA]'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      Create Account
+                    </button>
+                  </div>
 
-              {authTab === 'email' ? (
+                  <div>
+                    <label
+                      htmlFor="auth-email-input"
+                      className="block text-xs font-medium text-zinc-400 mb-1"
+                    >
+                      Email address
+                    </label>
+                    <input
+                      id="auth-email-input"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        setErrorText(null);
+                      }}
+                      placeholder="you@domain.com"
+                      className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="auth-password-input"
+                      className="block text-xs font-medium text-zinc-400 mb-1"
+                    >
+                      Password {emailAuthMode === 'signup' && '(min 8 characters)'}
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="auth-password-input"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={emailAuthMode === 'signup' ? 8 : 1}
+                        autoComplete={
+                          emailAuthMode === 'signup'
+                            ? 'new-password'
+                            : 'current-password'
+                        }
+                        value={password}
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          setErrorText(null);
+                        }}
+                        placeholder="Enter your password"
+                        className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#100F12] pl-3.5 pr-11 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:text-white cursor-pointer"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {emailAuthMode === 'signup' && (
+                    <div>
+                      <label
+                        htmlFor="auth-signup-handle"
+                        className="block text-xs font-medium text-zinc-400 mb-1"
+                      >
+                        Public handle (optional)
+                      </label>
+                      <input
+                        id="auth-signup-handle"
+                        type="text"
+                        value={customHandle}
+                        onChange={(e) => {
+                          setCustomHandle(e.target.value);
+                          setErrorText(null);
+                        }}
+                        placeholder="@yourhandle"
+                        className="min-h-[42px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
+                      />
+                    </div>
+                  )}
+
+                  {errorText && (
+                    <p className="text-xs font-medium text-[#FF5E73]">
+                      {errorText}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="flex min-h-[46px] w-full items-center justify-center rounded-xl bg-[#FEC70A] px-4 text-sm font-bold text-black hover:bg-[#FFD646] disabled:opacity-50 cursor-pointer"
+                  >
+                    {submitting
+                      ? emailAuthMode === 'signup'
+                        ? 'Creating Account...'
+                        : 'Signing In...'
+                      : emailAuthMode === 'signup'
+                        ? 'Create Account · Get 25,000 ATTN'
+                        : 'Sign In'}
+                  </button>
+                </form>
+              ) : authTab === 'otp' ? (
                 !otpSent ? (
                   <form onSubmit={handleRequestOtp} className="space-y-3">
+                    <div>
+                      <label
+                        htmlFor="privy-otp-handle"
+                        className="block text-xs font-medium text-zinc-400 mb-1"
+                      >
+                        Display handle (optional)
+                      </label>
+                      <input
+                        id="privy-otp-handle"
+                        type="text"
+                        value={customHandle}
+                        onChange={(e) => setCustomHandle(e.target.value)}
+                        placeholder="@yourhandle"
+                        className="min-h-[42px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
+                      />
+                    </div>
                     <div>
                       <label
                         htmlFor="privy-email-input"
@@ -535,9 +700,21 @@ export default function PrivyLoginModal({
                       />
                     </div>
                     {errorText && (
-                      <p className="text-xs font-medium text-[#FF5E73]">
-                        {errorText}
-                      </p>
+                      <div className="space-y-2">
+                        <p className="text-xs font-medium text-[#FF5E73]">
+                          {errorText}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthTab('password');
+                            setErrorText(null);
+                          }}
+                          className="text-xs font-semibold text-[#FEC70A] underline cursor-pointer"
+                        >
+                          Use Email &amp; Password instead
+                        </button>
+                      </div>
                     )}
                     <button
                       type="submit"
@@ -608,37 +785,50 @@ export default function PrivyLoginModal({
                   </form>
                 )
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-3">
+                  <p className="text-xs text-zinc-400">
+                    Choose a social account or{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthTab('password');
+                        setErrorText(null);
+                      }}
+                      className="font-semibold text-[#FEC70A] hover:underline cursor-pointer"
+                    >
+                      sign in with email
+                    </button>
+                    .
+                  </p>
                   {errorText && (
-                    <p className="text-xs font-medium text-[#FF5E73]">
-                      {errorText}
-                    </p>
+                    <div className="rounded-xl border border-[#ED0A2C]/35 bg-[#ED0A2C]/10 p-3 text-xs text-[#FF8A9A] space-y-1.5">
+                      <p className="font-medium">{errorText}</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthTab('password');
+                          setErrorText(null);
+                        }}
+                        className="font-bold text-[#FEC70A] underline cursor-pointer"
+                      >
+                        Use Email &amp; Password
+                      </button>
+                    </div>
                   )}
-                  {SOCIAL_PROVIDERS.map((item) => {
-                    const cfg = oauthConfigs[item.provider];
-                    const badgeText = cfg?.configured ? 'Ready' : 'Continue';
-                    return (
+                  <div className="grid grid-cols-2 gap-2">
+                    {SOCIAL_PROVIDERS.map((item) => (
                       <button
                         key={item.provider}
                         type="button"
                         disabled={submitting}
                         onClick={() => handleSocialLogin(item)}
-                        className="flex min-h-[46px] w-full items-center justify-between rounded-xl border border-white/10 bg-[#100F12] px-3.5 text-sm font-semibold text-[#FAF4EA] hover:border-[#F7DBB0]/30 hover:bg-zinc-800/80 active:scale-[0.99] disabled:opacity-50 transition-all cursor-pointer"
+                        className="flex min-h-[48px] w-full items-center gap-2.5 rounded-xl border border-white/10 bg-[#100F12] px-3.5 text-sm font-semibold text-[#FAF4EA] hover:border-[#F7DBB0]/30 hover:bg-zinc-800/80 active:scale-[0.99] disabled:opacity-50 transition-all cursor-pointer"
                       >
-                        <span className="inline-flex items-center gap-3">
-                          <SocialBrandLogo provider={item.provider} />
-                          <span>{item.label}</span>
-                        </span>
-                        <span
-                          className={`text-[11px] font-medium ${
-                            cfg?.configured ? 'text-[#FEC70A]' : 'text-zinc-500'
-                          }`}
-                        >
-                          {badgeText}
-                        </span>
+                        <SocialBrandLogo provider={item.provider} />
+                        <span className="truncate">{item.label}</span>
                       </button>
-                    );
-                  })}
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

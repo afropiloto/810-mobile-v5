@@ -26,11 +26,32 @@ import type {
 } from './parimutuel';
 import {calculateParimutuelQuote, getXpTier} from './parimutuel';
 import {
+  dbDeletePlayer,
+  dbFindPlayerByEmail,
+  dbFindPlayerByExternalId,
+  dbFindPlayerByHandle,
+  dbFindPlayerById,
+  dbGetMeta,
+  dbLoadAllMarkets,
+  dbLoadAllPlayers,
+  dbLoadAuditLog,
+  dbLoadSettings,
+  dbSaveAuditLog,
+  dbSaveSettings,
+  dbSetMeta,
+  dbUpsertManyMarkets,
+  dbUpsertMarket,
+  dbUpsertPlayer,
+} from './local-db';
+import {
   hashAdminPasscode,
+  hashPassword,
   verifyAdminPasscodeHash,
+  verifyPasswordHash,
 } from './session-auth';
 import {
   deletePlayerFromSupabase,
+  findPlayerByEmailInSupabase,
   isSupabaseDbConfigured,
   loadSnapshotFromSupabase,
   syncMarketToSupabase,
@@ -52,6 +73,10 @@ export interface PlayerRecord {
   likedMarketIds?: string[];
   followedHandles?: string[];
   clickedMarketIds?: string[];
+  passwordHash?: string;
+  externalUserId?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface AdminAuditEntry {
@@ -322,9 +347,13 @@ function reconcileMarketsWithInitial(
       resolutionMode: existing.resolutionMode,
       verifiedApiSource: existing.verifiedApiSource,
       lastVerifiedAt: existing.lastVerifiedAt,
-      currentMetricValue: shouldReviveExpiredSeed
-        ? Math.min(existing.currentMetricValue, Math.max(init.currentMetricValue, existing.currentMetricValue))
-        : existing.currentMetricValue,
+      currentMetricValue:
+        init.metricLabel !== existing.metricLabel ||
+        init.targetMetricValue !== existing.targetMetricValue
+          ? init.currentMetricValue
+          : shouldReviveExpiredSeed
+            ? Math.min(existing.currentMetricValue, Math.max(init.currentMetricValue, existing.currentMetricValue))
+            : existing.currentMetricValue,
       likesCount: existing.likesCount,
       sharesCount:
         typeof existing.sharesCount === 'number'
@@ -389,7 +418,19 @@ function createGuestPlayer(): PlayerRecord {
   };
 }
 
-function loadFromDisk(): PersistedStorePayload | null {
+function savePlayer(store: ServerStoreState, player: PlayerRecord) {
+  if (!player.playerId || player.playerId === 'guest') return;
+  store.players[player.playerId] = player;
+  dbUpsertPlayer(player);
+  void syncPlayerToSupabase(player);
+}
+
+function saveMarket(market: AttentionMarket) {
+  dbUpsertMarket(market);
+  void syncMarketToSupabase(market);
+}
+
+function loadFromLegacyJson(): PersistedStorePayload | null {
   try {
     if (!fs.existsSync(STATE_FILE_PATH)) return null;
     const raw = fs.readFileSync(STATE_FILE_PATH, 'utf8');
@@ -404,29 +445,6 @@ function loadFromDisk(): PersistedStorePayload | null {
     return parsed;
   } catch {
     return null;
-  }
-}
-
-function persistToDisk(store: ServerStoreState) {
-  try {
-    const dir = path.dirname(STATE_FILE_PATH);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, {recursive: true});
-    }
-    const payload: PersistedStorePayload = {
-      markets: store.markets,
-      players: store.players,
-      auditLog: store.auditLog.slice(0, 100),
-      settings: store.settings,
-      ...(store.adminCredentialHash
-        ? {adminCredentialHash: store.adminCredentialHash}
-        : {}),
-    };
-    const tempPath = `${STATE_FILE_PATH}.tmp`;
-    fs.writeFileSync(tempPath, JSON.stringify(payload), 'utf8');
-    fs.renameSync(tempPath, STATE_FILE_PATH);
-  } catch {
-    // Non-fatal in read-only environments
   }
 }
 
@@ -475,6 +493,10 @@ function sanitizeRestoredPlayers(
       clickedMarketIds: Array.isArray(rec.clickedMarketIds)
         ? rec.clickedMarketIds.filter((x) => typeof x === 'string')
         : [],
+      ...(rec.passwordHash ? {passwordHash: rec.passwordHash} : {}),
+      ...(rec.externalUserId ? {externalUserId: rec.externalUserId} : {}),
+      ...(rec.createdAt ? {createdAt: rec.createdAt} : {}),
+      ...(rec.updatedAt ? {updatedAt: rec.updatedAt} : {}),
     };
   }
   cleaned.guest = createGuestPlayer();
@@ -483,34 +505,72 @@ function sanitizeRestoredPlayers(
 
 function getStore(): ServerStoreState {
   if (!globalThis.__810ServerStore) {
-    const restored = loadFromDisk();
-    const reconciledMarkets = reconcileMarketsWithInitial(restored?.markets);
+    let dbMarkets = dbLoadAllMarkets();
+    let dbPlayers = dbLoadAllPlayers();
+    let dbAudit = dbLoadAuditLog();
+    let dbSettings = dbLoadSettings();
+    let dbAdminHash = dbGetMeta('admin_credential_hash') ?? undefined;
+
+    // One-time migration from legacy /tmp/810-state.json into SQLite on first boot
+    if (dbMarkets.length === 0) {
+      const legacy = loadFromLegacyJson();
+      if (legacy) {
+        dbMarkets = legacy.markets;
+        if (Array.isArray(legacy.auditLog) && legacy.auditLog.length > 0) {
+          dbAudit = legacy.auditLog;
+          dbSaveAuditLog(dbAudit);
+        }
+        if (legacy.settings) {
+          dbSettings = legacy.settings;
+          dbSaveSettings(dbSettings);
+        }
+        if (legacy.adminCredentialHash && !dbAdminHash) {
+          dbAdminHash = legacy.adminCredentialHash;
+          dbSetMeta('admin_credential_hash', dbAdminHash);
+        }
+        if (legacy.players && Object.keys(dbPlayers).length === 0) {
+          for (const [pid, rec] of Object.entries(legacy.players)) {
+            if (!rec || pid === 'guest' || !rec.session) continue;
+            // Only migrate accounts that have an email or verified external ID (skip old unverified @alex.* seeds)
+            if (rec.session.email || rec.externalUserId || rec.passwordHash) {
+              dbPlayers[pid] = rec;
+              dbUpsertPlayer(rec);
+            }
+          }
+        }
+      }
+    }
+
+    const reconciledMarkets = reconcileMarketsWithInitial(dbMarkets);
+    dbUpsertManyMarkets(reconciledMarkets);
+
     const restoredSettings: PlatformAdminSettings = {
       defaultResolutionMode:
-        restored?.settings?.defaultResolutionMode === 'API_AUTO' ||
-        restored?.settings?.defaultResolutionMode === 'DEMO_SIM'
-          ? restored.settings.defaultResolutionMode
+        dbSettings?.defaultResolutionMode === 'API_AUTO' ||
+        dbSettings?.defaultResolutionMode === 'DEMO_SIM'
+          ? dbSettings.defaultResolutionMode
           : DEFAULT_ADMIN_SETTINGS.defaultResolutionMode,
       demoTelemetryEnabled:
-        typeof restored?.settings?.demoTelemetryEnabled === 'boolean'
-          ? restored.settings.demoTelemetryEnabled
+        typeof dbSettings?.demoTelemetryEnabled === 'boolean'
+          ? dbSettings.demoTelemetryEnabled
           : DEFAULT_ADMIN_SETTINGS.demoTelemetryEnabled,
     };
-    if (restored?.adminCredentialHash) {
-      globalThis.__810AdminCredHash = restored.adminCredentialHash;
+    if (!dbSettings) {
+      dbSaveSettings(restoredSettings);
     }
+    if (dbAdminHash) {
+      globalThis.__810AdminCredHash = dbAdminHash;
+    }
+
     globalThis.__810ServerStore = {
       markets: reconciledMarkets,
-      players: sanitizeRestoredPlayers(restored?.players),
-      auditLog: restored?.auditLog ?? [],
+      players: sanitizeRestoredPlayers(dbPlayers),
+      auditLog: dbAudit,
       settings: restoredSettings,
-      ...(restored?.adminCredentialHash
-        ? {adminCredentialHash: restored.adminCredentialHash}
-        : {}),
+      ...(dbAdminHash ? {adminCredentialHash: dbAdminHash} : {}),
       listeners: new Set<SocketListener>(),
       backgroundTickerStarted: false,
     };
-    persistToDisk(globalThis.__810ServerStore);
 
     if (isSupabaseDbConfigured() && !globalThis.__810HydrationPromise) {
       globalThis.__810HydrationPromise = loadSnapshotFromSupabase()
@@ -522,6 +582,7 @@ function getStore(): ServerStoreState {
               remote.markets.map((m) => [m.id, m.status])
             );
             st.markets = reconcileMarketsWithInitial(remote.markets);
+            dbUpsertManyMarkets(st.markets);
             for (const m of st.markets) {
               const prevStatus = remoteStatusById.get(m.id);
               if (
@@ -537,8 +598,12 @@ function getStore(): ServerStoreState {
               ...st.players,
               ...remote.players,
             });
+            for (const p of Object.values(remote.players)) {
+              if (p.playerId !== 'guest' && p.session) {
+                dbUpsertPlayer(p);
+              }
+            }
           }
-          persistToDisk(st);
         })
         .catch(() => {});
     }
@@ -605,6 +670,10 @@ function getStore(): ServerStoreState {
 
       if (syncedIds.length > 0) {
         recordControllerSyncCycle(syncedIds);
+        if (tickCount % 5 === 0) {
+          const updated = store.markets.filter((m) => syncedIds.includes(m.id));
+          dbUpsertManyMarkets(updated);
+        }
       }
 
       if (heldIds.length > 0) {
@@ -619,11 +688,11 @@ function getStore(): ServerStoreState {
               timestamp: new Date().toISOString(),
               details: `Timer expired for ${heldMarket.handle}; frozen for manual/API outcome check.`,
             });
+            saveMarket(heldMarket);
             broadcast({type: 'market_update', market: heldMarket});
-            void syncMarketToSupabase(heldMarket);
           }
         }
-        persistToDisk(store);
+        dbSaveAuditLog(store.auditLog);
       }
 
       // Every 20s, opportunistically poll real upstream provider APIs for linked/configured markets
@@ -636,7 +705,7 @@ function getStore(): ServerStoreState {
             allowDemoFallback: store.settings.demoTelemetryEnabled,
           }).then((res) => {
             if (res.updated || res.verifiedFromApi) {
-              persistToDisk(store);
+              dbUpsertMarket(candidate);
               broadcast({
                 type: 'social_sync',
                 marketId: candidate.id,
@@ -698,7 +767,7 @@ function getStore(): ServerStoreState {
           ...target.recentActivity.slice(0, 5),
         ];
 
-        persistToDisk(store);
+        dbUpsertMarket(target);
         broadcast({type: 'market_update', market: target});
       }
     }, 4000);
@@ -813,7 +882,7 @@ export async function syncControllerMarkets(options?: {
   );
 
   if (batch.length > 0) {
-    persistToDisk(store);
+    dbUpsertManyMarkets(batch);
   }
 
   return getFeedControllerSnapshot(store.markets, options);
@@ -896,7 +965,7 @@ export function ingestControllerTelemetry(params: {
   }
 
   markMarketSourceMode(market.id, params.sourceMode ?? 'webhook');
-  persistToDisk(store);
+  saveMarket(market);
 
   broadcast({
     type: 'social_sync',
@@ -916,6 +985,269 @@ export function ingestControllerTelemetry(params: {
   };
 }
 
+function normalizeHandleInput(raw?: string): string {
+  const cleaned = (raw || '')
+    .trim()
+    .replace(/^@+/, '')
+    .replace(/[^a-zA-Z0-9._-]/g, '')
+    .slice(0, 28);
+  return cleaned ? `@${cleaned}` : '@player.810';
+}
+
+function findPlayerByEmail(
+  store: ServerStoreState,
+  email?: string
+): PlayerRecord | null {
+  const normalized = email?.trim().toLowerCase();
+  if (!normalized) return null;
+  for (const rec of Object.values(store.players)) {
+    if (rec.playerId !== 'guest' && rec.session?.email?.toLowerCase() === normalized) {
+      return rec;
+    }
+  }
+  const fromDb = dbFindPlayerByEmail(normalized);
+  if (fromDb) {
+    store.players[fromDb.playerId] = fromDb;
+    return fromDb;
+  }
+  return null;
+}
+
+function findPlayerByExternalId(
+  store: ServerStoreState,
+  externalUserId?: string
+): PlayerRecord | null {
+  if (!externalUserId) return null;
+  for (const rec of Object.values(store.players)) {
+    if (rec.playerId !== 'guest' && rec.externalUserId === externalUserId) {
+      return rec;
+    }
+  }
+  const fromDb = dbFindPlayerByExternalId(externalUserId);
+  if (fromDb) {
+    store.players[fromDb.playerId] = fromDb;
+    return fromDb;
+  }
+  return null;
+}
+
+function isHandleTaken(
+  store: ServerStoreState,
+  handle: string,
+  excludePlayerId?: string
+): boolean {
+  const lower = handle.trim().toLowerCase();
+  for (const rec of Object.values(store.players)) {
+    if (
+      rec.playerId !== 'guest' &&
+      rec.playerId !== excludePlayerId &&
+      rec.session?.handle.toLowerCase() === lower
+    ) {
+      return true;
+    }
+  }
+  const dbMatch = dbFindPlayerByHandle(lower);
+  return Boolean(dbMatch && dbMatch.playerId !== excludePlayerId);
+}
+
+function generateUniqueHandle(store: ServerStoreState, baseRaw: string): string {
+  const base = normalizeHandleInput(baseRaw);
+  if (!isHandleTaken(store, base)) return base;
+  for (let i = 0; i < 12; i++) {
+    const suffix = crypto.randomInt(100, 9999);
+    const candidate = `${base.slice(0, 22)}${suffix}`;
+    if (!isHandleTaken(store, candidate)) return candidate;
+  }
+  return `${base.slice(0, 18)}.${crypto.randomBytes(2).toString('hex')}`;
+}
+
+export async function registerEmailPlayer(params: {
+  email: string;
+  password: string;
+  handle?: string;
+}): Promise<
+  | {ok: true; player: PlayerRecord}
+  | {ok: false; status: number; error: string}
+> {
+  const store = getStore();
+  const normalizedEmail = params.email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    return {ok: false, status: 400, error: 'Enter a valid email address.'};
+  }
+  if (!params.password || params.password.length < 8) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Password must be at least 8 characters.',
+    };
+  }
+  if (params.password.length > 128) {
+    return {ok: false, status: 400, error: 'Password is too long.'};
+  }
+
+  let existing = findPlayerByEmail(store, normalizedEmail);
+  if (!existing && isSupabaseDbConfigured()) {
+    const remote = await findPlayerByEmailInSupabase(normalizedEmail);
+    if (remote) {
+      store.players[remote.playerId] = remote;
+      dbUpsertPlayer(remote);
+      existing = remote;
+    }
+  }
+  if (existing) {
+    return {
+      ok: false,
+      status: 409,
+      error: 'An account with this email already exists. Sign in instead.',
+    };
+  }
+
+  const rawHandle = params.handle?.trim();
+  let finalHandle: string;
+  if (rawHandle) {
+    finalHandle = normalizeHandleInput(rawHandle);
+    if (finalHandle.length < 3) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Handle must contain at least 2 characters.',
+      };
+    }
+    if (isHandleTaken(store, finalHandle)) {
+      return {
+        ok: false,
+        status: 409,
+        error: 'That handle is already taken. Choose another.',
+      };
+    }
+  } else {
+    const localPart = normalizedEmail.split('@')[0] || 'player';
+    finalHandle = generateUniqueHandle(store, localPart);
+  }
+
+  const playerId = `usr_${crypto.randomUUID()}`;
+  const now = new Date().toISOString();
+  const created: PlayerRecord = {
+    playerId,
+    session: {
+      id: playerId,
+      handle: finalHandle,
+      provider: 'Email',
+      displayName: `${finalHandle} · Email`,
+      email: normalizedEmail,
+      authMethod: 'email_password',
+    },
+    account: {
+      ccBalance: 25000,
+      dailyClaimed: false,
+      xp: 100,
+    },
+    bids: [],
+    likedMarketIds: [],
+    followedHandles: [],
+    clickedMarketIds: [],
+    passwordHash: hashPassword(params.password),
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  savePlayer(store, created);
+  return {ok: true, player: created};
+}
+
+export async function authenticateEmailPlayer(params: {
+  email: string;
+  password: string;
+}): Promise<
+  | {ok: true; player: PlayerRecord}
+  | {ok: false; status: number; error: string}
+> {
+  const store = getStore();
+  const normalizedEmail = params.email.trim().toLowerCase();
+  if (!normalizedEmail || !params.password) {
+    return {ok: false, status: 400, error: 'Email and password are required.'};
+  }
+
+  let player = findPlayerByEmail(store, normalizedEmail);
+  if (!player && isSupabaseDbConfigured()) {
+    const remote = await findPlayerByEmailInSupabase(normalizedEmail);
+    if (remote) {
+      store.players[remote.playerId] = remote;
+      dbUpsertPlayer(remote);
+      player = remote;
+    }
+  }
+
+  if (!player) {
+    return {ok: false, status: 401, error: 'Invalid email or password.'};
+  }
+  if (!player.passwordHash) {
+    return {
+      ok: false,
+      status: 401,
+      error:
+        'This email uses Email Code or Social login (no password set). Use Email Code tab or sign up with a different email.',
+    };
+  }
+  if (!verifyPasswordHash(params.password, player.passwordHash)) {
+    return {ok: false, status: 401, error: 'Invalid email or password.'};
+  }
+
+  refreshPlayerDailyStatus(player);
+  store.players[player.playerId] = player;
+  return {ok: true, player};
+}
+
+export function updatePlayerProfile(params: {
+  playerId: string;
+  handle?: string;
+  displayName?: string;
+}):
+  | {ok: true; player: PlayerRecord}
+  | {ok: false; status: number; error: string} {
+  const store = getStore();
+  const existing = getSignedInPlayer(store, params.playerId);
+  if (!existing || !existing.session) {
+    return {ok: false, status: 404, error: 'Active session not found.'};
+  }
+
+  const nextHandle = params.handle?.trim()
+    ? normalizeHandleInput(params.handle)
+    : existing.session.handle;
+
+  if (nextHandle.length < 3) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Handle must contain at least 2 characters.',
+    };
+  }
+
+  if (
+    nextHandle.toLowerCase() !== existing.session.handle.toLowerCase() &&
+    isHandleTaken(store, nextHandle, existing.playerId)
+  ) {
+    return {
+      ok: false,
+      status: 409,
+      error: 'That handle is already taken. Choose another.',
+    };
+  }
+
+  const nextDisplayName =
+    params.displayName?.trim() ||
+    `${nextHandle} · ${existing.session.provider}`;
+
+  existing.session = {
+    ...existing.session,
+    handle: nextHandle,
+    displayName: nextDisplayName,
+  };
+  existing.updatedAt = new Date().toISOString();
+  savePlayer(store, existing);
+  return {ok: true, player: existing};
+}
+
 export function upsertPrivyPlayerSession(params: {
   handle: string;
   provider: SocialProvider;
@@ -926,60 +1258,90 @@ export function upsertPrivyPlayerSession(params: {
   existingPlayerId?: string;
 }): PlayerRecord {
   const store = getStore();
-  const rawHandle = params.handle.trim() || '@player.810';
-  const normalizedHandle = rawHandle.startsWith('@')
-    ? rawHandle
-    : `@${rawHandle}`;
-  const playerId =
-    params.existingPlayerId ||
-    (params.externalUserId
-      ? `privy:${params.externalUserId}`
-      : `${params.provider.toLowerCase()}:${normalizedHandle.toLowerCase()}`);
+  const normalizedEmail = params.email?.trim().toLowerCase() || undefined;
 
-  const existing = store.players[playerId];
-  const session: PrivySession = {
-    id:
-      existing?.session?.id ||
-      params.externalUserId ||
-      `privy-${params.provider.toLowerCase()}-${normalizedHandle.replace(/[^a-z0-9]/gi, '').toLowerCase()}`,
-    handle: normalizedHandle,
-    provider: params.provider,
-    displayName:
-      params.displayName?.trim() || `${normalizedHandle} · ${params.provider}`,
-    email: params.email,
-    authMethod: params.authMethod ?? 'social',
-  };
+  let existing: PlayerRecord | null = null;
+  if (params.existingPlayerId) {
+    existing =
+      store.players[params.existingPlayerId] ||
+      dbFindPlayerById(params.existingPlayerId);
+  }
+  if (!existing && params.externalUserId) {
+    existing = findPlayerByExternalId(store, params.externalUserId);
+  }
+  if (!existing && normalizedEmail) {
+    existing = findPlayerByEmail(store, normalizedEmail);
+  }
 
-  if (existing) {
-    existing.session = session;
+  if (existing && existing.session) {
+    const keepHandle =
+      params.existingPlayerId && params.handle.trim()
+        ? normalizeHandleInput(params.handle)
+        : existing.session.handle;
+    existing.session = {
+      id: existing.playerId,
+      handle: keepHandle,
+      provider: params.provider || existing.session.provider,
+      displayName:
+        params.displayName?.trim() ||
+        existing.session.displayName ||
+        `${keepHandle} · ${params.provider}`,
+      ...(normalizedEmail || existing.session.email
+        ? {email: normalizedEmail ?? existing.session.email}
+        : {}),
+      authMethod: params.authMethod ?? existing.session.authMethod ?? 'social',
+    };
+    if (params.externalUserId && !existing.externalUserId) {
+      existing.externalUserId = params.externalUserId;
+    }
     refreshPlayerDailyStatus(existing);
-    persistToDisk(store);
-    void syncPlayerToSupabase(existing);
+    savePlayer(store, existing);
     return existing;
   }
 
+  const playerId = `usr_${crypto.randomUUID()}`;
+  const requestedHandle = normalizeHandleInput(params.handle);
+  const finalHandle = isHandleTaken(store, requestedHandle)
+    ? generateUniqueHandle(store, requestedHandle)
+    : requestedHandle;
+  const now = new Date().toISOString();
+
   const created: PlayerRecord = {
     playerId,
-    session,
+    session: {
+      id: playerId,
+      handle: finalHandle,
+      provider: params.provider,
+      displayName:
+        params.displayName?.trim() || `${finalHandle} · ${params.provider}`,
+      ...(normalizedEmail ? {email: normalizedEmail} : {}),
+      authMethod: params.authMethod ?? 'social',
+    },
     account: {
       ccBalance: 25000,
       dailyClaimed: false,
       xp: 100,
     },
     bids: [],
+    likedMarketIds: [],
+    followedHandles: [],
+    clickedMarketIds: [],
+    ...(params.externalUserId ? {externalUserId: params.externalUserId} : {}),
+    createdAt: now,
+    updatedAt: now,
   };
-  store.players[playerId] = created;
-  persistToDisk(store);
-  void syncPlayerToSupabase(created);
+  savePlayer(store, created);
   return created;
 }
 
 export function deletePlayerAccount(playerId?: string) {
   if (!playerId || playerId === 'guest') return false;
   const store = getStore();
-  if (store.players[playerId]) {
+  const hadMemory = Boolean(store.players[playerId]);
+  const hadDb = Boolean(dbFindPlayerById(playerId));
+  if (hadMemory || hadDb) {
     delete store.players[playerId];
-    persistToDisk(store);
+    dbDeletePlayer(playerId);
     void deletePlayerFromSupabase(playerId);
     return true;
   }
@@ -988,12 +1350,8 @@ export function deletePlayerAccount(playerId?: string) {
 
 export function getPlayerSessionState(playerId?: string) {
   const store = getStore();
-  if (
-    !playerId ||
-    playerId === 'guest' ||
-    !store.players[playerId] ||
-    !store.players[playerId].session
-  ) {
+  const player = getSignedInPlayer(store, playerId);
+  if (!player || !player.session) {
     return {
       session: null as PrivySession | null,
       account: createViewOnlyAccount(),
@@ -1002,7 +1360,6 @@ export function getPlayerSessionState(playerId?: string) {
       followedHandles: [] as string[],
     };
   }
-  const player = refreshPlayerDailyStatus(store.players[playerId]);
   return {
     session: player.session,
     account: player.account,
@@ -1108,7 +1465,14 @@ function getSignedInPlayer(
   playerId?: string
 ): PlayerRecord | null {
   if (!playerId || playerId === 'guest') return null;
-  const existing = store.players[playerId];
+  let existing = store.players[playerId];
+  if (!existing) {
+    const fromDb = dbFindPlayerById(playerId);
+    if (fromDb) {
+      store.players[playerId] = fromDb;
+      existing = fromDb;
+    }
+  }
   if (!existing || !existing.session) return null;
   return refreshPlayerDailyStatus(existing);
 }
@@ -1212,9 +1576,8 @@ export function placeServerBid(params: {
     player,
     50 + Math.min(100, Math.round(params.amount / 250))
   );
-  persistToDisk(store);
-  void syncPlayerToSupabase(player);
-  void syncMarketToSupabase(market);
+  savePlayer(store, player);
+  saveMarket(market);
   broadcast({type: 'market_update', market});
 
   return {
@@ -1264,9 +1627,8 @@ export function addServerComment(params: {
 
   market.comments = [comment, ...market.comments];
   const xpEarned = awardPlayerXp(player, 15);
-  persistToDisk(store);
-  void syncMarketToSupabase(market);
-  void syncPlayerToSupabase(player);
+  saveMarket(market);
+  savePlayer(store, player);
   broadcast({type: 'new_comment', marketId: market.id, comment});
 
   return {ok: true as const, comment, market, account: player.account, xpEarned};
@@ -1296,8 +1658,7 @@ export function toggleServerFollow(params: {
     current.delete(params.handle);
   }
   player.followedHandles = Array.from(current);
-  persistToDisk(store);
-  void syncPlayerToSupabase(player);
+  savePlayer(store, player);
   return {
     ok: true as const,
     followedHandles: player.followedHandles,
@@ -1404,10 +1765,9 @@ export function syncServerSocialMetric(params: {
     );
   }
 
-  persistToDisk(store);
-  void syncMarketToSupabase(market);
+  saveMarket(market);
   if (updatedPlayer) {
-    void syncPlayerToSupabase(updatedPlayer);
+    savePlayer(store, updatedPlayer);
   }
   broadcast({
     type: 'social_sync',
@@ -1496,11 +1856,11 @@ export function settleServerMarket(
     details: `Settled ${winningSide} | ATTN paid: ${totalCcPaidAllPlayers}`,
   });
 
-  persistToDisk(store);
-  void syncMarketToSupabase(market);
+  saveMarket(market);
+  dbSaveAuditLog(store.auditLog);
   for (const player of Object.values(store.players)) {
     if (player.session && player.bids.some((b) => b.marketId === marketId)) {
-      void syncPlayerToSupabase(player);
+      savePlayer(store, player);
     }
   }
   broadcast({type: 'market_update', market});
@@ -1537,8 +1897,7 @@ export function processDailyAttnAction(params: {
     player.lastDailyClaimDate = todayUtcKey();
     player.account.ccBalance += 500;
     const xpEarned = awardPlayerXp(player, 75);
-    persistToDisk(store);
-    void syncPlayerToSupabase(player);
+    savePlayer(store, player);
     return {ok: true as const, account: player.account, xpEarned};
   }
 
@@ -1551,8 +1910,7 @@ export function processDailyAttnAction(params: {
   }
   player.account.ccBalance += 2500;
   const xpEarned = awardPlayerXp(player, 25);
-  persistToDisk(store);
-  void syncPlayerToSupabase(player);
+  savePlayer(store, player);
   return {ok: true as const, account: player.account, xpEarned};
 }
 
@@ -1562,7 +1920,6 @@ export function processCreatorClaimAction(params: {
   recipientHandle?: string;
   donatedCause?: string;
 }) {
-  const store = getStore();
   const market = findMarketByIdOrToken(params.marketId);
   if (!market) {
     return {ok: false as const, error: 'Creator pool not found.'};
@@ -1570,8 +1927,7 @@ export function processCreatorClaimAction(params: {
 
   if (params.action === 'notify') {
     market.creatorPool.notified = true;
-    persistToDisk(store);
-    void syncMarketToSupabase(market);
+    saveMarket(market);
     broadcast({type: 'creator_claim_update', market});
     return {ok: true as const, market};
   }
@@ -1594,8 +1950,7 @@ export function processCreatorClaimAction(params: {
       params.donatedCause ?? 'NIL Youth Sports & Wellness Fund';
   }
 
-  persistToDisk(store);
-  void syncMarketToSupabase(market);
+  saveMarket(market);
   broadcast({type: 'creator_claim_update', market});
   return {ok: true as const, market};
 }
@@ -1630,7 +1985,8 @@ export function bootstrapAdminCredential(passcode: string): {ok: true} | {ok: fa
     timestamp: new Date().toISOString(),
     details: 'Initial admin console passcode claimed.',
   });
-  persistToDisk(store);
+  dbSetMeta('admin_credential_hash', hashed);
+  dbSaveAuditLog(store.auditLog);
   return {ok: true};
 }
 
@@ -1690,7 +2046,8 @@ export function adminManageMarkets(params: {
       timestamp: new Date().toISOString(),
       details: `Reopened ${revivedCount} awaiting/settled market(s) back to LIVE.`,
     });
-    persistToDisk(store);
+    dbUpsertManyMarkets(store.markets);
+    dbSaveAuditLog(store.auditLog);
     return {
       ok: true as const,
       revivedCount,
@@ -1717,7 +2074,8 @@ export function adminManageMarkets(params: {
       timestamp: new Date().toISOString(),
       details: `Mode=${store.settings.defaultResolutionMode}, DemoTicks=${store.settings.demoTelemetryEnabled}`,
     });
-    persistToDisk(store);
+    dbSaveSettings(store.settings);
+    dbSaveAuditLog(store.auditLog);
     return {
       ok: true as const,
       settings: store.settings,
@@ -1808,8 +2166,8 @@ export function adminManageMarkets(params: {
       timestamp: new Date().toISOString(),
       details: `Created market ${created.handle}${created.sourcePostUrl ? ` (${created.sourcePostUrl})` : ''}`,
     });
-    persistToDisk(store);
-    void syncMarketToSupabase(created);
+    saveMarket(created);
+    dbSaveAuditLog(store.auditLog);
     broadcast({type: 'market_created', market: created});
     return {ok: true as const, market: created};
   }
@@ -1846,8 +2204,8 @@ export function adminManageMarkets(params: {
       timestamp: new Date().toISOString(),
       details: `Updated metric=${target.currentMetricValue}, closesIn=${target.closesInSeconds}, status=${target.status}, mode=${target.resolutionMode ?? 'inherit'}`,
     });
-    persistToDisk(store);
-    void syncMarketToSupabase(target);
+    saveMarket(target);
+    dbSaveAuditLog(store.auditLog);
     broadcast({type: 'market_update', market: target});
     return {ok: true as const, market: target};
   }
@@ -1876,10 +2234,9 @@ export function createImportedMarket(
   if (player) {
     xpEarned = awardPlayerXp(player, 120);
     account = player.account;
-    void syncPlayerToSupabase(player);
+    savePlayer(store, player);
   }
-  persistToDisk(store);
-  void syncMarketToSupabase(market);
+  saveMarket(market);
   broadcast({type: 'market_created', market});
   return {
     ok: true as const,

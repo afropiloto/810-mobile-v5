@@ -7,6 +7,12 @@
   --font-mono: var(--font-mono), ui-monospace, monospace;
 }
 
+html,
+body {
+  height: 100%;
+  min-height: 100%;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

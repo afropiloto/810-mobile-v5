@@ -60,6 +60,8 @@ function extractHandleFromMeta(
   source: AttentionMarket['socialSource']
 ): string {
   if (title) {
+    const parenAtMatch = title.match(/\(@([a-zA-Z0-9._]{2,32})\)/);
+    if (parenAtMatch) return `@${parenAtMatch[1]}`;
     const atMatch = title.match(/@([a-zA-Z0-9._]{2,32})/);
     if (atMatch) return `@${atMatch[1]}`;
   }
@@ -155,7 +157,9 @@ export async function POST(req: NextRequest) {
     }
 
     const socialSource = detectSocialSource(host);
-    const fetchPageHtml = async (userAgent: string) => {
+    const fetchPageHtml = async (
+      userAgent: string
+    ): Promise<{html: string; finalUrl: string}> => {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 6000);
       try {
@@ -167,20 +171,26 @@ export async function POST(req: NextRequest) {
           redirect: 'follow',
           signal: controller.signal,
         });
+        const resolvedUrl = res.url || safeInitialUrl.toString();
         if (res.url && !assertSafePublicHttpUrl(res.url)) {
-          return '';
+          return {html: '', finalUrl: safeInitialUrl.toString()};
         }
-        return res.ok ? await res.text() : '';
+        return {
+          html: res.ok ? await res.text() : '',
+          finalUrl: resolvedUrl,
+        };
       } catch {
-        return '';
+        return {html: '', finalUrl: safeInitialUrl.toString()};
       } finally {
         clearTimeout(timeoutId);
       }
     };
 
-    let html = await fetchPageHtml(
+    const initialFetch = await fetchPageHtml(
       'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
     );
+    let html = initialFetch.html;
+    let finalUrl = initialFetch.finalUrl;
 
     const extractMp4Candidates = (rawHtml: string) => {
       const unescaped = rawHtml
@@ -198,13 +208,24 @@ export async function POST(req: NextRequest) {
 
     let cleanedMp4s = extractMp4Candidates(html);
     if (socialSource === 'IG Reels' && cleanedMp4s.length === 0) {
-      const botHtml = await fetchPageHtml(
+      const botFetch = await fetchPageHtml(
         'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)'
       );
-      if (botHtml) {
-        if (!html) html = botHtml;
-        cleanedMp4s = extractMp4Candidates(botHtml);
+      if (botFetch.html) {
+        if (!html) html = botFetch.html;
+        if (botFetch.finalUrl) finalUrl = botFetch.finalUrl;
+        cleanedMp4s = extractMp4Candidates(botFetch.html);
       }
+    }
+
+    let resolvedParsedUrl = parsedUrl;
+    try {
+      const maybeResolved = new URL(finalUrl);
+      if (assertSafePublicHttpUrl(maybeResolved.toString())) {
+        resolvedParsedUrl = maybeResolved;
+      }
+    } catch {
+      // Keep original parsedUrl
     }
 
     const ogImage =
@@ -214,9 +235,25 @@ export async function POST(req: NextRequest) {
       extractMetaTag(html, 'og:video');
     const title =
       extractMetaTag(html, 'twitter:title') || extractMetaTag(html, 'og:title');
+    const ogDescription =
+      extractMetaTag(html, 'og:description') || extractMetaTag(html, 'description');
     const keywords = extractMetaTag(html, 'keywords');
 
-    const handle = extractHandleFromMeta(title, parsedUrl, socialSource);
+    let parsedLikesCount = 0;
+    if (ogDescription) {
+      const likesMatch = ogDescription.match(/([\d,.]+)\s*([KMB])?\s+likes?/i);
+      if (likesMatch) {
+        const base = Number(likesMatch[1].replace(/,/g, ''));
+        const suffix = (likesMatch[2] || '').toUpperCase();
+        const mult =
+          suffix === 'B' ? 1e9 : suffix === 'M' ? 1e6 : suffix === 'K' ? 1e3 : 1;
+        if (Number.isFinite(base) && base > 0) {
+          parsedLikesCount = Math.round(base * mult);
+        }
+      }
+    }
+
+    const handle = extractHandleFromMeta(title, resolvedParsedUrl, socialSource);
     const slug = `soc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
     let externalMediaUrl: string | undefined;
@@ -312,7 +349,7 @@ export async function POST(req: NextRequest) {
       subCategory: 'Creators',
       isOffTheClock: false,
       socialSource,
-      sourcePostUrl: parsedUrl.toString(),
+      sourcePostUrl: resolvedParsedUrl.toString(),
       question: generatedQuestion,
       resolutionCriteria: `Settles YES if ${handle}’s pulled ${socialSource} post reaches ${targetViews.toLocaleString('en-US')} views before market close.`,
       metricLabel: 'Views',
@@ -320,7 +357,7 @@ export async function POST(req: NextRequest) {
       targetMetricValue: targetViews,
       closesInSeconds: 21600,
       status: 'LIVE',
-      likesCount: 124000,
+      likesCount: parsedLikesCount,
       mediaKey: 'viral_bodega_shoot',
       externalMediaUrl,
       videoUrl,

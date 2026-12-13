@@ -53,6 +53,8 @@ import ShareMarketModal from './ShareMarketModal';
 import StreamChatPanel from './StreamChatPanel';
 import TopHeader, {type AppView, type DesktopStageMode} from './TopHeader';
 
+const SESSION_TOKEN_STORAGE_KEY = '810_session_token';
+
 const INITIAL_ORDERED_MARKETS = filterAndSortMarkets(INITIAL_MARKETS, {
   category: 'All',
   sortBy: 'hot',
@@ -72,6 +74,8 @@ export default function AttentionMarketsApp() {
   const [dailyClaimed, setDailyClaimed] = useState<boolean>(false);
 
   const [privySession, setPrivySession] = useState<PrivySession | null>(null);
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const sessionTokenRef = useRef<string | null>(null);
   const [privyModalOpen, setPrivyModalOpen] = useState<boolean>(false);
 
   const [activeMarketId, setActiveMarketId] = useState<string>(
@@ -141,6 +145,17 @@ export default function AttentionMarketsApp() {
     setToastText(msg);
   }, []);
 
+  const authHeaders = useCallback(
+    (extra?: Record<string, string>): Record<string, string> => {
+      const token = sessionTokenRef.current;
+      return {
+        ...(extra ?? {}),
+        ...(token ? {Authorization: `Bearer ${token}`} : {}),
+      };
+    },
+    []
+  );
+
   const handleAudioNeedsGesture = useCallback(() => {
     setAudioNeedsGesture(true);
   }, []);
@@ -192,7 +207,7 @@ export default function AttentionMarketsApp() {
   };
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && activeView !== 'feed') {
+    if (typeof window !== 'undefined') {
       window.scrollTo({top: 0});
     }
   }, [activeView]);
@@ -221,24 +236,58 @@ export default function AttentionMarketsApp() {
     }
   }, []);
 
+  // Restore signed-in session token from localStorage (essential for standalone PWA reloads)
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (privySession) {
-      try {
-        window.localStorage.setItem(
-          '810_saved_session',
-          JSON.stringify({
-            handle: privySession.handle,
-            provider: privySession.provider,
-            displayName: privySession.displayName,
-            email: privySession.email,
-          })
-        );
-      } catch {
-        // ignore storage quota errors
-      }
+    let savedToken: string | null = null;
+    try {
+      savedToken = window.localStorage.getItem(SESSION_TOKEN_STORAGE_KEY);
+    } catch {
+      savedToken = null;
     }
-  }, [privySession]);
+    if (savedToken) {
+      sessionTokenRef.current = savedToken;
+    }
+
+    fetch('/api/auth/session', {
+      headers: savedToken ? {Authorization: `Bearer ${savedToken}`} : {},
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!data?.ok) return;
+        if (data.session) {
+          if (savedToken) {
+            setSessionToken(savedToken);
+          }
+          setPrivySession(data.session);
+          if (data.account) {
+            setCcBalance(data.account.ccBalance);
+            setDailyClaimed(data.account.dailyClaimed);
+            if (typeof data.account.xp === 'number') {
+              setXp(data.account.xp);
+            }
+          }
+          if (Array.isArray(data.bids)) {
+            setUserBids(data.bids);
+          }
+          if (Array.isArray(data.likedMarketIds)) {
+            setLikedIds(toBooleanLookup(data.likedMarketIds));
+          }
+          if (Array.isArray(data.followedHandles)) {
+            setFollowedCreators(toBooleanLookup(data.followedHandles));
+          }
+        } else if (savedToken) {
+          sessionTokenRef.current = null;
+          setSessionToken(null);
+          try {
+            window.localStorage.removeItem(SESSION_TOKEN_STORAGE_KEY);
+          } catch {
+            // ignore
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useCreatorSocket({
     onSnapshot: (data) => {
@@ -256,43 +305,6 @@ export default function AttentionMarketsApp() {
       setUserBids(data.bids);
       if (data.session) {
         setPrivySession(data.session);
-      } else if (typeof window !== 'undefined') {
-        try {
-          const raw = window.localStorage.getItem('810_saved_session');
-          if (raw) {
-            const saved = JSON.parse(raw) as Partial<PrivySession>;
-            if (saved?.handle && saved?.provider) {
-              fetch('/api/auth/session', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({
-                  mode: 'social',
-                  provider: saved.provider,
-                  handle: saved.handle,
-                  displayName: saved.displayName,
-                  email: saved.email,
-                }),
-              })
-                .then((r) => r.json())
-                .then((res) => {
-                  if (res.ok && res.session) {
-                    setPrivySession(res.session);
-                    if (res.account) {
-                      setCcBalance(res.account.ccBalance);
-                      setDailyClaimed(res.account.dailyClaimed);
-                      if (typeof res.account.xp === 'number') {
-                        setXp(res.account.xp);
-                      }
-                    }
-                    if (Array.isArray(res.bids)) setUserBids(res.bids);
-                  }
-                })
-                .catch(() => {});
-            }
-          }
-        } catch {
-          // ignore
-        }
       }
       if (data.account) {
         setCcBalance(data.account.ccBalance);
@@ -321,7 +333,7 @@ export default function AttentionMarketsApp() {
         prev.map((m) => (m.id === market.id ? market : m))
       );
       if (justSettled) {
-        fetch('/api/auth/session')
+        fetch('/api/auth/session', {headers: authHeaders()})
           .then((r) => r.json())
           .then((data) => {
             if (data.ok) {
@@ -418,7 +430,7 @@ export default function AttentionMarketsApp() {
     if (typeof document === 'undefined') return;
     const syncFeed = () => {
       if (document.visibilityState !== 'visible') return;
-      fetch('/api/markets')
+      fetch('/api/markets', {headers: authHeaders()})
         .then((r) => r.json())
         .then((data) => {
           if (Array.isArray(data.markets)) {
@@ -446,7 +458,7 @@ export default function AttentionMarketsApp() {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [authHeaders]);
 
   const filteredMarkets = useMemo(
     () =>
@@ -699,7 +711,7 @@ export default function AttentionMarketsApp() {
     try {
       const res = await fetch('/api/social/metrics', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        headers: authHeaders({'Content-Type': 'application/json'}),
         body: JSON.stringify({
           action: 'follow',
           handle,
@@ -733,7 +745,7 @@ export default function AttentionMarketsApp() {
     try {
       const res = await fetch('/api/social/metrics', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        headers: authHeaders({'Content-Type': 'application/json'}),
         body: JSON.stringify({
           marketId,
           action: 'like',
@@ -764,7 +776,7 @@ export default function AttentionMarketsApp() {
   const handleOriginalPostClick = useCallback((marketId: string) => {
     fetch('/api/social/metrics', {
       method: 'POST',
-      headers: {'Content-Type': 'application/json'},
+      headers: authHeaders({'Content-Type': 'application/json'}),
       keepalive: true,
       body: JSON.stringify({marketId, action: 'post_click'}),
     })
@@ -780,7 +792,7 @@ export default function AttentionMarketsApp() {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [authHeaders]);
 
   const handleSelectBidFromCard = (
     marketId: string,
@@ -834,7 +846,7 @@ export default function AttentionMarketsApp() {
     try {
       const res = await fetch('/api/creator-claim', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        headers: authHeaders({'Content-Type': 'application/json'}),
         body: JSON.stringify({
           marketId,
           action,
@@ -904,7 +916,7 @@ export default function AttentionMarketsApp() {
     try {
       const res = await fetch('/api/comments', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        headers: authHeaders({'Content-Type': 'application/json'}),
         body: JSON.stringify({marketId, text: cleanText, stance}),
       });
       const data = await res.json();
@@ -978,7 +990,7 @@ export default function AttentionMarketsApp() {
     try {
       const res = await fetch('/api/bids', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        headers: authHeaders({'Content-Type': 'application/json'}),
         body: JSON.stringify({
           marketId,
           side,
@@ -1049,7 +1061,7 @@ export default function AttentionMarketsApp() {
     try {
       const res = await fetch('/api/daily-attn', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        headers: authHeaders({'Content-Type': 'application/json'}),
         body: JSON.stringify({type: 'daily'}),
       });
       const data = await res.json();
@@ -1078,7 +1090,7 @@ export default function AttentionMarketsApp() {
     try {
       const res = await fetch('/api/daily-attn', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        headers: authHeaders({'Content-Type': 'application/json'}),
         body: JSON.stringify({type: 'refill'}),
       });
       const data = await res.json();
@@ -1107,13 +1119,14 @@ export default function AttentionMarketsApp() {
   };
 
   return (
-    <div
-      className={`bg-black text-[#FAF4EA] flex flex-col ${
-        activeView === 'feed'
-          ? 'fixed inset-0 h-dvh w-full overflow-hidden'
-          : 'min-h-dvh pb-16 md:pb-0'
-      }`}
-    >
+    <>
+      <div
+        className={`bg-black text-[#FAF4EA] flex flex-col ${
+          activeView === 'feed'
+            ? 'fixed inset-0 h-full w-full overflow-hidden overscroll-none md:static md:h-dvh'
+            : 'min-h-dvh pb-[calc(3.25rem+env(safe-area-inset-bottom))] md:pb-0'
+        }`}
+      >
       <AppLaunchSplash />
       <TopHeader
         activeView={activeView}
@@ -1197,6 +1210,7 @@ export default function AttentionMarketsApp() {
           xp={xp}
           dailyClaimed={dailyClaimed}
           privySession={privySession}
+          sessionToken={sessionToken}
           onOpenPrivyLogin={() => setPrivyModalOpen(true)}
           onClaimDailyDrop={handleClaimDailyDrop}
           onClaimFreeRefill={handleClaimFreeRefill}
@@ -1911,6 +1925,7 @@ export default function AttentionMarketsApp() {
           </div>
         </main>
       )}
+      </div>
 
       <MobileBottomNav
         activeView={activeView}
@@ -1955,7 +1970,7 @@ export default function AttentionMarketsApp() {
           if (shareMarketId) {
             fetch('/api/social/metrics', {
               method: 'POST',
-              headers: {'Content-Type': 'application/json'},
+              headers: authHeaders({'Content-Type': 'application/json'}),
               body: JSON.stringify({marketId: shareMarketId, action: 'share'}),
             })
               .then((res) => res.json())
@@ -1976,18 +1991,29 @@ export default function AttentionMarketsApp() {
         }}
       />
 
-      {/* Privy Social & Email OTP Account Modal */}
+      {/* Auth & Account Modal */}
       <PrivyLoginModal
         isOpen={privyModalOpen}
         onClose={() => setPrivyModalOpen(false)}
         session={privySession}
+        sessionToken={sessionToken}
         onAuthenticated={({
+          sessionToken: nextToken,
           session,
           account,
           bids,
           likedMarketIds,
           followedHandles,
         }) => {
+          if (nextToken) {
+            sessionTokenRef.current = nextToken;
+            setSessionToken(nextToken);
+            try {
+              window.localStorage.setItem(SESSION_TOKEN_STORAGE_KEY, nextToken);
+            } catch {
+              // ignore
+            }
+          }
           setPrivySession(session);
           setCcBalance(account.ccBalance);
           setXp(typeof account.xp === 'number' ? account.xp : 0);
@@ -2002,8 +2028,11 @@ export default function AttentionMarketsApp() {
           showToast(`Welcome back, ${session.handle}`);
         }}
         onLogout={async () => {
+          const headers = authHeaders();
+          sessionTokenRef.current = null;
+          setSessionToken(null);
           try {
-            window.localStorage.removeItem('810_saved_session');
+            window.localStorage.removeItem(SESSION_TOKEN_STORAGE_KEY);
           } catch {
             // ignore
           }
@@ -2014,7 +2043,10 @@ export default function AttentionMarketsApp() {
           setLikedIds({});
           setFollowedCreators({});
           try {
-            const res = await fetch('/api/auth/session', {method: 'DELETE'});
+            const res = await fetch('/api/auth/session', {
+              method: 'DELETE',
+              headers,
+            });
             const data = await res.json();
             if (res.ok && data.ok) {
               setCcBalance(data.account.ccBalance);
@@ -2031,8 +2063,11 @@ export default function AttentionMarketsApp() {
           showToast('Signed out — see you soon.');
         }}
         onDeleteAccount={async () => {
+          const headers = authHeaders();
+          sessionTokenRef.current = null;
+          setSessionToken(null);
           try {
-            window.localStorage.removeItem('810_saved_session');
+            window.localStorage.removeItem(SESSION_TOKEN_STORAGE_KEY);
           } catch {
             // ignore
           }
@@ -2045,6 +2080,7 @@ export default function AttentionMarketsApp() {
           try {
             const res = await fetch('/api/auth/session?deleteAccount=1', {
               method: 'DELETE',
+              headers,
             });
             const data = await res.json();
             if (res.ok && data.ok) {
@@ -2062,6 +2098,6 @@ export default function AttentionMarketsApp() {
           showToast('Account & data deleted.');
         }}
       />
-    </div>
+    </>
   );
 }

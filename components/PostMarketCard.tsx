@@ -639,7 +639,7 @@ export default function PostMarketCard({
         </div>
 
         {/* Bottom Stream Controls, Question & Binary Call Bar */}
-        <div className="relative z-10 shrink-0 flex flex-col gap-2 px-3.5 sm:px-4 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+3.75rem)] md:pb-3.5 border-t border-white/10 bg-gradient-to-b from-[#100F13] to-[#08070A]">
+        <div className="relative z-10 shrink-0 flex flex-col gap-2 px-3.5 sm:px-4 pt-2.5 pb-[calc(max(0.25rem,env(safe-area-inset-bottom))+3.5rem)] md:pb-3.5 border-t border-white/10 bg-gradient-to-b from-[#100F13] to-[#08070A]">
           <CommentDrawer
             market={market}
             isOpen={isCommentsOpen}
@@ -943,7 +943,7 @@ export default function PostMarketCard({
       </div>
 
       {/* Bottom Live Chat Pop-up, Post Question & Sentiment % Status Bar */}
-      <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-1.5 md:gap-2.5 px-3.5 sm:px-4 pb-[calc(env(safe-area-inset-bottom)+3.75rem)] md:pb-3.5">
+      <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-1.5 md:gap-2.5 px-3.5 sm:px-4 pb-[calc(max(0.25rem,env(safe-area-inset-bottom))+3.5rem)] md:pb-3.5">
         <CommentDrawer
           market={market}
           isOpen={isCommentsOpen}

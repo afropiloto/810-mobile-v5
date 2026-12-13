@@ -1,20 +1,20 @@
 import crypto from 'node:crypto';
 import type {NextRequest} from 'next/server';
+import {
+  dbCreateSession,
+  dbDeleteOtpChallenge,
+  dbDeleteSession,
+  dbGetMeta,
+  dbGetOtpChallenge,
+  dbIncrementOtpAttempts,
+  dbLookupSession,
+  dbSaveOtpChallenge,
+  dbSetMeta,
+} from './local-db';
 
 declare global {
   var __810SessionSecret: string | undefined;
   var __810AdminCredHash: string | undefined;
-  var __810OtpStore:
-    | Map<
-        string,
-        {
-          codeHash: string;
-          expiresAt: number;
-          attempts: number;
-          handleHint?: string;
-        }
-      >
-    | undefined;
   var __810RateLimits:
     | Map<string, {count: number; resetAt: number}>
     | undefined;
@@ -22,21 +22,47 @@ declare global {
 
 export const ADMIN_SESSION_COOKIE_NAME = '810_admin_session';
 
-function getSessionSecret(): string {
+export function getSessionSecret(): string {
   if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
     return process.env.SESSION_SECRET;
   }
-  if (!globalThis.__810SessionSecret) {
-    globalThis.__810SessionSecret = crypto.randomBytes(32).toString('hex');
+  if (globalThis.__810SessionSecret) {
+    return globalThis.__810SessionSecret;
   }
-  return globalThis.__810SessionSecret;
+  const stored = dbGetMeta('session_hmac_secret');
+  if (stored && stored.length >= 32) {
+    globalThis.__810SessionSecret = stored;
+    return stored;
+  }
+  const generated = crypto.randomBytes(32).toString('hex');
+  dbSetMeta('session_hmac_secret', generated);
+  globalThis.__810SessionSecret = generated;
+  return generated;
 }
 
-function getOtpStore() {
-  if (!globalThis.__810OtpStore) {
-    globalThis.__810OtpStore = new Map();
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+export function verifyPasswordHash(
+  password: string,
+  storedHash: string
+): boolean {
+  const parts = storedHash.split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  const [, salt, hexHash] = parts;
+  if (!salt || !hexHash) return false;
+  try {
+    const derived = crypto.scryptSync(password, salt, 64);
+    const stored = Buffer.from(hexHash, 'hex');
+    return (
+      derived.length === stored.length && crypto.timingSafeEqual(derived, stored)
+    );
+  } catch {
+    return false;
   }
-  return globalThis.__810OtpStore;
 }
 
 export function signPlayerId(playerId: string): string {
@@ -79,14 +105,57 @@ function verifySignedPlayerCookie(
   }
 }
 
-export function getVerifiedPlayerId(req: NextRequest): string | undefined {
+export function createPlayerSessionToken(playerId: string): string {
+  return dbCreateSession(playerId);
+}
+
+export function extractBearerToken(req: NextRequest): string | undefined {
+  const authHeader = req.headers.get('authorization');
+  if (!authHeader) return undefined;
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  const token = match?.[1]?.trim();
+  return token || undefined;
+}
+
+export function revokePlayerSessionToken(req: NextRequest): void {
+  const bearer = extractBearerToken(req);
+  if (bearer) {
+    dbDeleteSession(bearer);
+  }
   const cookieVal = req.cookies.get('810_player_id')?.value;
+  if (cookieVal && !cookieVal.includes('.')) {
+    dbDeleteSession(cookieVal);
+  }
+}
+
+export function getVerifiedPlayerId(req: NextRequest): string | undefined {
+  // 1. Check Authorization: Bearer <token> (immune to third-party iframe cookie blocks)
+  const bearerToken = extractBearerToken(req);
+  if (bearerToken) {
+    const fromDb = dbLookupSession(bearerToken);
+    if (fromDb) return fromDb;
+  }
+
+  // 2. Check HttpOnly cookie (opaque DB session token or legacy signed cookie)
+  const cookieVal = req.cookies.get('810_player_id')?.value;
+  if (!cookieVal) return undefined;
+
+  if (!cookieVal.includes('.')) {
+    const fromCookieDb = dbLookupSession(cookieVal);
+    if (fromCookieDb) return fromCookieDb;
+  }
+
   return verifySignedPlayerCookie(cookieVal);
 }
 
 function isRequestSecure(req: NextRequest): boolean {
   const proto = req.headers.get('x-forwarded-proto') || req.nextUrl.protocol;
-  return proto.includes('https');
+  if (proto.includes('https')) return true;
+  const origin = req.headers.get('origin') || '';
+  if (origin.startsWith('https://')) return true;
+  const referer = req.headers.get('referer') || '';
+  if (referer.startsWith('https://')) return true;
+  return false;
 }
 
 export function buildCookieOptions(req: NextRequest, maxAge: number) {
@@ -152,23 +221,14 @@ function timingSafeMatch(expected: string, provided: string | null): boolean {
 }
 
 export function hashAdminPasscode(passcode: string): string {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(passcode, salt, 64).toString('hex');
-  return `scrypt$${salt}$${derived}`;
+  return hashPassword(passcode);
 }
 
-export function verifyAdminPasscodeHash(passcode: string, storedHash: string): boolean {
-  const parts = storedHash.split('$');
-  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
-  const [, salt, hexHash] = parts;
-  if (!salt || !hexHash) return false;
-  try {
-    const derived = crypto.scryptSync(passcode, salt, 64);
-    const stored = Buffer.from(hexHash, 'hex');
-    return derived.length === stored.length && crypto.timingSafeEqual(derived, stored);
-  } catch {
-    return false;
-  }
+export function verifyAdminPasscodeHash(
+  passcode: string,
+  storedHash: string
+): boolean {
+  return verifyPasswordHash(passcode, storedHash);
 }
 
 export function signAdminSessionCookie(): string {
@@ -198,7 +258,9 @@ function verifyAdminSessionCookie(rawCookie?: string | null): boolean {
   const b = Buffer.from(expectedSig, 'utf8');
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
   try {
-    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+    const parsed = JSON.parse(
+      Buffer.from(payload, 'base64url').toString('utf8')
+    ) as {
       role?: string;
       iat?: number;
     };
@@ -223,8 +285,13 @@ export function isAdminAuthorized(req: NextRequest): boolean {
     return false;
   }
 
-  const claimedHash = globalThis.__810AdminCredHash;
-  if (claimedHash && providedHeader && verifyAdminPasscodeHash(providedHeader, claimedHash)) {
+  const claimedHash =
+    globalThis.__810AdminCredHash || dbGetMeta('admin_credential_hash');
+  if (
+    claimedHash &&
+    providedHeader &&
+    verifyAdminPasscodeHash(providedHeader, claimedHash)
+  ) {
     return true;
   }
 
@@ -258,12 +325,12 @@ export function createEmailOtpChallenge(
   email: string,
   handleHint?: string
 ): {code: string; expiresAt: number} {
-  const store = getOtpStore();
   const normalized = email.trim().toLowerCase();
   const num = crypto.randomInt(100000, 1000000);
   const code = String(num);
   const expiresAt = Date.now() + 10 * 60 * 1000;
-  store.set(normalized, {
+  dbSaveOtpChallenge({
+    email: normalized,
     codeHash: hashOtp(normalized, code),
     expiresAt,
     attempts: 0,
@@ -276,19 +343,18 @@ export function verifyEmailOtpChallenge(
   email: string,
   code: string
 ): {ok: true; handleHint?: string} | {ok: false; error: string} {
-  const store = getOtpStore();
   const normalized = email.trim().toLowerCase();
-  const entry = store.get(normalized);
+  const entry = dbGetOtpChallenge(normalized);
   if (!entry) {
     return {ok: false, error: 'Request a fresh verification code first.'};
   }
   if (Date.now() > entry.expiresAt) {
-    store.delete(normalized);
+    dbDeleteOtpChallenge(normalized);
     return {ok: false, error: 'Verification code expired. Request a new code.'};
   }
-  entry.attempts += 1;
-  if (entry.attempts > 5) {
-    store.delete(normalized);
+  dbIncrementOtpAttempts(normalized);
+  if (entry.attempts + 1 > 5) {
+    dbDeleteOtpChallenge(normalized);
     return {ok: false, error: 'Too many attempts. Request a new code.'};
   }
   const providedHash = Buffer.from(hashOtp(normalized, code.trim()), 'hex');
@@ -300,7 +366,7 @@ export function verifyEmailOtpChallenge(
     return {ok: false, error: 'Invalid 6-digit code.'};
   }
   const handleHint = entry.handleHint;
-  store.delete(normalized);
+  dbDeleteOtpChallenge(normalized);
   return {ok: true, handleHint};
 }
 

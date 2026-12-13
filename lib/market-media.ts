@@ -66,7 +66,7 @@ import courtsideVenturesVcImg from '@/src/assets/images/courtside_ventures_vc_17
 import onSneakersRunnerImg from '@/src/assets/images/on_sneakers_runner_1796805265595.jpg';
 import nikeViralDropImg from '@/src/assets/images/nike_viral_drop_1796805265999.jpg';
 import viralTechLaunchImg from '@/src/assets/images/viral_tech_launch_1796805265802.jpg';
-import anvaraDealStageImg from '@/src/assets/images/anvara_deal_stage_1796965984276.jpg';
+import anvaraDealStageImg from '@/src/assets/images/anvara_live_events_1796969191425.jpg';
 import cherubCreatorsHouseImg from '@/src/assets/images/cherub_creators_house_1796965983730.jpg';
 import caaUpfrontsStageImg from '@/src/assets/images/caa_upfronts_stage_1796965985163.jpg';
 import duettiVinylStudioImg from '@/src/assets/images/duetti_vinyl_studio_1796965986553.jpg';
@@ -78,6 +78,12 @@ import sevenSevenSixVcImg from '@/src/assets/images/seven_seven_six_vc_179696600
 import a16zSpeedrunHubImg from '@/src/assets/images/a16z_speedrun_hub_1796966003460.jpg';
 import tcgSportsMediaImg from '@/src/assets/images/tcg_sports_media_1796966002134.jpg';
 import nightVenturesStudioImg from '@/src/assets/images/night_ventures_studio_1796966002056.jpg';
+import mfdoomDoomsdayStageImg from '@/src/assets/images/mfdoom_doomsday_stage_1797146806753.jpg';
+import mfdoomVinylSamplerImg from '@/src/assets/images/mfdoom_vinyl_sampler_1797146807217.jpg';
+import mfdoomDunkVaultImg from '@/src/assets/images/mfdoom_dunk_vault_1797146807435.jpg';
+import mfdoomJaguarSkillsDropImg from '@/src/assets/images/mfdoom_jaguar_skills_drop_1797154796259.jpg';
+import mfdoomEasterEggMultiverseImg from '@/src/assets/images/mfdoom_easter_egg_multiverse_1797154795768.jpg';
+import avengersDoomsdayBoxofficeImg from '@/src/assets/images/avengers_doomsday_boxoffice_1797154796695.jpg';
 
 export const MARKET_MEDIA: Record<string, StaticImageData> = {
   athlete_tunnel: athleteTunnelImg,
@@ -158,4 +164,10 @@ export const MARKET_MEDIA: Record<string, StaticImageData> = {
   a16z_speedrun_hub: a16zSpeedrunHubImg,
   tcg_sports_media: tcgSportsMediaImg,
   night_ventures_studio: nightVenturesStudioImg,
+  mfdoom_doomsday_stage: mfdoomDoomsdayStageImg,
+  mfdoom_vinyl_sampler: mfdoomVinylSamplerImg,
+  mfdoom_dunk_vault: mfdoomDunkVaultImg,
+  mfdoom_jaguar_skills_drop: mfdoomJaguarSkillsDropImg,
+  mfdoom_easter_egg_multiverse: mfdoomEasterEggMultiverseImg,
+  avengers_doomsday_boxoffice: avengersDoomsdayBoxofficeImg,
 };

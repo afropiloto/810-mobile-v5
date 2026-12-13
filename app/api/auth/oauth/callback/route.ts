@@ -11,8 +11,8 @@ import {
 } from '@/lib/server-store';
 import {
   buildCookieOptions,
+  createPlayerSessionToken,
   isSameOriginPost,
-  signPlayerId,
 } from '@/lib/session-auth';
 
 export const dynamic = 'force-dynamic';
@@ -98,8 +98,15 @@ function renderPopupResultHtml(params: {
       var msg = ${safePayload};
       if (window.opener) {
         window.opener.postMessage(msg, window.location.origin);
+        setTimeout(function() { window.close(); }, 250);
+      } else if (msg && msg.type === 'OAUTH_AUTH_SUCCESS') {
+        var el = document.getElementById('status-msg');
+        if (el) el.textContent = 'Signed in! Redirecting to 810...';
+        setTimeout(function() { window.location.replace('/'); }, 450);
+      } else {
+        var errEl = document.getElementById('status-msg');
+        if (errEl && msg && msg.error) errEl.textContent = msg.error;
       }
-      setTimeout(function() { window.close(); }, 250);
     })();
   </script>
 </body>
@@ -485,8 +492,10 @@ export async function GET(req: NextRequest) {
     externalUserId: profile.externalUserId,
   });
 
+  const sessionToken = createPlayerSessionToken(player.playerId);
   const payload = {
     ok: true,
+    sessionToken,
     session: player.session,
     account: player.account,
     bids: player.bids,
@@ -500,7 +509,7 @@ export async function GET(req: NextRequest) {
   );
   response.cookies.set(
     SESSION_COOKIE_NAME,
-    signPlayerId(player.playerId),
+    sessionToken,
     buildCookieOptions(req, 60 * 60 * 24 * 30)
   );
   return response;
@@ -548,8 +557,10 @@ export async function POST(req: NextRequest) {
       externalUserId: profile.externalUserId,
     });
 
+    const sessionToken = createPlayerSessionToken(player.playerId);
     const payload = {
       ok: true,
+      sessionToken,
       session: player.session,
       account: player.account,
       bids: player.bids,
@@ -563,7 +574,7 @@ export async function POST(req: NextRequest) {
     );
     response.cookies.set(
       SESSION_COOKIE_NAME,
-      signPlayerId(player.playerId),
+      sessionToken,
       buildCookieOptions(req, 60 * 60 * 24 * 30)
     );
     return response;
@@ -615,8 +626,10 @@ export async function POST(req: NextRequest) {
       externalUserId: `supabase:${verified.id}`,
     });
 
+    const sessionToken = createPlayerSessionToken(player.playerId);
     const response = NextResponse.json({
       ok: true,
+      sessionToken,
       session: player.session,
       account: player.account,
       bids: player.bids,
@@ -625,7 +638,7 @@ export async function POST(req: NextRequest) {
     });
     response.cookies.set(
       SESSION_COOKIE_NAME,
-      signPlayerId(player.playerId),
+      sessionToken,
       buildCookieOptions(req, 60 * 60 * 24 * 30)
     );
     return response;

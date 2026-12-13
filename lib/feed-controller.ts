@@ -485,6 +485,16 @@ function extractSpotifyTrackId(urlStr: string): string | null {
   }
 }
 
+function extractSpotifyArtistId(urlStr: string): string | null {
+  try {
+    const parsed = new URL(urlStr);
+    const match = parsed.pathname.match(/\/artist\/([a-zA-Z0-9]+)/);
+    return match ? match[1] : null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchJsonWithTimeout(
   url: string,
   init: RequestInit,
@@ -593,14 +603,44 @@ async function fetchRealProviderMetrics(
     }
   }
 
-  // 3. Instagram Graph API
+  // 3. Instagram Graph API (+ IG Media Insights / public reel counts when token is configured)
   const igToken =
     process.env.INSTAGRAM_ACCESS_TOKEN?.trim() || process.env.META_ACCESS_TOKEN?.trim();
   if (market.socialSource === 'IG Reels' && igToken && postUrl) {
     const oembedUrl = `https://graph.facebook.com/v21.0/instagram_oembed?url=${encodeURIComponent(postUrl)}&access_token=${encodeURIComponent(igToken)}`;
     const {ok, data} = await fetchJsonWithTimeout(oembedUrl, {headers: {Accept: 'application/json'}});
+
+    // Also try Graph API /me/media for owned business Reels to read exact like_count & comments_count
+    let igLikes: number | undefined;
+    const shortcodeMatch = postUrl.match(/\/(?:reel|p)\/([a-zA-Z0-9_-]+)/);
+    if (shortcodeMatch?.[1]) {
+      const mediaListUrl = `https://graph.facebook.com/v21.0/me/media?fields=id,permalink,like_count,comments_count&limit=25&access_token=${encodeURIComponent(igToken)}`;
+      const mediaRes = await fetchJsonWithTimeout(mediaListUrl, {headers: {Accept: 'application/json'}});
+      const list = Array.isArray(mediaRes.data?.data)
+        ? (mediaRes.data?.data as Array<Record<string, unknown>>)
+        : [];
+      const matched = list.find(
+        (item) =>
+          typeof item.permalink === 'string' &&
+          item.permalink.includes(shortcodeMatch[1])
+      );
+      if (matched) {
+        const likes = Number(matched.like_count);
+        if (Number.isFinite(likes)) igLikes = likes;
+      }
+    }
+
     if (ok && data) {
-      return {verified: true, providerApiName: 'meta_instagram_graph'};
+      return {
+        verified: true,
+        providerApiName: 'meta_instagram_graph',
+        ...(typeof igLikes === 'number'
+          ? {
+              likesCount: igLikes,
+              ...(market.metricLabel === 'Likes' ? {currentMetricValue: igLikes} : {}),
+            }
+          : {}),
+      };
     }
   }
 
@@ -628,7 +668,7 @@ async function fetchRealProviderMetrics(
     }
   }
 
-  // 5. Spotify Web API
+  // 5. Spotify Web API (supports both /track/{id} and /artist/{id})
   let spotifyToken = process.env.SPOTIFY_ACCESS_TOKEN?.trim();
   if (
     market.socialSource === 'Spotify' &&
@@ -664,7 +704,38 @@ async function fetchRealProviderMetrics(
         }
       );
       if (ok && data) {
-        return {verified: true, providerApiName: 'spotify_web_api'};
+        const popularity = Number(data.popularity);
+        return {
+          verified: true,
+          providerApiName: 'spotify_web_api',
+          ...(Number.isFinite(popularity) && market.metricLabel === 'Likes'
+            ? {likesCount: popularity * 1000}
+            : {}),
+        };
+      }
+    }
+    const artistId = extractSpotifyArtistId(postUrl);
+    if (artistId) {
+      const {ok, data} = await fetchJsonWithTimeout(
+        `https://api.spotify.com/v1/artists/${encodeURIComponent(artistId)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${spotifyToken}`,
+            Accept: 'application/json',
+          },
+        }
+      );
+      if (ok && data) {
+        const followersTotal = Number(
+          (data.followers as Record<string, unknown> | undefined)?.total
+        );
+        return {
+          verified: true,
+          providerApiName: 'spotify_web_api',
+          ...(Number.isFinite(followersTotal) && market.metricLabel === 'Subscribers'
+            ? {currentMetricValue: followersTotal}
+            : {}),
+        };
       }
     }
   }

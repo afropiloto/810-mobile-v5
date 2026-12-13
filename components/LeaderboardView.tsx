@@ -29,6 +29,7 @@ interface LeaderboardViewProps {
   xp: number;
   dailyClaimed: boolean;
   privySession: PrivySession | null;
+  sessionToken?: string | null;
   onOpenPrivyLogin: () => void;
   onClaimDailyDrop: () => void | Promise<void>;
   onClaimFreeRefill: () => void | Promise<void>;
@@ -41,6 +42,7 @@ export default function LeaderboardView({
   xp,
   dailyClaimed,
   privySession,
+  sessionToken,
   onOpenPrivyLogin,
   onClaimDailyDrop,
   onClaimFreeRefill,
@@ -53,14 +55,19 @@ export default function LeaderboardView({
     if (privySession?.handle) params.set('handle', privySession.handle);
     if (privySession?.provider) params.set('provider', privySession.provider);
 
-    fetch(`/api/leaderboard?${params.toString()}`)
+    const headers: Record<string, string> = {};
+    if (sessionToken) {
+      headers.Authorization = `Bearer ${sessionToken}`;
+    }
+
+    fetch(`/api/leaderboard?${params.toString()}`, {headers})
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data.leaderboard)) setLeaderboard(data.leaderboard);
         if (Array.isArray(data.loserboard)) setLoserboard(data.loserboard);
       })
       .catch(() => {});
-  }, [privySession, attnBalance, xp]);
+  }, [privySession, sessionToken, attnBalance, xp]);
 
   const xpTier = getXpTier(xp);
   const canRefill = privySession !== null && attnBalance < 2500;
