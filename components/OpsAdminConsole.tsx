@@ -4,18 +4,26 @@ import {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   Activity,
   CheckCircle2,
+  Compass,
   ExternalLink,
   History,
   Lock,
   LogOut,
   PlayCircle,
   PlusCircle,
+  Radar,
   Radio,
   RefreshCw,
   Search,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
 } from 'lucide-react';
+import type {
+  DiscoverySweepResult,
+  LiveRadarSnapshot,
+  RadarCandidateDraft,
+} from '@/lib/discovery-radar';
 import {MARKET_CATEGORIES} from '@/lib/market-filters';
 import type {
   AttentionMarket,
@@ -26,7 +34,7 @@ import type {
   ResolutionMode,
 } from '@/lib/parimutuel';
 
-type OpsTab = 'monitor' | 'create' | 'apis' | 'audit';
+type OpsTab = 'monitor' | 'radar' | 'create' | 'apis' | 'audit';
 type StatusFilter = 'ALL' | MarketStatus;
 
 interface ProviderStatus {
@@ -68,23 +76,33 @@ const SOCIAL_SOURCES: AttentionMarket['socialSource'][] = [
   'Snapchat',
   'Substack',
   'Spotify',
+  'Shazam',
   'Shopify',
   'StockX',
+  'SNKRS',
+  'Box Office',
+  'Netflix',
   'WHOOP Live',
   'Twitch Clip',
   'Fanatics',
   'Live Nation',
+  'Ticket Drop',
+  'Live Stream',
 ];
 
 const METRIC_LABELS: AttentionMetricLabel[] = [
   'Views',
   'Likes',
+  'Saves',
   'Shares',
   'Comments',
   'Subscribers',
   'Restacks',
   'Listens',
   'Replays',
+  'Shazams',
+  'Box Office',
+  'Netflix Views',
   'Shopify Sales',
   'Merch Orders',
   'Resale Sales',
@@ -95,6 +113,7 @@ const METRIC_LABELS: AttentionMetricLabel[] = [
   'Strain',
   'Creators',
   'Deals',
+  'Events',
 ];
 
 const CATEGORIES: Exclude<MarketCategory, 'All'>[] = MARKET_CATEGORIES.filter(
@@ -102,14 +121,29 @@ const CATEGORIES: Exclude<MarketCategory, 'All'>[] = MARKET_CATEGORIES.filter(
 );
 
 const MEDIA_KEYS = [
+  'mfdoom_doomsday_stage',
+  'mfdoom_vinyl_sampler',
+  'mfdoom_dunk_vault',
   'viral_bodega_shoot',
-  'creator_tiktok_studio',
-  'brand_collab_sneaker',
-  'live_arena_show',
-  'fitness_recovery_whoop',
-  'flag_football_qb',
-  'music_studio_drop',
-  'shopify_product_launch',
+  'womens_basketball_tunnel',
+  'anvara_deal_stage',
+  'a24_midnight_cinema',
+  'duetti_vinyl_studio',
+  'nike_viral_drop',
+  'shopify_creator_products',
+  'livenation_stadium_presale',
+  'festival_stage',
+  'athlete_tunnel',
+  'nil_sneaker',
+  'viral_tech_launch',
+];
+
+const RADAR_PRESETS = [
+  'MF DOOM × Avengers: Doomsday culture & vinyl drops',
+  'Breakout Spotify & Shazam songs surging on TikTok',
+  "Women's Basketball NIL & tunnel fashion",
+  'Limited sneaker & creator Shopify drops',
+  'A24 cinema trailers & live festival presales',
 ];
 
 function isSafeExternalUrl(raw?: string): boolean {
@@ -205,6 +239,19 @@ export default function OpsAdminConsole() {
   >('INHERIT');
   const [creatingMarket, setCreatingMarket] = useState(false);
 
+  // Discovery Radar state
+  const [radarSignals, setRadarSignals] = useState<LiveRadarSnapshot | null>(null);
+  const [radarFocus, setRadarFocus] = useState(
+    'MF DOOM × Avengers: Doomsday culture & vinyl drops'
+  );
+  const [radarCategoryHint, setRadarCategoryHint] = useState('ALL');
+  const [radarPlatformHint, setRadarPlatformHint] = useState('ALL');
+  const [radarSweepLoading, setRadarSweepLoading] = useState(false);
+  const [radarSweepError, setRadarSweepError] = useState<string | null>(null);
+  const [radarSweep, setRadarSweep] = useState<DiscoverySweepResult | null>(null);
+  const [publishingCandidateId, setPublishingCandidateId] = useState<string | null>(null);
+  const [radarSignalMode, setRadarSignalMode] = useState<'sleepers' | 'overhyped'>('sleepers');
+
   const showNotice = useCallback((type: 'ok' | 'err', text: string) => {
     setNotice({type, text});
   }, []);
@@ -214,7 +261,10 @@ export default function OpsAdminConsole() {
       setLoadingData(true);
     }
     try {
-      const res = await fetch('/api/admin/markets', {cache: 'no-store'});
+      const [res, radarRes] = await Promise.all([
+        fetch('/api/admin/markets', {cache: 'no-store'}),
+        fetch('/api/admin/radar', {cache: 'no-store'}),
+      ]);
       if (res.status === 401) {
         setAuthenticated(false);
         return;
@@ -226,6 +276,12 @@ export default function OpsAdminConsole() {
         setProviders(Array.isArray(data.providers) ? data.providers : []);
         if (data.settings) setSettings(data.settings);
         if (data.engagementSummary) setSummary(data.engagementSummary);
+      }
+      if (radarRes.ok) {
+        const radarData = await radarRes.json();
+        if (radarData.ok && radarData.signals) {
+          setRadarSignals(radarData.signals as LiveRadarSnapshot);
+        }
       }
     } catch {
       showNotice('err', 'Could not load operations data.');
@@ -257,8 +313,11 @@ export default function OpsAdminConsole() {
     if (!authenticated) return;
     let active = true;
     const syncOnce = () => {
-      fetch('/api/admin/markets', {cache: 'no-store'})
-        .then(async (res) => {
+      Promise.all([
+        fetch('/api/admin/markets', {cache: 'no-store'}),
+        fetch('/api/admin/radar', {cache: 'no-store'}),
+      ])
+        .then(async ([res, radarRes]) => {
           if (!active) return;
           if (res.status === 401) {
             setAuthenticated(false);
@@ -272,6 +331,12 @@ export default function OpsAdminConsole() {
             setProviders(Array.isArray(data.providers) ? data.providers : []);
             if (data.settings) setSettings(data.settings);
             if (data.engagementSummary) setSummary(data.engagementSummary);
+          }
+          if (radarRes.ok) {
+            const radarData = await radarRes.json();
+            if (active && radarData.ok && radarData.signals) {
+              setRadarSignals(radarData.signals as LiveRadarSnapshot);
+            }
           }
         })
         .catch(() => {
@@ -579,6 +644,128 @@ export default function OpsAdminConsole() {
     }
   };
 
+  const handleRunDiscoverySweep = async (
+    e?: React.FormEvent,
+    overrideFocus?: string,
+    overrideCategory?: string
+  ) => {
+    if (e) e.preventDefault();
+    const activeFocus = (overrideFocus ?? radarFocus).trim();
+    if (!activeFocus) {
+      setRadarSweepError('Enter a culture topic, artist, movie, or drop to scan.');
+      return;
+    }
+    if (overrideFocus) setRadarFocus(overrideFocus);
+    if (overrideCategory) setRadarCategoryHint(overrideCategory);
+
+    setRadarSweepLoading(true);
+    setRadarSweepError(null);
+    try {
+      const res = await fetch('/api/admin/radar', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          focus: activeFocus,
+          categoryHint: overrideCategory ?? radarCategoryHint,
+          platformHint: radarPlatformHint,
+          count: 3,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setRadarSweepError(data.error || 'Discovery sweep failed.');
+        return;
+      }
+      setRadarSweep(data.sweep as DiscoverySweepResult);
+      showNotice(
+        'ok',
+        `Discovery Radar found ${(data.sweep?.candidates || []).length} grounded market proposal(s).`
+      );
+    } catch {
+      setRadarSweepError('Network error running Gemini Discovery Radar.');
+    } finally {
+      setRadarSweepLoading(false);
+    }
+  };
+
+  const handleLoadCandidateIntoBuilder = (candidate: RadarCandidateDraft) => {
+    setHandle(candidate.handle);
+    setCreatorName(candidate.creatorName);
+    setSocialSource(candidate.socialSource);
+    setCategory(candidate.category);
+    setSourcePostUrl(candidate.sourcePostUrl || '');
+    setQuestion(candidate.question);
+    setResolutionCriteria(candidate.resolutionCriteria);
+    setMetricLabel(candidate.metricLabel);
+    setMetricPrefix(candidate.metricPrefix);
+    setCurrentMetricValue(String(candidate.currentMetricValue));
+    setTargetMetricValue(String(candidate.targetMetricValue));
+    setClosesInHours(String(candidate.closesInHours));
+    setYesPoolInput(String(candidate.suggestedYesPool));
+    setNoPoolInput(String(candidate.suggestedNoPool));
+    setMediaKey(
+      MEDIA_KEYS.includes(candidate.mediaKey) ? candidate.mediaKey : MEDIA_KEYS[0]
+    );
+    setExternalMediaUrl('');
+    setVideoUrl('');
+    setActiveTab('create');
+    showNotice(
+      'ok',
+      `Loaded ${candidate.handle} proposal into Create Market builder.`
+    );
+  };
+
+  const handlePublishRadarCandidate = async (candidate: RadarCandidateDraft) => {
+    setPublishingCandidateId(candidate.id);
+    try {
+      const res = await fetch('/api/admin/markets', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          action: 'create',
+          market: {
+            handle: candidate.handle,
+            creatorName: candidate.creatorName,
+            creatorRole: candidate.creatorRole,
+            socialSource: candidate.socialSource,
+            category: candidate.category,
+            ...(candidate.sourcePostUrl
+              ? {sourcePostUrl: candidate.sourcePostUrl}
+              : {}),
+            question: candidate.question,
+            resolutionCriteria: candidate.resolutionCriteria,
+            metricLabel: candidate.metricLabel,
+            ...(candidate.metricPrefix === '$' ? {metricPrefix: '$'} : {}),
+            currentMetricValue: candidate.currentMetricValue,
+            targetMetricValue: candidate.targetMetricValue,
+            closesInSeconds: Math.max(3600, Math.round(candidate.closesInHours * 3600)),
+            pools: {
+              CC: {
+                yes: candidate.suggestedYesPool,
+                no: candidate.suggestedNoPool,
+              },
+            },
+            mediaKey: candidate.mediaKey,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok && data.market) {
+        showNotice(
+          'ok',
+          `Published Radar market ${data.market.handle} live to the feed.`
+        );
+        await fetchAuditState(true);
+      } else {
+        showNotice('err', data.error || 'Could not publish Radar market.');
+      }
+    } catch {
+      showNotice('err', 'Network error publishing Radar market.');
+    } finally {
+      setPublishingCandidateId(null);
+    }
+  };
+
   const filteredMarkets = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return markets
@@ -731,6 +918,19 @@ export default function OpsAdminConsole() {
 
             <button
               type="button"
+              onClick={() => setActiveTab('radar')}
+              className={`flex min-h-[40px] items-center gap-2.5 rounded-xl px-3.5 text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                activeTab === 'radar'
+                  ? 'bg-[#FEC70A]/12 text-[#FEC70A] border border-[#FEC70A]/30 font-semibold'
+                  : 'text-zinc-400 hover:bg-white/[0.04] hover:text-[#FAF4EA]'
+              }`}
+            >
+              <Radar className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Discovery Radar</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab('create')}
               className={`flex min-h-[40px] items-center gap-2.5 rounded-xl px-3.5 text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 activeTab === 'create'
@@ -795,11 +995,13 @@ export default function OpsAdminConsole() {
             <span className="text-[#FAF4EA] font-semibold">
               {activeTab === 'monitor'
                 ? 'Monitor & Resolve'
-                : activeTab === 'create'
-                  ? 'Create Market'
-                  : activeTab === 'apis'
-                    ? 'Social & Commerce APIs'
-                    : 'Settlement Audit Log'}
+                : activeTab === 'radar'
+                  ? 'Discovery Radar & AI Agent'
+                  : activeTab === 'create'
+                    ? 'Create Market'
+                    : activeTab === 'apis'
+                      ? 'Social & Commerce APIs'
+                      : 'Settlement Audit Log'}
             </span>
           </div>
 
@@ -1208,7 +1410,424 @@ export default function OpsAdminConsole() {
             </section>
           )}
 
-          {/* TAB 2: CREATE MARKET */}
+          {/* TAB 2: DISCOVERY RADAR & AI AGENT */}
+          {activeTab === 'radar' && (
+            <section className="space-y-6">
+              {/* Live Google Search Discovery Agent */}
+              <div className="rounded-xl border border-white/10 bg-[#0D0C10] p-6 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Compass className="h-4 w-4 text-[#FEC70A]" aria-hidden="true" />
+                      <h2 className="font-display text-lg font-bold text-[#FAF4EA]">
+                        Live Culture Discovery Agent
+                      </h2>
+                    </div>
+                    <p className="mt-1 text-xs text-zinc-400">
+                      Scans live web & social signals via Google Search grounding to propose structured 810 markets ready to edit or publish.
+                    </p>
+                  </div>
+                  <div className="text-xs font-medium">
+                    {radarSignals?.aiReady ? (
+                      <span className="text-emerald-400">Live Search Grounding Ready</span>
+                    ) : (
+                      <span className="text-amber-400">Set GEMINI_API_KEY in Server Secrets</span>
+                    )}
+                  </div>
+                </div>
+
+                <form
+                  onSubmit={(e) => void handleRunDiscoverySweep(e)}
+                  className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_180px_170px_auto] gap-3"
+                >
+                  <input
+                    type="text"
+                    value={radarFocus}
+                    onChange={(e) => setRadarFocus(e.target.value)}
+                    placeholder="Topic, artist, movie, meme, sneaker drop, or brand..."
+                    aria-label="Discovery Radar focus topic"
+                    className="min-h-[42px] w-full rounded-xl border border-white/10 bg-[#09090B] px-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
+                  />
+
+                  <select
+                    aria-label="Category filter for discovery sweep"
+                    value={radarCategoryHint}
+                    onChange={(e) => setRadarCategoryHint(e.target.value)}
+                    className="min-h-[42px] rounded-xl border border-white/10 bg-[#09090B] px-3 text-xs text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none"
+                  >
+                    <option value="ALL">Any Category</option>
+                    {CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="Platform filter for discovery sweep"
+                    value={radarPlatformHint}
+                    onChange={(e) => setRadarPlatformHint(e.target.value)}
+                    className="min-h-[42px] rounded-xl border border-white/10 bg-[#09090B] px-3 text-xs text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none"
+                  >
+                    <option value="ALL">Any Platform</option>
+                    {SOCIAL_SOURCES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="submit"
+                    disabled={radarSweepLoading}
+                    className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[#FEC70A] px-5 text-xs font-bold text-black hover:bg-[#FFD646] disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{radarSweepLoading ? 'Scanning Web...' : 'Run Discovery Sweep'}</span>
+                  </button>
+                </form>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-medium text-zinc-500">Quick sweeps:</span>
+                  {RADAR_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      disabled={radarSweepLoading}
+                      onClick={() => void handleRunDiscoverySweep(undefined, preset)}
+                      className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:border-[#FEC70A]/45 hover:text-[#FEC70A] cursor-pointer disabled:opacity-50"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+
+                {radarSweepError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-[#ED0A2C]/40 bg-red-950/30 px-4 py-3 text-xs text-red-200"
+                  >
+                    {radarSweepError}
+                  </div>
+                )}
+
+                {radarSweep && (
+                  <div className="space-y-4 pt-2 border-t border-white/10">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <p className="text-zinc-200 leading-relaxed max-w-3xl">
+                        {radarSweep.summary}
+                      </p>
+                      <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                        {new Date(radarSweep.searchedAt).toLocaleTimeString('en-US')}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+                      {radarSweep.candidates.map((cand) => {
+                        const isPublishing = publishingCandidateId === cand.id;
+                        return (
+                          <div
+                            key={cand.id}
+                            className="flex flex-col justify-between rounded-xl border border-white/10 bg-[#09090B] p-4 space-y-3"
+                          >
+                            <div className="space-y-2">
+                              <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+                                <span className="font-semibold text-[#FEC70A]">
+                                  {cand.handle}
+                                </span>
+                                <span>
+                                  {cand.category} · {cand.socialSource}
+                                </span>
+                              </div>
+
+                              <div className="text-sm font-semibold text-[#FAF4EA] leading-snug">
+                                {cand.question}
+                              </div>
+
+                              <p className="text-xs text-zinc-400 leading-relaxed">
+                                {cand.catalystNote || cand.resolutionCriteria}
+                              </p>
+
+                              <div className="grid grid-cols-2 gap-2 rounded-lg border border-white/10 bg-[#100F12] p-2.5 font-mono text-[11px] tabular-nums">
+                                <div>
+                                  <div className="text-zinc-500">Current / Target</div>
+                                  <div className="text-[#FAF4EA] font-semibold">
+                                    {cand.metricPrefix}
+                                    {cand.currentMetricValue.toLocaleString('en-US')} /{' '}
+                                    {cand.metricPrefix}
+                                    {cand.targetMetricValue.toLocaleString('en-US')}{' '}
+                                    {cand.metricLabel}
+                                  </div>
+                                </div>
+                                <div>
+                                  <div className="text-zinc-500">Opening Pool</div>
+                                  <div className="text-[#FAF4EA] font-semibold">
+                                    {(
+                                      cand.suggestedYesPool + cand.suggestedNoPool
+                                    ).toLocaleString('en-US')}{' '}
+                                    ATTN
+                                  </div>
+                                </div>
+                              </div>
+
+                              {isSafeExternalUrl(cand.evidenceUrl || cand.sourcePostUrl) && (
+                                <a
+                                  href={cand.evidenceUrl || cand.sourcePostUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1.5 text-[11px] text-zinc-300 hover:text-[#FEC70A]"
+                                >
+                                  <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                  <span className="truncate max-w-[260px]">
+                                    {cand.evidenceTitle || cand.sourcePostUrl}
+                                  </span>
+                                </a>
+                              )}
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-white/10">
+                              <button
+                                type="button"
+                                onClick={() => handleLoadCandidateIntoBuilder(cand)}
+                                className="min-h-[36px] rounded-lg border border-white/15 bg-[#100F12] px-3 text-xs font-semibold text-zinc-200 hover:border-[#FEC70A] hover:text-[#FEC70A] cursor-pointer"
+                              >
+                                Load into Builder
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isPublishing}
+                                onClick={() => void handlePublishRadarCandidate(cand)}
+                                className="min-h-[36px] rounded-lg bg-[#FEC70A] px-3 text-xs font-bold text-black hover:bg-[#FFD646] disabled:opacity-50 cursor-pointer"
+                              >
+                                {isPublishing ? 'Publishing...' : 'Publish Live'}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {radarSweep.groundingSources.length > 0 && (
+                      <div className="rounded-lg border border-white/10 bg-[#09090B] p-3 space-y-1.5">
+                        <div className="text-[11px] font-semibold text-zinc-400">
+                          Google Search Grounding Sources
+                        </div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                          {radarSweep.groundingSources.slice(0, 8).map((src) => (
+                            <a
+                              key={src.uri}
+                              href={src.uri}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] text-zinc-300 hover:text-[#FEC70A]"
+                            >
+                              <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span className="max-w-[240px] truncate">{src.title}</span>
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Live 810 Signal Radar: Divergences & Traffic */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Underpriced Sleepers / Overhyped Pools */}
+                <div className="rounded-xl border border-white/10 bg-[#0D0C10] overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+                    <div>
+                      <h3 className="font-display text-sm font-bold text-[#FAF4EA]">
+                        {radarSignalMode === 'sleepers'
+                          ? 'Underpriced Momentum (Metric Beating Crowd)'
+                          : 'Overhyped Pools (Crowd Ahead of Metric)'}
+                      </h3>
+                      <p className="text-[11px] text-zinc-400">
+                        {radarSignalMode === 'sleepers'
+                          ? 'Markets where verified progress % beats implied YES pool %.'
+                          : 'Markets where implied YES odds outrun verified progress %.'}
+                      </p>
+                    </div>
+                    <div
+                      role="group"
+                      aria-label="Divergence mode"
+                      className="inline-flex rounded-lg border border-white/10 bg-[#09090B] p-0.5 text-[11px]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setRadarSignalMode('sleepers')}
+                        className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
+                          radarSignalMode === 'sleepers'
+                            ? 'bg-[#FEC70A] text-black'
+                            : 'text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        Sleepers
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRadarSignalMode('overhyped')}
+                        className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
+                          radarSignalMode === 'overhyped'
+                            ? 'bg-[#FF3D96] text-black'
+                            : 'text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        Overhyped
+                      </button>
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-xs font-mono tabular-nums">
+                      <thead>
+                        <tr className="border-b border-white/10 text-zinc-400 font-sans">
+                          <th className="px-4 py-2.5 font-medium">Market</th>
+                          <th className="px-3 py-2.5 font-medium text-right">Goal %</th>
+                          <th className="px-3 py-2.5 font-medium text-right">YES %</th>
+                          <th className="px-4 py-2.5 font-medium text-right">Spread</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/10">
+                        {(radarSignalMode === 'sleepers'
+                          ? radarSignals?.underpricedSleepers ?? []
+                          : radarSignals?.overhyped ?? []
+                        ).map((s) => (
+                          <tr key={s.id}>
+                            <td className="px-4 py-2.5 font-sans">
+                              <div className="font-semibold text-[#FAF4EA]">{s.handle}</div>
+                              <div className="text-[11px] text-zinc-400 truncate max-w-[220px]">
+                                {s.question}
+                              </div>
+                            </td>
+                            <td className="px-3 py-2.5 text-right text-emerald-400">
+                              {s.progressPct}%
+                            </td>
+                            <td className="px-3 py-2.5 text-right text-zinc-300">
+                              {s.impliedYesPct}%
+                            </td>
+                            <td
+                              className={`px-4 py-2.5 text-right font-semibold ${
+                                s.hypeSpreadPct > 0
+                                  ? 'text-[#FF3D96]'
+                                  : 'text-emerald-400'
+                              }`}
+                            >
+                              {s.hypeSpreadPct > 0 ? `+${s.hypeSpreadPct}%` : `${s.hypeSpreadPct}%`}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Top Outbound Click Drivers */}
+                <div className="rounded-xl border border-white/10 bg-[#0D0C10] overflow-hidden">
+                  <div className="border-b border-white/10 px-4 py-3">
+                    <h3 className="font-display text-sm font-bold text-[#FAF4EA]">
+                      Top Outbound Click & Traffic Drivers
+                    </h3>
+                    <p className="text-[11px] text-zinc-400">
+                      Markets driving real discovery clicks back to creator tracks, reels, and drops.
+                    </p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-xs font-mono tabular-nums">
+                      <thead>
+                        <tr className="border-b border-white/10 text-zinc-400 font-sans">
+                          <th className="px-4 py-2.5 font-medium">Market</th>
+                          <th className="px-3 py-2.5 font-medium text-right">Pool ATTN</th>
+                          <th className="px-3 py-2.5 font-medium text-right">Clicks</th>
+                          <th className="px-4 py-2.5 font-medium text-right">CTR</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/10">
+                        {(radarSignals?.topTrafficDrivers ?? []).map((s) => (
+                          <tr key={s.id}>
+                            <td className="px-4 py-2.5 font-sans">
+                              <div className="flex items-center gap-1.5 font-semibold text-[#FAF4EA]">
+                                <span>{s.handle}</span>
+                                {isSafeExternalUrl(s.sourcePostUrl ?? undefined) && (
+                                  <a
+                                    href={s.sourcePostUrl ?? undefined}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label={`Open source link for ${s.handle}`}
+                                    className="text-zinc-400 hover:text-[#FEC70A]"
+                                  >
+                                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                                  </a>
+                                )}
+                              </div>
+                              <div className="text-[11px] text-zinc-400">
+                                {s.socialSource} · {s.category}
+                              </div>
+                            </td>
+                            <td className="px-3 py-2.5 text-right text-zinc-200">
+                              {s.totalPoolAttn.toLocaleString('en-US')}
+                            </td>
+                            <td className="px-3 py-2.5 text-right text-[#FEC70A]">
+                              {s.outboundClicks.toLocaleString('en-US')}
+                            </td>
+                            <td className="px-4 py-2.5 text-right text-zinc-300">
+                              {s.ctrPct}%
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              {/* Category Coverage & External Vertex AI / Worker Bridge */}
+              <div className="rounded-xl border border-white/10 bg-[#0D0C10] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-display text-sm font-bold text-[#FAF4EA]">
+                      Category Coverage & Underserved Channels
+                    </h3>
+                    <p className="text-xs text-zinc-400">
+                      Click any channel to launch a Google Search discovery sweep focused on filling its slate.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                  {(radarSignals?.categoryCoverage ?? []).map((cov) => (
+                    <button
+                      key={cov.category}
+                      type="button"
+                      onClick={() =>
+                        void handleRunDiscoverySweep(
+                          undefined,
+                          `Trending viral ${cov.category} moments, creators, and drops right now`,
+                          cov.category
+                        )
+                      }
+                      className="rounded-xl border border-white/10 bg-[#09090B] p-3 text-left hover:border-[#FEC70A]/45 cursor-pointer transition-colors"
+                    >
+                      <div className="text-xs font-semibold text-[#FAF4EA]">
+                        {cov.category}
+                      </div>
+                      <div className="mt-1 font-mono text-[11px] text-zinc-400 tabular-nums">
+                        {cov.liveCount} live · {cov.totalPoolAttn.toLocaleString('en-US')} ATTN
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="border-t border-white/10 pt-3 text-xs text-zinc-400">
+                  Enterprise worker bridge: scheduled Vertex AI / Cloud Run discovery pipelines push new markets and verified metric ticks via{' '}
+                  <code className="font-mono text-[#FEC70A]">POST /api/feed/controller</code>{' '}
+                  authenticated with <code className="font-mono text-zinc-200">FEED_CONTROLLER_SECRET</code>.
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* TAB 3: CREATE MARKET */}
           {activeTab === 'create' && (
             <section className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
               <form

@@ -55,7 +55,8 @@ export type AttentionMetricLabel =
   | 'Recovery %'
   | 'HRV ms'
   | 'Creators'
-  | 'Deals';
+  | 'Deals'
+  | 'Events';
 
 export interface CrowdActivityItem {
   id: string;
@@ -230,7 +231,7 @@ export interface PrivySession {
   provider: SocialProvider;
   displayName: string;
   email?: string;
-  authMethod?: 'privy_jwt' | 'email_otp' | 'social';
+  authMethod?: 'privy_jwt' | 'email_otp' | 'email_password' | 'social';
 }
 
 export interface LeaderboardEntry {

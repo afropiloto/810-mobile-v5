@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type {SocialProvider} from '@/lib/parimutuel';
+import {getSessionSecret} from './session-auth';
 
 export type OAuthSocialProvider = Exclude<SocialProvider, 'Email'>;
 
@@ -22,13 +23,7 @@ export interface OAuthStatePayload {
 }
 
 function getOAuthStateSecret(): string {
-  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
-    return process.env.SESSION_SECRET;
-  }
-  if (!globalThis.__810SessionSecret) {
-    globalThis.__810SessionSecret = crypto.randomBytes(32).toString('hex');
-  }
-  return globalThis.__810SessionSecret;
+  return getSessionSecret();
 }
 
 function signOAuthState(payload: OAuthStatePayload): string {

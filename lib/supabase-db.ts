@@ -4,16 +4,21 @@ import type {PlayerRecord} from './server-store';
 interface SupabasePlayerRow {
   player_id: string;
   handle: string;
+  handle_lower?: string | null;
   provider: SocialProvider;
   display_name: string;
   email: string | null;
+  password_hash?: string | null;
   auth_method: PrivySession['authMethod'] | null;
+  external_user_id?: string | null;
   cc_balance: number;
   xp: number | null;
   daily_claimed: boolean;
   last_daily_claim_date: string | null;
   liked_market_ids: string[] | null;
   followed_handles: string[] | null;
+  clicked_market_ids?: string[] | null;
+  created_at?: string | null;
 }
 
 interface SupabaseBidRow {
@@ -59,6 +64,64 @@ function buildHeaders(key: string, prefer?: string): Record<string, string> {
   };
 }
 
+function mapSupabasePlayerRow(
+  row: SupabasePlayerRow,
+  bids: UserBid[]
+): PlayerRecord {
+  const isGuest = row.player_id === 'guest';
+  return {
+    playerId: row.player_id,
+    session: isGuest
+      ? null
+      : {
+          id: row.player_id,
+          handle: row.handle,
+          provider: row.provider,
+          displayName: row.display_name,
+          ...(row.email ? {email: row.email} : {}),
+          ...(row.auth_method ? {authMethod: row.auth_method} : {}),
+        },
+    account: {
+      ccBalance: Number(row.cc_balance ?? 25000),
+      dailyClaimed: Boolean(row.daily_claimed),
+      xp: Number(row.xp ?? 100),
+    },
+    ...(row.last_daily_claim_date
+      ? {lastDailyClaimDate: row.last_daily_claim_date}
+      : {}),
+    bids,
+    likedMarketIds: Array.isArray(row.liked_market_ids)
+      ? row.liked_market_ids
+      : [],
+    followedHandles: Array.isArray(row.followed_handles)
+      ? row.followed_handles
+      : [],
+    clickedMarketIds: Array.isArray(row.clicked_market_ids)
+      ? row.clicked_market_ids
+      : [],
+    ...(row.password_hash ? {passwordHash: row.password_hash} : {}),
+    ...(row.external_user_id ? {externalUserId: row.external_user_id} : {}),
+    ...(row.created_at ? {createdAt: row.created_at} : {}),
+  };
+}
+
+function mapSupabaseBidRow(row: SupabaseBidRow): UserBid {
+  return {
+    id: row.id,
+    marketId: row.market_id,
+    marketQuestion: row.market_question,
+    creatorHandle: row.creator_handle,
+    side: row.side,
+    amount: Number(row.amount),
+    coin: 'CC',
+    entryMultiplier: Number(row.entry_multiplier),
+    createdAt: row.created_at,
+    settled: Boolean(row.settled),
+    ...(row.won !== null ? {won: Boolean(row.won)} : {}),
+    ...(row.payout !== null ? {payout: Number(row.payout)} : {}),
+  };
+}
+
 export async function loadSnapshotFromSupabase(): Promise<{
   players: Record<string, PlayerRecord>;
   markets: AttentionMarket[];
@@ -83,6 +146,11 @@ export async function loadSnapshotFromSupabase(): Promise<{
     ]);
 
     if (!playersRes.ok || !bidsRes.ok || !marketsRes.ok) {
+      console.warn('[supabase-db] Snapshot load failed:', {
+        players: playersRes.status,
+        bids: bidsRes.status,
+        markets: marketsRes.status,
+      });
       return null;
     }
 
@@ -93,54 +161,16 @@ export async function loadSnapshotFromSupabase(): Promise<{
     const bidsByPlayer = new Map<string, UserBid[]>();
     for (const row of bidRows) {
       const list = bidsByPlayer.get(row.player_id) ?? [];
-      list.push({
-        id: row.id,
-        marketId: row.market_id,
-        marketQuestion: row.market_question,
-        creatorHandle: row.creator_handle,
-        side: row.side,
-        amount: Number(row.amount),
-        coin: 'CC',
-        entryMultiplier: Number(row.entry_multiplier),
-        createdAt: row.created_at,
-        settled: Boolean(row.settled),
-        ...(row.won !== null ? {won: Boolean(row.won)} : {}),
-        ...(row.payout !== null ? {payout: Number(row.payout)} : {}),
-      });
+      list.push(mapSupabaseBidRow(row));
       bidsByPlayer.set(row.player_id, list);
     }
 
     const players: Record<string, PlayerRecord> = {};
     for (const row of playerRows) {
-      const isGuest = row.player_id === 'guest';
-      players[row.player_id] = {
-        playerId: row.player_id,
-        session: isGuest
-          ? null
-          : {
-              id: row.player_id,
-              handle: row.handle,
-              provider: row.provider,
-              displayName: row.display_name,
-              ...(row.email ? {email: row.email} : {}),
-              ...(row.auth_method ? {authMethod: row.auth_method} : {}),
-            },
-        account: {
-          ccBalance: Number(row.cc_balance ?? 25000),
-          dailyClaimed: Boolean(row.daily_claimed),
-          xp: Number(row.xp ?? 0),
-        },
-        ...(row.last_daily_claim_date
-          ? {lastDailyClaimDate: row.last_daily_claim_date}
-          : {}),
-        bids: bidsByPlayer.get(row.player_id) ?? [],
-        likedMarketIds: Array.isArray(row.liked_market_ids)
-          ? row.liked_market_ids
-          : [],
-        followedHandles: Array.isArray(row.followed_handles)
-          ? row.followed_handles
-          : [],
-      };
+      players[row.player_id] = mapSupabasePlayerRow(
+        row,
+        bidsByPlayer.get(row.player_id) ?? []
+      );
     }
 
     const markets = marketRows
@@ -148,6 +178,43 @@ export async function loadSnapshotFromSupabase(): Promise<{
       .filter((m): m is AttentionMarket => Boolean(m && typeof m.id === 'string'));
 
     return {players, markets};
+  } catch (err) {
+    console.warn('[supabase-db] Snapshot load error:', err);
+    return null;
+  }
+}
+
+export async function findPlayerByEmailInSupabase(
+  email: string
+): Promise<PlayerRecord | null> {
+  const creds = getSupabaseCreds();
+  if (!creds || !email.trim()) return null;
+  const normalized = email.trim().toLowerCase();
+
+  try {
+    const res = await fetch(
+      `${creds.url}/rest/v1/app_players?email=eq.${encodeURIComponent(normalized)}&limit=1`,
+      {
+        headers: buildHeaders(creds.key),
+        cache: 'no-store',
+      }
+    );
+    if (!res.ok) return null;
+    const rows = (await res.json()) as SupabasePlayerRow[];
+    const row = rows[0];
+    if (!row) return null;
+
+    const bidsRes = await fetch(
+      `${creds.url}/rest/v1/app_bids?player_id=eq.${encodeURIComponent(row.player_id)}&order=updated_at.desc`,
+      {
+        headers: buildHeaders(creds.key),
+        cache: 'no-store',
+      }
+    );
+    const bids = bidsRes.ok
+      ? ((await bidsRes.json()) as SupabaseBidRow[]).map(mapSupabaseBidRow)
+      : [];
+    return mapSupabasePlayerRow(row, bids);
   } catch {
     return null;
   }
@@ -155,30 +222,38 @@ export async function loadSnapshotFromSupabase(): Promise<{
 
 export async function syncPlayerToSupabase(player: PlayerRecord): Promise<void> {
   const creds = getSupabaseCreds();
-  if (!creds) return;
+  if (!creds || player.playerId === 'guest') return;
 
   try {
+    const handle = player.session?.handle ?? '@guest.810';
     const playerPayload = {
       player_id: player.playerId,
-      handle: player.session?.handle ?? '@guest.810',
-      provider: player.session?.provider ?? 'TikTok',
+      handle,
+      handle_lower: handle.toLowerCase(),
+      provider: player.session?.provider ?? 'Email',
       display_name: player.session?.displayName ?? 'Guest',
-      email: player.session?.email ?? null,
+      email: player.session?.email?.trim().toLowerCase() ?? null,
+      ...(player.passwordHash ? {password_hash: player.passwordHash} : {}),
       auth_method: player.session?.authMethod ?? null,
+      ...(player.externalUserId ? {external_user_id: player.externalUserId} : {}),
       cc_balance: Math.round(player.account.ccBalance),
       xp: Math.round(player.account.xp ?? 0),
       daily_claimed: player.account.dailyClaimed,
       last_daily_claim_date: player.lastDailyClaimDate ?? null,
       liked_market_ids: player.likedMarketIds ?? [],
       followed_handles: player.followedHandles ?? [],
+      clicked_market_ids: player.clickedMarketIds ?? [],
       updated_at: new Date().toISOString(),
     };
 
-    await fetch(`${creds.url}/rest/v1/app_players`, {
+    const playerRes = await fetch(`${creds.url}/rest/v1/app_players`, {
       method: 'POST',
       headers: buildHeaders(creds.key, 'resolution=merge-duplicates,return=minimal'),
       body: JSON.stringify(playerPayload),
     });
+    if (!playerRes.ok) {
+      console.warn('[supabase-db] Failed syncing player:', playerRes.status);
+    }
 
     if (player.bids.length > 0) {
       const bidRows = player.bids.map((b) => ({
@@ -198,31 +273,37 @@ export async function syncPlayerToSupabase(player: PlayerRecord): Promise<void> 
         updated_at: new Date().toISOString(),
       }));
 
-      await fetch(`${creds.url}/rest/v1/app_bids`, {
+      const bidsRes = await fetch(`${creds.url}/rest/v1/app_bids`, {
         method: 'POST',
         headers: buildHeaders(creds.key, 'resolution=merge-duplicates,return=minimal'),
         body: JSON.stringify(bidRows),
       });
+      if (!bidsRes.ok) {
+        console.warn('[supabase-db] Failed syncing bids:', bidsRes.status);
+      }
     }
-  } catch {
-    // Non-fatal fallback to local server store
+  } catch (err) {
+    console.warn('[supabase-db] Player sync error:', err);
   }
 }
 
 export async function deletePlayerFromSupabase(playerId: string): Promise<void> {
   const creds = getSupabaseCreds();
-  if (!creds) return;
+  if (!creds || playerId === 'guest') return;
 
   try {
-    await fetch(
+    const res = await fetch(
       `${creds.url}/rest/v1/app_players?player_id=eq.${encodeURIComponent(playerId)}`,
       {
         method: 'DELETE',
         headers: buildHeaders(creds.key),
       }
     );
-  } catch {
-    // Non-fatal
+    if (!res.ok) {
+      console.warn('[supabase-db] Failed deleting player:', res.status);
+    }
+  } catch (err) {
+    console.warn('[supabase-db] Player delete error:', err);
   }
 }
 
@@ -233,7 +314,7 @@ export async function syncMarketToSupabase(
   if (!creds) return;
 
   try {
-    await fetch(`${creds.url}/rest/v1/app_markets`, {
+    const res = await fetch(`${creds.url}/rest/v1/app_markets`, {
       method: 'POST',
       headers: buildHeaders(creds.key, 'resolution=merge-duplicates,return=minimal'),
       body: JSON.stringify({
@@ -242,7 +323,10 @@ export async function syncMarketToSupabase(
         updated_at: new Date().toISOString(),
       }),
     });
-  } catch {
-    // Non-fatal
+    if (!res.ok) {
+      console.warn('[supabase-db] Failed syncing market:', res.status);
+    }
+  } catch (err) {
+    console.warn('[supabase-db] Market sync error:', err);
   }
 }

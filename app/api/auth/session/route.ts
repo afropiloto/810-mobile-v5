@@ -1,19 +1,23 @@
 import {NextRequest, NextResponse} from 'next/server';
 import type {PrivySession, SocialProvider} from '@/lib/parimutuel';
 import {
+  authenticateEmailPlayer,
   deletePlayerAccount,
   ensureStoreHydrated,
   getPlayerSessionState,
+  registerEmailPlayer,
   SESSION_COOKIE_NAME,
+  updatePlayerProfile,
   upsertPrivyPlayerSession,
 } from '@/lib/server-store';
 import {
   buildCookieOptions,
   checkRateLimit,
+  createPlayerSessionToken,
   getClientIp,
   getVerifiedPlayerId,
   isSameOriginPost,
-  signPlayerId,
+  revokePlayerSessionToken,
   verifyEmailOtpChallenge,
   verifyPrivyAccessToken,
 } from '@/lib/session-auth';
@@ -61,13 +65,76 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const mode = (body.mode as string) || 'social';
-    const provider = (body.provider as SocialProvider) || 'TikTok';
+    const mode = (body.mode as string) || 'email_signin';
+    const provider = (body.provider as SocialProvider) || 'Email';
     const handleInput = String(body.handle || '').trim();
     const displayName =
       typeof body.displayName === 'string' ? body.displayName : undefined;
     const emailInput =
-      typeof body.email === 'string' ? body.email.trim().toLowerCase() : undefined;
+      typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const passwordInput =
+      typeof body.password === 'string' ? body.password : '';
+
+    if (mode === 'email_signup') {
+      const result = await registerEmailPlayer({
+        email: emailInput,
+        password: passwordInput,
+        handle: handleInput || undefined,
+      });
+      if (!result.ok) {
+        return NextResponse.json(
+          {ok: false, error: result.error},
+          {status: result.status}
+        );
+      }
+
+      const sessionToken = createPlayerSessionToken(result.player.playerId);
+      const response = NextResponse.json({
+        ok: true,
+        sessionToken,
+        session: result.player.session,
+        account: result.player.account,
+        bids: result.player.bids,
+        likedMarketIds: result.player.likedMarketIds ?? [],
+        followedHandles: result.player.followedHandles ?? [],
+      });
+      response.cookies.set(
+        SESSION_COOKIE_NAME,
+        sessionToken,
+        buildCookieOptions(req, 60 * 60 * 24 * 30)
+      );
+      return response;
+    }
+
+    if (mode === 'email_signin') {
+      const result = await authenticateEmailPlayer({
+        email: emailInput,
+        password: passwordInput,
+      });
+      if (!result.ok) {
+        return NextResponse.json(
+          {ok: false, error: result.error},
+          {status: result.status}
+        );
+      }
+
+      const sessionToken = createPlayerSessionToken(result.player.playerId);
+      const response = NextResponse.json({
+        ok: true,
+        sessionToken,
+        session: result.player.session,
+        account: result.player.account,
+        bids: result.player.bids,
+        likedMarketIds: result.player.likedMarketIds ?? [],
+        followedHandles: result.player.followedHandles ?? [],
+      });
+      response.cookies.set(
+        SESSION_COOKIE_NAME,
+        sessionToken,
+        buildCookieOptions(req, 60 * 60 * 24 * 30)
+      );
+      return response;
+    }
 
     if (!VALID_PROVIDERS.includes(provider)) {
       return NextResponse.json(
@@ -116,32 +183,29 @@ export async function POST(req: NextRequest) {
         resolvedHandle = otpCheck.handleHint || `@${localPart || 'player'}`;
       }
     } else {
-      if (process.env.REQUIRE_VERIFIED_AUTH === 'true') {
-        return NextResponse.json(
-          {
-            ok: false,
-            error:
-              'Verified OAuth or Email Code sign-in is required for this cohort.',
-          },
-          {status: 403}
-        );
-      }
-      if (!resolvedHandle) {
-        resolvedHandle = `@alex.${provider.toLowerCase()}`;
-      }
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            'OAuth provider keys are not configured. Sign in or create an account with Email.',
+        },
+        {status: 403}
+      );
     }
 
     const player = upsertPrivyPlayerSession({
       handle: resolvedHandle,
       provider,
       displayName,
-      email: emailInput,
+      email: emailInput || undefined,
       authMethod,
       externalUserId,
     });
 
+    const sessionToken = createPlayerSessionToken(player.playerId);
     const response = NextResponse.json({
       ok: true,
+      sessionToken,
       session: player.session,
       account: player.account,
       bids: player.bids,
@@ -151,7 +215,7 @@ export async function POST(req: NextRequest) {
 
     response.cookies.set(
       SESSION_COOKIE_NAME,
-      signPlayerId(player.playerId),
+      sessionToken,
       buildCookieOptions(req, 60 * 60 * 24 * 30)
     );
 
@@ -183,41 +247,26 @@ export async function PATCH(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const state = getPlayerSessionState(playerId);
-    if (!state.session) {
+    const result = updatePlayerProfile({
+      playerId,
+      handle: typeof body.handle === 'string' ? body.handle : undefined,
+      displayName:
+        typeof body.displayName === 'string' ? body.displayName : undefined,
+    });
+    if (!result.ok) {
       return NextResponse.json(
-        {ok: false, error: 'Active session not found.'},
-        {status: 404}
+        {ok: false, error: result.error},
+        {status: result.status}
       );
     }
 
-    const rawHandle = String(body.handle || '').trim();
-    const nextHandle = rawHandle
-      ? rawHandle.startsWith('@')
-        ? rawHandle
-        : `@${rawHandle}`
-      : state.session.handle;
-    const nextDisplayName =
-      typeof body.displayName === 'string' && body.displayName.trim()
-        ? body.displayName.trim()
-        : `${nextHandle} · ${state.session.provider}`;
-
-    const updated = upsertPrivyPlayerSession({
-      handle: nextHandle,
-      provider: state.session.provider,
-      displayName: nextDisplayName,
-      email: state.session.email,
-      authMethod: state.session.authMethod,
-      existingPlayerId: playerId,
-    });
-
     return NextResponse.json({
       ok: true,
-      session: updated.session,
-      account: updated.account,
-      bids: updated.bids,
-      likedMarketIds: updated.likedMarketIds ?? [],
-      followedHandles: updated.followedHandles ?? [],
+      session: result.player.session,
+      account: result.player.account,
+      bids: result.player.bids,
+      likedMarketIds: result.player.likedMarketIds ?? [],
+      followedHandles: result.player.followedHandles ?? [],
     });
   } catch {
     return NextResponse.json(
@@ -237,8 +286,10 @@ export async function DELETE(req: NextRequest) {
   await ensureStoreHydrated();
 
   const deleteAccount = req.nextUrl.searchParams.get('deleteAccount') === '1';
+  const playerId = getVerifiedPlayerId(req);
+  revokePlayerSessionToken(req);
+
   if (deleteAccount) {
-    const playerId = getVerifiedPlayerId(req);
     deletePlayerAccount(playerId);
   }
 
