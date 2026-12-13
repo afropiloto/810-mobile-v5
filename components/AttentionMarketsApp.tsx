@@ -53,6 +53,8 @@ import ShareMarketModal from './ShareMarketModal';
 import StreamChatPanel from './StreamChatPanel';
 import TopHeader, {type AppView, type DesktopStageMode} from './TopHeader';
 
+const SESSION_TOKEN_STORAGE_KEY = '810_session_token';
+
 const INITIAL_ORDERED_MARKETS = filterAndSortMarkets(INITIAL_MARKETS, {
   category: 'All',
   sortBy: 'hot',
@@ -232,6 +234,59 @@ export default function AttentionMarketsApp() {
       }, 40);
       return () => clearTimeout(t);
     }
+  }, []);
+
+  // Restore signed-in session token from localStorage (essential for standalone PWA reloads)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let savedToken: string | null = null;
+    try {
+      savedToken = window.localStorage.getItem(SESSION_TOKEN_STORAGE_KEY);
+    } catch {
+      savedToken = null;
+    }
+    if (savedToken) {
+      sessionTokenRef.current = savedToken;
+    }
+
+    fetch('/api/auth/session', {
+      headers: savedToken ? {Authorization: `Bearer ${savedToken}`} : {},
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!data?.ok) return;
+        if (data.session) {
+          if (savedToken) {
+            setSessionToken(savedToken);
+          }
+          setPrivySession(data.session);
+          if (data.account) {
+            setCcBalance(data.account.ccBalance);
+            setDailyClaimed(data.account.dailyClaimed);
+            if (typeof data.account.xp === 'number') {
+              setXp(data.account.xp);
+            }
+          }
+          if (Array.isArray(data.bids)) {
+            setUserBids(data.bids);
+          }
+          if (Array.isArray(data.likedMarketIds)) {
+            setLikedIds(toBooleanLookup(data.likedMarketIds));
+          }
+          if (Array.isArray(data.followedHandles)) {
+            setFollowedCreators(toBooleanLookup(data.followedHandles));
+          }
+        } else if (savedToken) {
+          sessionTokenRef.current = null;
+          setSessionToken(null);
+          try {
+            window.localStorage.removeItem(SESSION_TOKEN_STORAGE_KEY);
+          } catch {
+            // ignore
+          }
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useCreatorSocket({
@@ -1068,7 +1123,7 @@ export default function AttentionMarketsApp() {
       <div
         className={`bg-black text-[#FAF4EA] flex flex-col ${
           activeView === 'feed'
-            ? 'h-dvh w-full overflow-hidden overscroll-none'
+            ? 'fixed inset-0 h-full w-full overflow-hidden overscroll-none md:static md:h-dvh'
             : 'min-h-dvh pb-[calc(3.25rem+env(safe-area-inset-bottom))] md:pb-0'
         }`}
       >
@@ -1953,6 +2008,11 @@ export default function AttentionMarketsApp() {
           if (nextToken) {
             sessionTokenRef.current = nextToken;
             setSessionToken(nextToken);
+            try {
+              window.localStorage.setItem(SESSION_TOKEN_STORAGE_KEY, nextToken);
+            } catch {
+              // ignore
+            }
           }
           setPrivySession(session);
           setCcBalance(account.ccBalance);
@@ -1971,6 +2031,11 @@ export default function AttentionMarketsApp() {
           const headers = authHeaders();
           sessionTokenRef.current = null;
           setSessionToken(null);
+          try {
+            window.localStorage.removeItem(SESSION_TOKEN_STORAGE_KEY);
+          } catch {
+            // ignore
+          }
           setCcBalance(0);
           setXp(0);
           setDailyClaimed(false);
@@ -2001,6 +2066,11 @@ export default function AttentionMarketsApp() {
           const headers = authHeaders();
           sessionTokenRef.current = null;
           setSessionToken(null);
+          try {
+            window.localStorage.removeItem(SESSION_TOKEN_STORAGE_KEY);
+          } catch {
+            // ignore
+          }
           setCcBalance(0);
           setXp(0);
           setDailyClaimed(false);

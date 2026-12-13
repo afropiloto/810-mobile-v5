@@ -81,6 +81,9 @@ import nightVenturesStudioImg from '@/src/assets/images/night_ventures_studio_17
 import mfdoomDoomsdayStageImg from '@/src/assets/images/mfdoom_doomsday_stage_1797146806753.jpg';
 import mfdoomVinylSamplerImg from '@/src/assets/images/mfdoom_vinyl_sampler_1797146807217.jpg';
 import mfdoomDunkVaultImg from '@/src/assets/images/mfdoom_dunk_vault_1797146807435.jpg';
+import mfdoomJaguarSkillsDropImg from '@/src/assets/images/mfdoom_jaguar_skills_drop_1797154796259.jpg';
+import mfdoomEasterEggMultiverseImg from '@/src/assets/images/mfdoom_easter_egg_multiverse_1797154795768.jpg';
+import avengersDoomsdayBoxofficeImg from '@/src/assets/images/avengers_doomsday_boxoffice_1797154796695.jpg';
 
 export const MARKET_MEDIA: Record<string, StaticImageData> = {
   athlete_tunnel: athleteTunnelImg,
@@ -164,4 +167,7 @@ export const MARKET_MEDIA: Record<string, StaticImageData> = {
   mfdoom_doomsday_stage: mfdoomDoomsdayStageImg,
   mfdoom_vinyl_sampler: mfdoomVinylSamplerImg,
   mfdoom_dunk_vault: mfdoomDunkVaultImg,
+  mfdoom_jaguar_skills_drop: mfdoomJaguarSkillsDropImg,
+  mfdoom_easter_egg_multiverse: mfdoomEasterEggMultiverseImg,
+  avengers_doomsday_boxoffice: avengersDoomsdayBoxofficeImg,
 };

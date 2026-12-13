@@ -55,12 +55,12 @@ const SOCIAL_PROVIDERS: {
   provider: Exclude<SocialProvider, 'Email'>;
   label: string;
 }[] = [
-  {provider: 'Apple', label: 'Continue with Apple'},
-  {provider: 'Google', label: 'Continue with Google'},
-  {provider: 'TikTok', label: 'Continue with TikTok'},
-  {provider: 'Instagram', label: 'Continue with Instagram'},
-  {provider: 'Snapchat', label: 'Continue with Snapchat'},
-  {provider: 'Whop', label: 'Continue with Whop'},
+  {provider: 'Apple', label: 'Apple'},
+  {provider: 'Google', label: 'Google'},
+  {provider: 'TikTok', label: 'TikTok'},
+  {provider: 'Instagram', label: 'Instagram'},
+  {provider: 'Snapchat', label: 'Snapchat'},
+  {provider: 'Whop', label: 'Whop'},
 ];
 
 export default function PrivyLoginModal({
@@ -72,7 +72,7 @@ export default function PrivyLoginModal({
   onLogout,
   onDeleteAccount,
 }: PrivyLoginModalProps) {
-  const [authTab, setAuthTab] = useState<'password' | 'otp' | 'social'>('password');
+  const [authTab, setAuthTab] = useState<'password' | 'otp' | 'social'>('social');
   const [emailAuthMode, setEmailAuthMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -287,7 +287,7 @@ export default function PrivyLoginModal({
     }
 
     setErrorText(
-      `OAuth keys for ${item.provider} are not configured yet. Use Email Sign In or Create Account.`
+      `${item.provider} sign-in isn’t connected yet. Sign in with Email or Email Code below.`
     );
   };
 
@@ -473,8 +473,23 @@ export default function PrivyLoginModal({
             </div>
           ) : (
             <div className="mt-4 space-y-4">
-              {/* Auth Method Tabs: Email Password | Email Code | Social OAuth */}
+              {/* Auth Method Tabs: Social | Email | Email Code */}
               <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-[#100F12] p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthTab('social');
+                    setErrorText(null);
+                  }}
+                  className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    authTab === 'social'
+                      ? 'bg-[#FEC70A] text-black'
+                      : 'text-zinc-400 hover:text-[#FAF4EA]'
+                  }`}
+                >
+                  <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Social</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -504,21 +519,6 @@ export default function PrivyLoginModal({
                 >
                   <Mail className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Email Code</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthTab('social');
-                    setErrorText(null);
-                  }}
-                  className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-                    authTab === 'social'
-                      ? 'bg-[#FEC70A] text-black'
-                      : 'text-zinc-400 hover:text-[#FAF4EA]'
-                  }`}
-                >
-                  <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Social</span>
                 </button>
               </div>
 
@@ -785,7 +785,21 @@ export default function PrivyLoginModal({
                   </form>
                 )
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-3">
+                  <p className="text-xs text-zinc-400">
+                    Choose a social account or{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthTab('password');
+                        setErrorText(null);
+                      }}
+                      className="font-semibold text-[#FEC70A] hover:underline cursor-pointer"
+                    >
+                      sign in with email
+                    </button>
+                    .
+                  </p>
                   {errorText && (
                     <div className="rounded-xl border border-[#ED0A2C]/35 bg-[#ED0A2C]/10 p-3 text-xs text-[#FF8A9A] space-y-1.5">
                       <p className="font-medium">{errorText}</p>
@@ -797,35 +811,24 @@ export default function PrivyLoginModal({
                         }}
                         className="font-bold text-[#FEC70A] underline cursor-pointer"
                       >
-                        Switch to Email Sign In / Create Account
+                        Use Email &amp; Password
                       </button>
                     </div>
                   )}
-                  {SOCIAL_PROVIDERS.map((item) => {
-                    const cfg = oauthConfigs[item.provider];
-                    const ready = Boolean(cfg?.configured);
-                    return (
+                  <div className="grid grid-cols-2 gap-2">
+                    {SOCIAL_PROVIDERS.map((item) => (
                       <button
                         key={item.provider}
                         type="button"
                         disabled={submitting}
                         onClick={() => handleSocialLogin(item)}
-                        className="flex min-h-[46px] w-full items-center justify-between rounded-xl border border-white/10 bg-[#100F12] px-3.5 text-sm font-semibold text-[#FAF4EA] hover:border-[#F7DBB0]/30 hover:bg-zinc-800/80 active:scale-[0.99] disabled:opacity-50 transition-all cursor-pointer"
+                        className="flex min-h-[48px] w-full items-center gap-2.5 rounded-xl border border-white/10 bg-[#100F12] px-3.5 text-sm font-semibold text-[#FAF4EA] hover:border-[#F7DBB0]/30 hover:bg-zinc-800/80 active:scale-[0.99] disabled:opacity-50 transition-all cursor-pointer"
                       >
-                        <span className="inline-flex items-center gap-3">
-                          <SocialBrandLogo provider={item.provider} />
-                          <span>{item.label}</span>
-                        </span>
-                        <span
-                          className={`text-[11px] font-medium ${
-                            ready ? 'text-[#FEC70A]' : 'text-zinc-500'
-                          }`}
-                        >
-                          {ready ? 'OAuth Ready' : 'Requires Key'}
-                        </span>
+                        <SocialBrandLogo provider={item.provider} />
+                        <span className="truncate">{item.label}</span>
                       </button>
-                    );
-                  })}
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

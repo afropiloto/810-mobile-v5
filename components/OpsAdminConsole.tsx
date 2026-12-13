@@ -121,6 +121,9 @@ const CATEGORIES: Exclude<MarketCategory, 'All'>[] = MARKET_CATEGORIES.filter(
 );
 
 const MEDIA_KEYS = [
+  'mfdoom_jaguar_skills_drop',
+  'mfdoom_easter_egg_multiverse',
+  'avengers_doomsday_boxoffice',
   'mfdoom_doomsday_stage',
   'mfdoom_vinyl_sampler',
   'mfdoom_dunk_vault',
