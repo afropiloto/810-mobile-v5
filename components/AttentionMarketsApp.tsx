@@ -1123,7 +1123,7 @@ export default function AttentionMarketsApp() {
       <div
         className={`bg-black text-[#FAF4EA] flex flex-col ${
           activeView === 'feed'
-            ? 'fixed inset-0 h-full w-full overflow-hidden overscroll-none md:static md:h-dvh'
+            ? 'fixed inset-x-0 top-0 h-dvh w-full overflow-hidden overscroll-none md:static md:h-dvh'
             : 'min-h-dvh pb-[calc(3.25rem+env(safe-area-inset-bottom))] md:pb-0'
         }`}
       >
