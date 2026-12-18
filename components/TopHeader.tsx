@@ -38,7 +38,7 @@ export default function TopHeader({
     <header
       className={
         isMobileFullBleedFeed
-          ? 'fixed inset-x-0 top-0 z-30 bg-gradient-to-b from-black/80 via-black/35 to-transparent pt-[env(safe-area-inset-top)] md:relative md:shrink-0 md:bg-black/95 md:backdrop-blur-md md:pt-0'
+          ? 'fixed inset-x-0 top-0 z-30 bg-gradient-to-b from-black/80 via-black/35 to-transparent pt-[env(safe-area-inset-top)] md:relative md:shrink-0 md:bg-black/95 md:backdrop-blur-md md:pt-0 [@media(max-height:540px)]:relative [@media(max-height:540px)]:shrink-0 [@media(max-height:540px)]:border-b [@media(max-height:540px)]:border-white/10 [@media(max-height:540px)]:bg-black [@media(max-height:540px)]:pt-0'
           : 'sticky top-0 z-30 border-b border-white/10 bg-black/85 backdrop-blur-md pt-[env(safe-area-inset-top)] md:border-b-0 md:bg-black/95 md:pt-0'
       }
     >
@@ -165,7 +165,7 @@ export default function TopHeader({
       </div>
 
       {/* Mobile Compact Header (< 768px or short rotated phones) */}
-      <div className="flex h-12 w-full max-w-full items-center justify-between gap-2 overflow-hidden px-3 sm:px-4 md:hidden [@media(max-height:540px)]:flex">
+      <div className="flex h-12 [@media(max-height:540px)]:h-10 w-full max-w-full items-center justify-between gap-2 overflow-hidden px-3 sm:px-4 md:hidden [@media(max-height:540px)]:flex">
         <button
           type="button"
           onClick={() => onChangeView('feed')}

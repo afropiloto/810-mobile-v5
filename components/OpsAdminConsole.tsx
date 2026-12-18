@@ -146,6 +146,7 @@ const MEDIA_KEYS = [
   'a24_club_kid_reel',
   'misfits_dazn_doubleheader',
   'social_fayaz_jonny_dodge',
+  'wizkhalifa_strava_pullup',
   'boardroom_35v_tunnel',
   'mfdoom_easter_egg_multiverse',
   'avengers_doomsday_boxoffice',

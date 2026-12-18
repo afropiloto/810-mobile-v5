@@ -1139,7 +1139,7 @@ export default function AttentionMarketsApp() {
         }
         className={`bg-black text-[#FAF4EA] flex flex-col ${
           activeView === 'feed'
-            ? 'relative feed-mobile-viewport w-full overscroll-none md:static md:h-dvh md:min-h-0 md:overflow-hidden'
+            ? 'relative feed-mobile-viewport w-full overscroll-none md:static md:h-dvh md:min-h-0 md:overflow-hidden [@media(max-height:540px)]:h-dvh [@media(max-height:540px)]:overflow-hidden'
             : 'min-h-dvh pb-[calc(3.25rem+env(safe-area-inset-bottom))] md:pb-0'
         }`}
       >
@@ -1239,7 +1239,7 @@ export default function AttentionMarketsApp() {
               ? {height: `${feedStandaloneHeight}px`}
               : undefined
           }
-          className="mx-auto w-full max-w-[1680px] sticky top-0 feed-mobile-stage overflow-hidden md:static md:h-auto md:flex-1 md:min-h-0 flex flex-col px-0 md:px-4 md:py-3 lg:px-4 lg:py-4 xl:px-5 2xl:px-6"
+          className="mx-auto w-full max-w-[1680px] sticky top-0 feed-mobile-stage overflow-hidden md:static md:h-auto md:flex-1 md:min-h-0 [@media(max-height:540px)]:static [@media(max-height:540px)]:h-auto [@media(max-height:540px)]:flex-1 [@media(max-height:540px)]:min-h-0 [@media(max-height:540px)]:p-0 flex flex-col px-0 md:px-4 md:py-3 lg:px-4 lg:py-4 xl:px-5 2xl:px-6"
         >
           {/* Tablet / Narrow Whop Channel Strip (visible md only when left rail is hidden below lg) */}
           <div className="hidden md:flex lg:hidden [@media(max-height:540px)]:hidden items-center justify-between gap-3 pb-3 shrink-0">
@@ -1374,12 +1374,12 @@ export default function AttentionMarketsApp() {
                       onTouchMove={handleFeedTouchMove}
                       onTouchEnd={handleFeedTouchEnd}
                       onTouchCancel={handleFeedTouchEnd}
-                      className={`relative flex-1 min-h-0 w-full overflow-hidden touch-none select-none rounded-none md:rounded-3xl transition-[max-width,width] duration-200 ${
+                      className={`relative flex-1 min-h-0 w-full overflow-hidden touch-none select-none rounded-none md:rounded-3xl [@media(max-height:540px)]:rounded-none transition-[max-width,width] duration-200 ${
                         isActiveLandscape
                           ? desktopStageMode === 'stage'
-                            ? 'md:flex-1 md:min-w-0 md:h-full md:max-h-[820px] md:min-h-[340px] [@media(max-height:540px)]:min-h-0'
-                            : 'md:flex-none md:w-full md:max-w-[980px] md:h-full md:max-h-[820px] md:min-h-[340px] [@media(max-height:540px)]:min-h-0'
-                          : 'md:flex-none md:w-[392px] lg:w-[388px] xl:w-full xl:max-w-[392px] 2xl:max-w-[436px] md:h-full md:max-h-[800px] md:min-h-[440px] [@media(max-height:540px)]:min-h-0'
+                            ? 'md:flex-1 md:min-w-0 md:h-full md:max-h-[820px] md:min-h-[340px] [@media(max-height:540px)]:w-full [@media(max-height:540px)]:max-w-none [@media(max-height:540px)]:min-h-0 [@media(max-height:540px)]:max-h-none'
+                            : 'md:flex-none md:w-full md:max-w-[980px] md:h-full md:max-h-[820px] md:min-h-[340px] [@media(max-height:540px)]:w-full [@media(max-height:540px)]:max-w-none [@media(max-height:540px)]:min-h-0 [@media(max-height:540px)]:max-h-none'
+                          : 'md:flex-none md:w-[392px] lg:w-[388px] xl:w-full xl:max-w-[392px] 2xl:max-w-[436px] md:h-full md:max-h-[800px] md:min-h-[440px] [@media(max-height:540px)]:w-full [@media(max-height:540px)]:max-w-none [@media(max-height:540px)]:flex-1 [@media(max-height:540px)]:min-h-0 [@media(max-height:540px)]:max-h-none'
                       }`}
                     >
                       {filteredMarkets.map((market, idx) => {

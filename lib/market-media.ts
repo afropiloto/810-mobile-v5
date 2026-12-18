@@ -88,6 +88,7 @@ import a24TheDebutPosterImg from '@/src/assets/images/a24_the_debut_poster.jpg';
 import a24ClubKidPosterImg from '@/src/assets/images/a24_club_kid_poster.jpg';
 import misfitsDemoorPosterImg from '@/src/assets/images/misfits_demoor_poster.jpg';
 import socialFayazJonnyDodgePosterImg from '@/src/assets/images/social_fayaz_jonny_dodge_poster.jpg';
+import wizkhalifaStravaPullupPosterImg from '@/src/assets/images/wizkhalifa_strava_pullup_poster.jpg';
 
 export const MARKET_MEDIA: Record<string, StaticImageData> = {
   athlete_tunnel: athleteTunnelImg,
@@ -178,4 +179,5 @@ export const MARKET_MEDIA: Record<string, StaticImageData> = {
   a24_club_kid_reel: a24ClubKidPosterImg,
   misfits_dazn_doubleheader: misfitsDemoorPosterImg,
   social_fayaz_jonny_dodge: socialFayazJonnyDodgePosterImg,
+  wizkhalifa_strava_pullup: wizkhalifaStravaPullupPosterImg,
 };
