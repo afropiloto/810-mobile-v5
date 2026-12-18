@@ -338,7 +338,7 @@ export default function CommentDrawer({
                   onChange={(e) => setCommentText(e.target.value)}
                   placeholder="Drop a take..."
                   enterKeyHint="send"
-                  className="h-8 min-w-0 flex-1 rounded-lg border border-white/15 bg-black/50 px-2.5 text-xs text-[#FAF4EA] placeholder:text-zinc-400 focus:border-[#FEC70A] focus:outline-none"
+                  className="h-8 min-w-0 flex-1 rounded-lg border border-white/15 bg-black/50 px-2.5 text-base md:text-xs text-[#FAF4EA] placeholder:text-zinc-400 focus:border-[#FEC70A] focus:outline-none"
                 />
 
                 <button

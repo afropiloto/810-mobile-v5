@@ -26,6 +26,7 @@ import type {
   UserBid,
 } from '@/lib/parimutuel';
 import {
+  DAILY_CLAIM_ATTN,
   formatCoinAmount,
   formatCompactCount,
   getSideDisplayLabel,
@@ -93,13 +94,17 @@ export default function AttentionMarketsApp() {
   const [claimMarketId, setClaimMarketId] = useState<string | null>(null);
   const [shareMarketId, setShareMarketId] = useState<string | null>(null);
   const [isVideoMuted, setIsVideoMuted] = useState<boolean>(false);
-  const [audioNeedsGesture, setAudioNeedsGesture] = useState<boolean>(false);
+  const [audioNeedsGesture, setAudioNeedsGesture] = useState<boolean>(true);
+  const [feedStandaloneHeight, setFeedStandaloneHeight] = useState<number | null>(
+    null
+  );
   const [leaderboardTab, setLeaderboardTab] =
     useState<LeaderboardTab>('leaderboard');
   const [desktopStageMode, setDesktopStageMode] =
     useState<DesktopStageMode>('stage');
-  const [stageRightTab, setStageRightTab] = useState<'slip' | 'flow'>('slip');
-  const [theaterInfoTab, setTheaterInfoTab] = useState<'data' | 'flow'>('data');
+  const [stageRightTab, setStageRightTab] = useState<'slip' | 'flow' | 'chat'>(
+    'slip'
+  );
   const [stageChatDraft, setStageChatDraft] = useState<string>('');
   const [stageChatStance, setStageChatStance] = useState<BidSide>('YES');
   const [toastText, setToastText] = useState<string | null>(null);
@@ -181,25 +186,34 @@ export default function AttentionMarketsApp() {
   }, [audioNeedsGesture]);
 
   useEffect(() => {
-    if (!audioNeedsGesture || isVideoMuted) return;
-    const unlockAudio = (e: Event) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest('[data-video-mute-btn="true"]')) return;
-      setAudioNeedsGesture(false);
+    if (typeof window === 'undefined') return;
+    const updateStandaloneHeight = () => {
+      if (window.innerWidth >= 768) {
+        setFeedStandaloneHeight(null);
+        return;
+      }
+      const isStandalone =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        Boolean((window.navigator as {standalone?: boolean}).standalone);
+      if (!isStandalone) {
+        setFeedStandaloneHeight(null);
+        return;
+      }
+      const isPortrait = window.matchMedia('(orientation: portrait)').matches;
+      const screenExtent = isPortrait
+        ? Math.max(window.screen.height, window.screen.width)
+        : Math.min(window.screen.height, window.screen.width);
+      setFeedStandaloneHeight(Math.max(window.innerHeight, screenExtent));
     };
-    window.addEventListener('pointerdown', unlockAudio, {
-      once: true,
-      capture: true,
-    });
-    window.addEventListener('keydown', unlockAudio, {
-      once: true,
-      capture: true,
-    });
+
+    updateStandaloneHeight();
+    window.addEventListener('resize', updateStandaloneHeight);
+    window.addEventListener('orientationchange', updateStandaloneHeight);
     return () => {
-      window.removeEventListener('pointerdown', unlockAudio, {capture: true});
-      window.removeEventListener('keydown', unlockAudio, {capture: true});
+      window.removeEventListener('resize', updateStandaloneHeight);
+      window.removeEventListener('orientationchange', updateStandaloneHeight);
     };
-  }, [audioNeedsGesture, isVideoMuted]);
+  }, []);
 
   const openLeaderboardWithTab = (tab: LeaderboardTab) => {
     setLeaderboardTab(tab);
@@ -207,10 +221,29 @@ export default function AttentionMarketsApp() {
   };
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      window.scrollTo({top: 0});
-    }
+    if (typeof window === 'undefined') return;
+    window.scrollTo({top: 0});
+    if (activeView !== 'feed') return;
+    const pinTop = () => {
+      if (window.innerWidth < 768 && window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
+    };
+    window.addEventListener('scroll', pinTop, {passive: true});
+    return () => window.removeEventListener('scroll', pinTop);
   }, [activeView]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (privyModalOpen || activeView !== 'feed' || window.innerWidth >= 768) {
+      return;
+    }
+    window.scrollTo({top: 0});
+    const t = setTimeout(() => {
+      window.scrollTo({top: 0});
+    }, 120);
+    return () => clearTimeout(t);
+  }, [privyModalOpen, privySession, activeView]);
 
   useEffect(() => {
     if (!toastText) return;
@@ -1071,7 +1104,9 @@ export default function AttentionMarketsApp() {
         if (typeof data.account.xp === 'number') {
           setXp(data.account.xp);
         }
-        showToast('Daily Free Drop claimed: +500 ATTN · +75 XP');
+        showToast(
+          `Daily Free Drop claimed: +${DAILY_CLAIM_ATTN.toLocaleString('en-US')} ATTN · +75 XP`
+        );
       } else if (res.status === 401) {
         requireSocialSignIn();
       } else {
@@ -1079,34 +1114,6 @@ export default function AttentionMarketsApp() {
       }
     } catch {
       showToast('Failed to claim daily ATTN.');
-    }
-  };
-
-  const handleClaimFreeRefill = async () => {
-    if (!privySession) {
-      requireSocialSignIn('Sign in with a social account for free ATTN refills');
-      return;
-    }
-    try {
-      const res = await fetch('/api/daily-attn', {
-        method: 'POST',
-        headers: authHeaders({'Content-Type': 'application/json'}),
-        body: JSON.stringify({type: 'refill'}),
-      });
-      const data = await res.json();
-      if (res.ok && data.ok) {
-        setCcBalance(data.account.ccBalance);
-        if (typeof data.account.xp === 'number') {
-          setXp(data.account.xp);
-        }
-        showToast('+2,500 ATTN free refill added · +25 XP');
-      } else if (res.status === 401) {
-        requireSocialSignIn();
-      } else {
-        showToast(data.error || 'Refill unlocks when balance drops below 2,500 ATTN.');
-      }
-    } catch {
-      showToast('Failed to request free ATTN refill.');
     }
   };
 
@@ -1121,9 +1128,18 @@ export default function AttentionMarketsApp() {
   return (
     <>
       <div
+        style={
+          activeView === 'feed' && feedStandaloneHeight !== null
+            ? {
+                height: 'auto',
+                minHeight: `${feedStandaloneHeight + 2}px`,
+                overflow: 'visible',
+              }
+            : undefined
+        }
         className={`bg-black text-[#FAF4EA] flex flex-col ${
           activeView === 'feed'
-            ? 'fixed inset-0 h-full w-full overflow-hidden overscroll-none md:static md:h-dvh'
+            ? 'relative feed-mobile-viewport w-full overscroll-none md:static md:h-dvh md:min-h-0 md:overflow-hidden'
             : 'min-h-dvh pb-[calc(3.25rem+env(safe-area-inset-bottom))] md:pb-0'
         }`}
       >
@@ -1149,7 +1165,7 @@ export default function AttentionMarketsApp() {
             exit={{opacity: 0, y: -12}}
             transition={{duration: 0.18}}
             role="status"
-            className="fixed top-14 md:top-20 left-1/2 -translate-x-1/2 z-50 rounded-xl border border-[#FEC70A]/45 bg-[#100F12]/95 backdrop-blur-md px-4 py-2.5 text-xs font-semibold text-[#FEC70A] shadow-xl whitespace-nowrap"
+            className="fixed top-14 md:top-20 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] truncate rounded-xl border border-[#FEC70A]/45 bg-[#100F12]/95 backdrop-blur-md px-4 py-2.5 text-xs font-semibold text-[#FEC70A] shadow-xl"
           >
             {toastText}
           </motion.div>
@@ -1213,14 +1229,20 @@ export default function AttentionMarketsApp() {
           sessionToken={sessionToken}
           onOpenPrivyLogin={() => setPrivyModalOpen(true)}
           onClaimDailyDrop={handleClaimDailyDrop}
-          onClaimFreeRefill={handleClaimFreeRefill}
         />
       )}
 
       {activeView === 'feed' && (
-        <main className="mx-auto w-full max-w-[1680px] flex-1 min-h-0 flex flex-col px-0 md:px-4 md:py-3 lg:px-4 lg:py-4 xl:px-5 2xl:px-6 md:overflow-hidden">
+        <main
+          style={
+            feedStandaloneHeight !== null
+              ? {height: `${feedStandaloneHeight}px`}
+              : undefined
+          }
+          className="mx-auto w-full max-w-[1680px] sticky top-0 feed-mobile-stage overflow-hidden md:static md:h-auto md:flex-1 md:min-h-0 flex flex-col px-0 md:px-4 md:py-3 lg:px-4 lg:py-4 xl:px-5 2xl:px-6"
+        >
           {/* Tablet / Narrow Whop Channel Strip (visible md only when left rail is hidden below lg) */}
-          <div className="hidden md:flex lg:hidden items-center justify-between gap-3 pb-3 shrink-0">
+          <div className="hidden md:flex lg:hidden [@media(max-height:540px)]:hidden items-center justify-between gap-3 pb-3 shrink-0">
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto no-scrollbar">
               {MARKET_CATEGORIES.map((cat) => (
                 <button
@@ -1290,14 +1312,14 @@ export default function AttentionMarketsApp() {
             </div>
           </div>
 
-          {/* Mobile Full-Bleed 100dvh Reel | Wide Whop | Desktop Stage / Landscape Theater / Reel */}
+          {/* Mobile Full-Bleed 100dvh Reel | Wide Whop | Desktop Stage / Landscape Cinema / Reel */}
           <div
             className={
               desktopStageMode === 'reel'
-                ? 'flex-1 min-h-0 flex flex-col md:h-full md:items-center md:justify-center lg:grid lg:grid-cols-[198px_minmax(0,1fr)] lg:gap-4 lg:items-stretch xl:grid-cols-[204px_minmax(0,1fr)] xl:gap-3.5 2xl:grid-cols-[224px_minmax(0,1fr)] 2xl:gap-5'
+                ? 'flex-1 min-h-0 flex flex-col md:h-full md:items-center md:justify-center lg:grid lg:grid-cols-[198px_minmax(0,1fr)] lg:gap-4 lg:items-stretch xl:grid-cols-[204px_minmax(0,1fr)] xl:gap-3.5 2xl:grid-cols-[224px_minmax(0,1fr)] 2xl:gap-5 [@media(max-height:540px)]:flex [@media(max-height:540px)]:flex-col'
                 : isActiveLandscape
-                  ? 'flex-1 min-h-0 flex flex-col md:h-full md:grid md:grid-cols-[minmax(0,1fr)_268px] md:gap-3.5 md:items-stretch lg:grid-cols-[192px_minmax(0,1fr)_276px] lg:gap-4 xl:grid-cols-[204px_minmax(0,1fr)_296px] xl:gap-4 2xl:grid-cols-[220px_minmax(0,1fr)_320px] 2xl:gap-5'
-                  : 'flex-1 min-h-0 flex flex-col md:h-full md:grid md:grid-cols-[minmax(0,440px)_minmax(290px,360px)] md:justify-center md:gap-4 md:items-stretch lg:grid-cols-[198px_minmax(0,1fr)_344px] lg:gap-4 xl:grid-cols-[204px_minmax(0,1fr)_316px_264px] xl:gap-3.5 2xl:grid-cols-[224px_minmax(0,1fr)_348px_304px] 2xl:gap-5'
+                  ? 'flex-1 min-h-0 flex flex-col md:h-full md:grid md:grid-cols-[minmax(0,1fr)_316px] md:gap-3.5 md:items-stretch lg:grid-cols-[192px_minmax(0,1fr)_336px] lg:gap-4 xl:grid-cols-[200px_minmax(0,1fr)_356px] xl:gap-4 2xl:grid-cols-[216px_minmax(0,1fr)_384px] 2xl:gap-5 [@media(max-height:540px)]:flex [@media(max-height:540px)]:flex-col'
+                  : 'flex-1 min-h-0 flex flex-col md:h-full md:grid md:grid-cols-[minmax(0,440px)_minmax(290px,360px)] md:justify-center md:gap-4 md:items-stretch lg:grid-cols-[198px_minmax(0,1fr)_344px] lg:gap-4 xl:grid-cols-[204px_minmax(0,1fr)_316px_264px] xl:gap-3.5 2xl:grid-cols-[224px_minmax(0,1fr)_348px_304px] 2xl:gap-5 [@media(max-height:540px)]:flex [@media(max-height:540px)]:flex-col'
             }
           >
             <DesktopLeftRail
@@ -1329,21 +1351,8 @@ export default function AttentionMarketsApp() {
               onOpenLeaderboard={openLeaderboardWithTab}
             />
 
-            {/* Center Stage: Portrait Card Deck OR Landscape Theater Stack (Big 16:9 Stream + Lower Slip & Source Dock) */}
-            <div
-              className={
-                desktopStageMode === 'stage' && isActiveLandscape
-                  ? 'flex-1 min-h-0 flex flex-col md:h-full md:gap-3 min-w-0'
-                  : 'relative flex-1 min-h-0 flex flex-col md:mx-0 md:max-w-none md:h-full md:flex-row md:items-center md:justify-center md:gap-2.5 xl:gap-2 2xl:gap-3'
-              }
-            >
-              <div
-                className={
-                  desktopStageMode === 'stage' && isActiveLandscape
-                    ? 'relative flex-1 min-h-0 flex flex-col md:mx-0 md:max-w-none md:flex-row md:items-stretch md:justify-center md:gap-2'
-                    : 'contents'
-                }
-              >
+            {/* Center Stage: Full-Height Portrait Deck OR Full-Height Widescreen Cinema Stage */}
+            <div className="relative flex-1 min-h-0 min-w-0 flex flex-col md:mx-0 md:max-w-none md:h-full md:flex-row md:items-center md:justify-center md:gap-2.5 xl:gap-2 2xl:gap-3">
                 {filteredMarkets.length === 0 ? (
                   <div className="flex flex-1 min-h-0 md:flex-none md:w-[392px] lg:w-[388px] xl:w-full xl:max-w-[392px] 2xl:max-w-[436px] md:h-full md:max-h-[800px] md:min-h-[440px] flex-col items-center justify-center rounded-none md:rounded-3xl border border-white/10 bg-[#100F12] p-8 text-center">
                     <p className="font-display text-lg font-bold text-[#FAF4EA]">
@@ -1368,9 +1377,9 @@ export default function AttentionMarketsApp() {
                       className={`relative flex-1 min-h-0 w-full overflow-hidden touch-none select-none rounded-none md:rounded-3xl transition-[max-width,width] duration-200 ${
                         isActiveLandscape
                           ? desktopStageMode === 'stage'
-                            ? 'md:h-full md:min-h-[260px]'
-                            : 'md:flex-none md:w-full md:max-w-[780px] md:h-full md:max-h-[760px] md:min-h-[380px]'
-                          : 'md:flex-none md:w-[392px] lg:w-[388px] xl:w-full xl:max-w-[392px] 2xl:max-w-[436px] md:h-full md:max-h-[800px] md:min-h-[440px]'
+                            ? 'md:flex-1 md:min-w-0 md:h-full md:max-h-[820px] md:min-h-[340px] [@media(max-height:540px)]:min-h-0'
+                            : 'md:flex-none md:w-full md:max-w-[980px] md:h-full md:max-h-[820px] md:min-h-[340px] [@media(max-height:540px)]:min-h-0'
+                          : 'md:flex-none md:w-[392px] lg:w-[388px] xl:w-full xl:max-w-[392px] 2xl:max-w-[436px] md:h-full md:max-h-[800px] md:min-h-[440px] [@media(max-height:540px)]:min-h-0'
                       }`}
                     >
                       {filteredMarkets.map((market, idx) => {
@@ -1434,7 +1443,7 @@ export default function AttentionMarketsApp() {
                     </div>
 
                     {/* Wide / Desktop Quick Up/Down Reel Steppers */}
-                    <div className="hidden md:flex flex-col items-center justify-center gap-2 shrink-0">
+                    <div className="hidden md:flex [@media(max-height:540px)]:hidden flex-col items-center justify-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={() =>
@@ -1470,262 +1479,21 @@ export default function AttentionMarketsApp() {
                     </div>
                   </>
                 )}
-              </div>
-
-              {/* Landscape Theater Lower Dock: Separated LockIn Slip + Source/Telemetry & Pool Flow side-by-side underneath video */}
-              {desktopStageMode === 'stage' &&
-                isActiveLandscape &&
-                activeMarket && (
-                  <div className="hidden md:grid md:grid-cols-2 md:gap-3 md:h-[262px] lg:h-[268px] xl:h-[272px] shrink-0">
-                    {/* Lower-Left Box: LockIn Slip */}
-                    <section
-                      aria-label="LockIn slip"
-                      className="flex flex-col min-h-0 overflow-hidden rounded-2xl border border-[#F7DBB0]/15 bg-[#100F12]"
-                    >
-                      <SpectrumRule />
-                      <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-black/45 px-3 py-2 shrink-0">
-                        <span className="text-xs font-bold text-[#FEC70A]">
-                          LockIn Slip
-                        </span>
-                        <span className="truncate font-mono text-[11px] text-zinc-400">
-                          {activeMarket.handle}
-                        </span>
-                      </div>
-                      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-2.5 lg:p-3">
-                        <BidSlipPanel
-                          market={activeMarket}
-                          selectedSide={selectedSide}
-                          onChangeSide={setSelectedSide}
-                          attnBalance={ccBalance}
-                          privySession={privySession}
-                          hasPlayedMarket={hasPlayedActiveMarket}
-                          onOpenPrivyLogin={() => setPrivyModalOpen(true)}
-                          onPlaceBid={handlePlaceBid}
-                          onOpenDailyAttn={() => openLeaderboardWithTab('daily')}
-                        />
-                      </div>
-                    </section>
-
-                    {/* Lower-Right Box: Source / 3rd-Party Telemetry & Pool Flow */}
-                    <section
-                      aria-label="Live data and pool flow"
-                      className="flex flex-col min-h-0 overflow-hidden rounded-2xl border border-[#F7DBB0]/15 bg-[#100F12]"
-                    >
-                      <SpectrumRule />
-                      <div className="grid grid-cols-2 gap-1 border-b border-white/10 bg-black/45 p-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => setTheaterInfoTab('data')}
-                          className={`min-h-[30px] rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                            theaterInfoTab === 'data'
-                              ? 'bg-[#FEC70A] text-black'
-                              : 'text-zinc-400 hover:text-zinc-100'
-                          }`}
-                        >
-                          Source &amp; Data
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setTheaterInfoTab('flow')}
-                          className={`inline-flex min-h-[30px] items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                            theaterInfoTab === 'flow'
-                              ? 'bg-[#FEC70A] text-black'
-                              : 'text-zinc-400 hover:text-zinc-100'
-                          }`}
-                        >
-                          <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>
-                            Pool Flow ({activeMarket.recentActivity.length})
-                          </span>
-                        </button>
-                      </div>
-
-                      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-2.5 lg:p-3">
-                        {theaterInfoTab === 'data' ? (
-                          <div className="space-y-2.5">
-                            <LiveIntegrationsPanel
-                              market={activeMarket}
-                              onOriginalPostClick={handleOriginalPostClick}
-                              compact
-                            />
-                            {!activeMarket.vitalsTelemetry &&
-                              !activeMarket.stravaTelemetry &&
-                              !activeMarket.carousel &&
-                              (() => {
-                                const yesPool = activeMarket.pools.CC.yes;
-                                const noPool = activeMarket.pools.CC.no;
-                                const totalPool = Math.max(1, yesPool + noPool);
-                                const yesPct = Number(
-                                  ((yesPool / totalPool) * 100).toFixed(1)
-                                );
-                                const noPct = Number((100 - yesPct).toFixed(1));
-                                return (
-                                  <div className="rounded-xl border border-white/10 bg-black/45 p-2.5 space-y-2">
-                                    <div className="flex items-center justify-between text-xs">
-                                      <span className="font-semibold text-zinc-300">
-                                        Total in pool
-                                      </span>
-                                      <span className="font-mono font-bold tabular-nums text-[#F7DBB0]">
-                                        {formatCoinAmount(
-                                          yesPool + noPool,
-                                          'CC'
-                                        )}
-                                      </span>
-                                    </div>
-                                    {isActiveSentimentVisible ? (
-                                      <>
-                                        <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800 flex">
-                                          <div
-                                            style={{width: `${noPct}%`}}
-                                            className="h-full bg-[#FF3D96]"
-                                          />
-                                          <div
-                                            style={{width: `${yesPct}%`}}
-                                            className="h-full bg-[#FEC70A]"
-                                          />
-                                        </div>
-                                        <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
-                                          <span className="font-bold text-[#FF4BA2]">
-                                            {getSideDisplayLabel(
-                                              activeMarket,
-                                              'NO'
-                                            )}{' '}
-                                            {noPct}% ·{' '}
-                                            {formatCoinAmount(noPool, 'CC')}
-                                          </span>
-                                          <span className="font-bold text-[#FEC70A]">
-                                            {getSideDisplayLabel(
-                                              activeMarket,
-                                              'YES'
-                                            )}{' '}
-                                            {yesPct}% ·{' '}
-                                            {formatCoinAmount(yesPool, 'CC')}
-                                          </span>
-                                        </div>
-                                      </>
-                                    ) : (
-                                      <p className="text-[11px] font-mono text-zinc-400">
-                                        Blind Call active · Lock in to reveal crowd split &amp; odds
-                                      </p>
-                                    )}
-                                  </div>
-                                );
-                              })()}
-                          </div>
-                        ) : (
-                          (() => {
-                            const yesPool = activeMarket.pools.CC.yes;
-                            const noPool = activeMarket.pools.CC.no;
-                            const totalPool = Math.max(1, yesPool + noPool);
-                            const yesPct = Number(
-                              ((yesPool / totalPool) * 100).toFixed(1)
-                            );
-                            const noPct = Number((100 - yesPct).toFixed(1));
-                            return (
-                              <div className="flex flex-col gap-2.5">
-                                <div className="rounded-xl border border-white/10 bg-black/50 p-2.5 space-y-1.5">
-                                  <div className="flex items-center justify-between text-xs">
-                                    <span className="font-semibold text-zinc-300">
-                                      Total in pool
-                                    </span>
-                                    <span className="font-mono font-bold tabular-nums text-[#F7DBB0]">
-                                      {formatCoinAmount(yesPool + noPool, 'CC')}
-                                    </span>
-                                  </div>
-                                  {isActiveSentimentVisible ? (
-                                    <>
-                                      <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800 flex">
-                                        <div
-                                          style={{width: `${noPct}%`}}
-                                          className="h-full bg-[#FF3D96]"
-                                        />
-                                        <div
-                                          style={{width: `${yesPct}%`}}
-                                          className="h-full bg-[#FEC70A]"
-                                        />
-                                      </div>
-                                      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
-                                        <span className="font-bold text-[#FF4BA2]">
-                                          {getSideDisplayLabel(activeMarket, 'NO')}{' '}
-                                          {noPct}% ·{' '}
-                                          {formatCoinAmount(noPool, 'CC')}
-                                        </span>
-                                        <span className="font-bold text-[#FEC70A]">
-                                          {getSideDisplayLabel(activeMarket, 'YES')}{' '}
-                                          {yesPct}% ·{' '}
-                                          {formatCoinAmount(yesPool, 'CC')}
-                                        </span>
-                                      </div>
-                                    </>
-                                  ) : (
-                                    <p className="text-[11px] font-mono text-zinc-400">
-                                      Blind Call active · Lock in to reveal crowd split &amp; side flow
-                                    </p>
-                                  )}
-                                </div>
-
-                                <div className="divide-y divide-white/5 rounded-xl border border-white/10 bg-black/40 px-2.5">
-                                  {activeMarket.recentActivity.map((item) => (
-                                    <div
-                                      key={item.id}
-                                      className="flex items-center justify-between py-2 text-xs"
-                                    >
-                                      <div className="flex items-center gap-2 min-w-0">
-                                        <span className="font-medium text-zinc-200 truncate">
-                                          {item.handle}
-                                        </span>
-                                        <span className="text-zinc-500 shrink-0">
-                                          {item.timeAgo}
-                                        </span>
-                                      </div>
-                                      <div className="flex items-center gap-2 font-mono tabular-nums shrink-0 ml-2">
-                                        {isActiveSentimentVisible ? (
-                                          <span
-                                            className={
-                                              item.side === 'YES'
-                                                ? 'font-bold text-[#FEC70A]'
-                                                : 'font-bold text-[#FF4BA2]'
-                                            }
-                                          >
-                                            {getSideDisplayLabel(
-                                              activeMarket,
-                                              item.side
-                                            )}
-                                          </span>
-                                        ) : (
-                                          <span className="text-zinc-500">
-                                            Blind
-                                          </span>
-                                        )}
-                                        <span className="text-zinc-300">
-                                          {formatCoinAmount(
-                                            item.amount,
-                                            item.coin
-                                          )}
-                                        </span>
-                                      </div>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            );
-                          })()
-                        )}
-                      </div>
-                    </section>
-                  </div>
-                )}
             </div>
 
-            {/* Portrait Col 3: LockIn Slip & Source + Pool Flow (hidden in Landscape Theater where Slip & Source move below video) */}
-            {desktopStageMode === 'stage' && !isActiveLandscape && (
-              <aside className="hidden md:flex flex-col h-full min-h-0 overflow-hidden rounded-3xl border border-[#F7DBB0]/15 bg-[#100F12]">
+            {/* Col 3: Unified LockIn Slip, Source, Pool Flow & Chat Rail (used on Portrait AND Landscape Cinema so desktop video keeps 100% height) */}
+            {desktopStageMode === 'stage' && (
+              <aside className="hidden md:flex [@media(max-height:540px)]:hidden flex-col h-full min-h-0 overflow-hidden rounded-3xl border border-[#F7DBB0]/15 bg-[#100F12]">
                 <SpectrumRule />
-                <div className="grid grid-cols-2 gap-1 border-b border-white/10 bg-black/45 p-1.5 shrink-0">
+                <div
+                  className={`grid gap-1 border-b border-white/10 bg-black/45 p-1.5 shrink-0 ${
+                    isActiveLandscape ? 'grid-cols-3' : 'grid-cols-2'
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => setStageRightTab('slip')}
-                    className={`min-h-[34px] rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                    className={`min-h-[34px] rounded-xl px-2 text-xs font-bold transition-colors cursor-pointer ${
                       stageRightTab === 'slip'
                         ? 'bg-[#FEC70A] text-black'
                         : 'text-zinc-400 hover:text-zinc-100'
@@ -1736,22 +1504,53 @@ export default function AttentionMarketsApp() {
                   <button
                     type="button"
                     onClick={() => setStageRightTab('flow')}
-                    className={`inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                    className={`inline-flex min-h-[34px] items-center justify-center gap-1 rounded-xl px-2 text-xs font-bold transition-colors cursor-pointer ${
                       stageRightTab === 'flow'
                         ? 'bg-[#FEC70A] text-black'
                         : 'text-zinc-400 hover:text-zinc-100'
                     }`}
                   >
-                    <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>
-                      Pool Flow ({activeMarket?.recentActivity.length ?? 0})
+                    <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      Flow ({activeMarket?.recentActivity.length ?? 0})
                     </span>
                   </button>
+                  {isActiveLandscape && (
+                    <button
+                      type="button"
+                      onClick={() => setStageRightTab('chat')}
+                      className={`inline-flex min-h-[34px] items-center justify-center gap-1 rounded-xl px-2 text-xs font-bold transition-colors cursor-pointer ${
+                        stageRightTab === 'chat'
+                          ? 'bg-[#FEC70A] text-black'
+                          : 'text-zinc-400 hover:text-zinc-100'
+                      }`}
+                    >
+                      <span className="truncate">
+                        Chat ({activeMarket?.comments.length ?? 0})
+                      </span>
+                    </button>
+                  )}
                 </div>
 
-                {/* Upper LockIn Slip / Pool Flow Pane */}
+                {/* Upper LockIn Slip / Pool Flow / Chat Pane */}
                 <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-3 lg:p-3.5">
-                  {activeMarket && stageRightTab === 'slip' ? (
+                  {activeMarket && stageRightTab === 'chat' && isActiveLandscape ? (
+                    <div className="h-full min-h-[260px]">
+                      <StreamChatPanel
+                        market={activeMarket}
+                        privySession={privySession}
+                        draft={stageChatDraft}
+                        stance={stageChatStance}
+                        onChangeDraft={setStageChatDraft}
+                        onChangeStance={setStageChatStance}
+                        onSubmitMessage={handleAddComment}
+                        onOpenPrivyLogin={() => setPrivyModalOpen(true)}
+                        variant="dock"
+                      />
+                    </div>
+                  ) : activeMarket &&
+                    (stageRightTab === 'slip' ||
+                      (!isActiveLandscape && stageRightTab === 'chat')) ? (
                     <>
                       <BidSlipPanel
                         market={activeMarket}
@@ -1883,9 +1682,15 @@ export default function AttentionMarketsApp() {
                   )}
                 </div>
 
-                {/* Compact Static Stream Chat dock for md/lg screens under 1280px */}
-                {activeMarket && (
-                  <div className="xl:hidden h-[194px] lg:h-[208px] shrink-0 border-t border-white/15">
+                {/* Compact Static Stream Chat dock for md/lg portrait OR tall landscape desktop */}
+                {activeMarket && (!isActiveLandscape || stageRightTab !== 'chat') && (
+                  <div
+                    className={`${
+                      isActiveLandscape
+                        ? 'hidden [@media(min-height:740px)]:block h-[194px] lg:h-[208px]'
+                        : 'xl:hidden h-[194px] lg:h-[208px]'
+                    } shrink-0 border-t border-white/15`}
+                  >
                     <StreamChatPanel
                       market={activeMarket}
                       privySession={privySession}
@@ -1902,13 +1707,9 @@ export default function AttentionMarketsApp() {
               </aside>
             )}
 
-            {/* Full-Height Static Stream Chat (Right rail in Landscape Theater on md+, or Col 4 in Portrait on xl+) */}
-            {desktopStageMode === 'stage' && activeMarket && (
-              <aside
-                className={`${
-                  isActiveLandscape ? 'hidden md:flex' : 'hidden xl:flex'
-                } flex-col h-full min-h-0`}
-              >
+            {/* Full-Height Static Stream Chat (Col 4 in Portrait on xl+, hidden on Landscape so video gets full widescreen width) */}
+            {desktopStageMode === 'stage' && activeMarket && !isActiveLandscape && (
+              <aside className="hidden xl:flex [@media(max-height:540px)]:hidden flex-col h-full min-h-0">
                 <StreamChatPanel
                   market={activeMarket}
                   privySession={privySession}

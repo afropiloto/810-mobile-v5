@@ -3,11 +3,12 @@ import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import type {DatabaseSync} from 'node:sqlite';
-import type {
-  AttentionMarket,
-  PrivySession,
-  SocialProvider,
-  UserBid,
+import {
+  type AttentionMarket,
+  type PrivySession,
+  type SocialProvider,
+  STARTING_ATTN_BALANCE,
+  type UserBid,
 } from './parimutuel';
 import type {
   AdminAuditEntry,
@@ -29,6 +30,17 @@ export interface DbOtpChallenge {
   attempts: number;
   expiresAt: number;
 }
+
+export interface DbAdminOperator {
+  id: string;
+  username: string;
+  passwordHash: string;
+  role: 'owner' | 'operator';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DbAdminOperatorSummary = Omit<DbAdminOperator, 'passwordHash'>;
 
 declare global {
   var __810SqliteDb: DatabaseSync | undefined;
@@ -69,7 +81,7 @@ function getDb(): DatabaseSync {
       display_name TEXT NOT NULL,
       auth_method TEXT,
       external_user_id TEXT UNIQUE,
-      cc_balance INTEGER NOT NULL DEFAULT 25000,
+      cc_balance INTEGER NOT NULL DEFAULT 1000,
       xp INTEGER NOT NULL DEFAULT 100,
       daily_claimed INTEGER NOT NULL DEFAULT 0,
       last_daily_claim_date TEXT,
@@ -140,6 +152,18 @@ function getDb(): DatabaseSync {
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS app_admin_operators (
+      id TEXT PRIMARY KEY,
+      username TEXT NOT NULL,
+      username_lower TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'operator',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_app_admin_operators_username_lower ON app_admin_operators(username_lower);
   `);
 
   globalThis.__810SqliteDb = db;
@@ -183,7 +207,7 @@ function rowToPlayer(
       ...(authMethod ? {authMethod} : {}),
     },
     account: {
-      ccBalance: Number(row.cc_balance ?? 25000),
+      ccBalance: Number(row.cc_balance ?? STARTING_ATTN_BALANCE),
       dailyClaimed: Boolean(Number(row.daily_claimed ?? 0)),
       xp: Number(row.xp ?? 100),
     },
@@ -631,4 +655,131 @@ export function dbLoadSettings(): PlatformAdminSettings | null {
 
 export function dbSaveSettings(settings: PlatformAdminSettings): void {
   dbSetMeta('platform_settings', JSON.stringify(settings));
+}
+
+function rowToAdminOperator(row: Record<string, unknown>): DbAdminOperator {
+  return {
+    id: String(row.id),
+    username: String(row.username),
+    passwordHash: String(row.password_hash),
+    role: row.role === 'owner' ? 'owner' : 'operator',
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+export function dbCountAdminOperators(): number {
+  const db = getDb();
+  const row = db.prepare('SELECT COUNT(*) AS cnt FROM app_admin_operators').get() as
+    | {cnt?: number}
+    | undefined;
+  return Number(row?.cnt ?? 0);
+}
+
+export function dbListAdminOperators(): DbAdminOperatorSummary[] {
+  const db = getDb();
+  const rows = db
+    .prepare(
+      'SELECT id, username, role, created_at, updated_at FROM app_admin_operators ORDER BY CASE WHEN role = \'owner\' THEN 0 ELSE 1 END, created_at ASC'
+    )
+    .all();
+  return rows.map((r) => ({
+    id: String(r.id),
+    username: String(r.username),
+    role: r.role === 'owner' ? 'owner' : 'operator',
+    createdAt: String(r.created_at),
+    updatedAt: String(r.updated_at),
+  }));
+}
+
+export function dbFindAdminOperatorByUsername(
+  username: string
+): DbAdminOperator | null {
+  const clean = username.trim().toLowerCase();
+  if (!clean) return null;
+  const db = getDb();
+  const row = db
+    .prepare('SELECT * FROM app_admin_operators WHERE username_lower = ?')
+    .get(clean);
+  return row ? rowToAdminOperator(row as Record<string, unknown>) : null;
+}
+
+export function dbFindAdminOperatorById(id: string): DbAdminOperator | null {
+  if (!id) return null;
+  const db = getDb();
+  const row = db
+    .prepare('SELECT * FROM app_admin_operators WHERE id = ?')
+    .get(id);
+  return row ? rowToAdminOperator(row as Record<string, unknown>) : null;
+}
+
+export function dbCreateAdminOperator(params: {
+  id: string;
+  username: string;
+  passwordHash: string;
+  role: 'owner' | 'operator';
+}): DbAdminOperatorSummary {
+  const db = getDb();
+  const now = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO app_admin_operators (id, username, username_lower, password_hash, role, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    params.id,
+    params.username,
+    params.username.toLowerCase(),
+    params.passwordHash,
+    params.role,
+    now,
+    now
+  );
+  return {
+    id: params.id,
+    username: params.username,
+    role: params.role,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export function dbUpdateAdminOperator(params: {
+  id: string;
+  username?: string;
+  passwordHash?: string;
+  role?: 'owner' | 'operator';
+}): DbAdminOperatorSummary | null {
+  const existing = dbFindAdminOperatorById(params.id);
+  if (!existing) return null;
+  const nextUsername = params.username ?? existing.username;
+  const nextPasswordHash = params.passwordHash ?? existing.passwordHash;
+  const nextRole = params.role ?? existing.role;
+  const now = new Date().toISOString();
+  const db = getDb();
+  db.prepare(
+    `UPDATE app_admin_operators
+     SET username = ?, username_lower = ?, password_hash = ?, role = ?, updated_at = ?
+     WHERE id = ?`
+  ).run(
+    nextUsername,
+    nextUsername.toLowerCase(),
+    nextPasswordHash,
+    nextRole,
+    now,
+    params.id
+  );
+  return {
+    id: existing.id,
+    username: nextUsername,
+    role: nextRole,
+    createdAt: existing.createdAt,
+    updatedAt: now,
+  };
+}
+
+export function dbDeleteAdminOperator(id: string): boolean {
+  const db = getDb();
+  const info = db
+    .prepare('DELETE FROM app_admin_operators WHERE id = ?')
+    .run(id);
+  return Number(info.changes ?? 0) > 0;
 }

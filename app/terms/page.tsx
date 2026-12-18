@@ -47,12 +47,11 @@ export default function TermsOfServicePage() {
 
           <div>
             <h2 className="font-display text-base font-bold text-[#F7DBB0]">
-              2. Daily Drops &amp; Free Refills
+              2. Daily Free Drops
             </h2>
             <p className="mt-1">
-              Every account starts with 25,000 free ATTN, may claim a +500 ATTN
-              daily drop, and unlocks free +2,500 ATTN refills whenever the
-              balance falls below 2,500 ATTN.
+              Every account starts with 1,000 free ATTN and may claim a +300 ATTN
+              daily drop once every 24 hours (minimum lockIn 100 ATTN).
             </p>
           </div>
 

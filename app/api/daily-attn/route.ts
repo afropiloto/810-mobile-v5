@@ -32,8 +32,8 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const type = body.type as 'daily' | 'refill';
-    if (type !== 'daily' && type !== 'refill') {
+    const type = body.type;
+    if (type !== 'daily') {
       return NextResponse.json(
         {ok: false, error: 'Invalid free ATTN drop action.'},
         {status: 400}
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
 
     const result = processDailyAttnAction({
       playerId,
-      type,
+      type: 'daily',
     });
 
     if (!result.ok) {

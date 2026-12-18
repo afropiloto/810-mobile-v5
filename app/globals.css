@@ -9,8 +9,32 @@
 
 html,
 body {
-  height: 100%;
-  min-height: 100%;
+  background-color: #000000;
+  overflow-x: clip;
+}
+
+@media (max-width: 767px) {
+  .feed-mobile-viewport {
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+  }
+
+  .feed-mobile-stage {
+    height: 100dvh;
+  }
+}
+
+@media (max-width: 767px) and (display-mode: standalone) {
+  .feed-mobile-viewport {
+    height: auto;
+    min-height: calc(100lvh + 2px);
+    overflow: visible;
+  }
+
+  .feed-mobile-stage {
+    height: 100lvh;
+  }
 }
 
 .no-scrollbar::-webkit-scrollbar {

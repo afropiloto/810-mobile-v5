@@ -7,8 +7,10 @@ import {
   Compass,
   ExternalLink,
   History,
+  KeyRound,
   Lock,
   LogOut,
+  Pencil,
   PlayCircle,
   PlusCircle,
   Radar,
@@ -18,6 +20,9 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
+  UserPlus,
+  Users,
 } from 'lucide-react';
 import type {
   DiscoverySweepResult,
@@ -34,8 +39,23 @@ import type {
   ResolutionMode,
 } from '@/lib/parimutuel';
 
-type OpsTab = 'monitor' | 'radar' | 'create' | 'apis' | 'audit';
+type OpsTab = 'monitor' | 'radar' | 'create' | 'apis' | 'team' | 'audit';
 type StatusFilter = 'ALL' | MarketStatus;
+type AuthMode = 'operators' | 'env' | 'claimed' | 'unclaimed';
+
+interface AdminOperatorSession {
+  operatorId?: string;
+  username: string;
+  role: 'owner' | 'operator';
+}
+
+interface AdminOperatorRecord {
+  id: string;
+  username: string;
+  role: 'owner' | 'operator';
+  createdAt: string;
+  updatedAt: string;
+}
 
 interface ProviderStatus {
   provider: string;
@@ -122,6 +142,11 @@ const CATEGORIES: Exclude<MarketCategory, 'All'>[] = MARKET_CATEGORIES.filter(
 
 const MEDIA_KEYS = [
   'mfdoom_jaguar_skills_drop',
+  'a24_the_debut_reel',
+  'a24_club_kid_reel',
+  'misfits_dazn_doubleheader',
+  'social_fayaz_jonny_dodge',
+  'boardroom_35v_tunnel',
   'mfdoom_easter_egg_multiverse',
   'avengers_doomsday_boxoffice',
   'mfdoom_doomsday_stage',
@@ -178,11 +203,34 @@ function formatModeLabel(mode: ResolutionMode): string {
 export default function OpsAdminConsole() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
-  const [authMode, setAuthMode] = useState<'env' | 'claimed' | 'unclaimed'>('env');
+  const [authMode, setAuthMode] = useState<AuthMode>('operators');
+  const [usernameInput, setUsernameInput] = useState('');
   const [passcodeInput, setPasscodeInput] = useState('');
   const [confirmPasscode, setConfirmPasscode] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
+
+  const [currentOperator, setCurrentOperator] =
+    useState<AdminOperatorSession | null>(null);
+  const [operators, setOperators] = useState<AdminOperatorRecord[]>([]);
+
+  // Self login update state
+  const [selfUsernameDraft, setSelfUsernameDraft] = useState<string | null>(null);
+  const [selfPassword, setSelfPassword] = useState('');
+  const [selfConfirmPassword, setSelfConfirmPassword] = useState('');
+  const [savingSelf, setSavingSelf] = useState(false);
+
+  // Add / manage team operators state (owner only)
+  const [newOpUsername, setNewOpUsername] = useState('');
+  const [newOpPassword, setNewOpPassword] = useState('');
+  const [newOpRole, setNewOpRole] = useState<'operator' | 'owner'>('operator');
+  const [addingOperator, setAddingOperator] = useState(false);
+  const [editingOpId, setEditingOpId] = useState<string | null>(null);
+  const [editOpUsername, setEditOpUsername] = useState('');
+  const [editOpPassword, setEditOpPassword] = useState('');
+  const [editOpRole, setEditOpRole] = useState<'operator' | 'owner'>('operator');
+  const [confirmDeleteOpId, setConfirmDeleteOpId] = useState<string | null>(null);
+  const [busyOperatorId, setBusyOperatorId] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<OpsTab>('monitor');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
@@ -264,12 +312,14 @@ export default function OpsAdminConsole() {
       setLoadingData(true);
     }
     try {
-      const [res, radarRes] = await Promise.all([
+      const [res, radarRes, opsRes] = await Promise.all([
         fetch('/api/admin/markets', {cache: 'no-store'}),
         fetch('/api/admin/radar', {cache: 'no-store'}),
+        fetch('/api/admin/operators', {cache: 'no-store'}),
       ]);
       if (res.status === 401) {
         setAuthenticated(false);
+        setCurrentOperator(null);
         return;
       }
       const data = await res.json();
@@ -284,6 +334,17 @@ export default function OpsAdminConsole() {
         const radarData = await radarRes.json();
         if (radarData.ok && radarData.signals) {
           setRadarSignals(radarData.signals as LiveRadarSnapshot);
+        }
+      }
+      if (opsRes.ok) {
+        const opsData = await opsRes.json();
+        if (opsData.ok) {
+          if (opsData.currentOperator) {
+            setCurrentOperator(opsData.currentOperator as AdminOperatorSession);
+          }
+          if (Array.isArray(opsData.operators)) {
+            setOperators(opsData.operators as AdminOperatorRecord[]);
+          }
         }
       }
     } catch {
@@ -301,6 +362,7 @@ export default function OpsAdminConsole() {
         if (!active) return;
         setAuthMode(data.mode ?? 'env');
         setAuthenticated(Boolean(data.authenticated));
+        setCurrentOperator((data.currentOperator as AdminOperatorSession | null) ?? null);
         setAuthLoading(false);
       })
       .catch(() => {
@@ -319,11 +381,13 @@ export default function OpsAdminConsole() {
       Promise.all([
         fetch('/api/admin/markets', {cache: 'no-store'}),
         fetch('/api/admin/radar', {cache: 'no-store'}),
+        fetch('/api/admin/operators', {cache: 'no-store'}),
       ])
-        .then(async ([res, radarRes]) => {
+        .then(async ([res, radarRes, opsRes]) => {
           if (!active) return;
           if (res.status === 401) {
             setAuthenticated(false);
+            setCurrentOperator(null);
             return;
           }
           const data = await res.json();
@@ -339,6 +403,17 @@ export default function OpsAdminConsole() {
             const radarData = await radarRes.json();
             if (active && radarData.ok && radarData.signals) {
               setRadarSignals(radarData.signals as LiveRadarSnapshot);
+            }
+          }
+          if (opsRes.ok) {
+            const opsData = await opsRes.json();
+            if (active && opsData.ok) {
+              if (opsData.currentOperator) {
+                setCurrentOperator(opsData.currentOperator as AdminOperatorSession);
+              }
+              if (Array.isArray(opsData.operators)) {
+                setOperators(opsData.operators as AdminOperatorRecord[]);
+              }
             }
           }
         })
@@ -358,12 +433,16 @@ export default function OpsAdminConsole() {
     e.preventDefault();
     setAuthError(null);
     if (authMode === 'unclaimed') {
+      if (usernameInput.trim().length < 2) {
+        setAuthError('Admin username must be at least 2 characters.');
+        return;
+      }
       if (passcodeInput.trim().length < 8) {
-        setAuthError('Passcode must be at least 8 characters.');
+        setAuthError('Password must be at least 8 characters.');
         return;
       }
       if (passcodeInput !== confirmPasscode) {
-        setAuthError('Passcodes do not match.');
+        setAuthError('Passwords do not match.');
         return;
       }
     }
@@ -374,6 +453,7 @@ export default function OpsAdminConsole() {
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
           action: authMode === 'unclaimed' ? 'bootstrap' : 'login',
+          username: usernameInput.trim(),
           passcode: passcodeInput,
         }),
       });
@@ -382,7 +462,9 @@ export default function OpsAdminConsole() {
         setAuthError(data.error || 'Authentication failed.');
       } else {
         setAuthenticated(true);
-        setAuthMode(data.mode ?? 'claimed');
+        setAuthMode(data.mode ?? 'operators');
+        setCurrentOperator((data.currentOperator as AdminOperatorSession | null) ?? null);
+        setUsernameInput('');
         setPasscodeInput('');
         setConfirmPasscode('');
       }
@@ -396,7 +478,154 @@ export default function OpsAdminConsole() {
   const handleLogout = async () => {
     await fetch('/api/admin/auth', {method: 'DELETE'}).catch(() => {});
     setAuthenticated(false);
+    setCurrentOperator(null);
+    setOperators([]);
+    setSelfUsernameDraft(null);
+    setUsernameInput('');
     setPasscodeInput('');
+  };
+
+  const selfUsernameValue = selfUsernameDraft ?? (currentOperator?.username || '');
+
+  const handleUpdateSelfLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selfPassword && selfPassword !== selfConfirmPassword) {
+      showNotice('err', 'New passwords do not match.');
+      return;
+    }
+    setSavingSelf(true);
+    try {
+      const res = await fetch('/api/admin/operators', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          action: 'update_self',
+          username: selfUsernameValue.trim(),
+          ...(selfPassword.trim() ? {password: selfPassword.trim()} : {}),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        if (data.currentOperator) {
+          setCurrentOperator(data.currentOperator as AdminOperatorSession);
+        }
+        if (Array.isArray(data.operators)) {
+          setOperators(data.operators as AdminOperatorRecord[]);
+        }
+        setAuthMode('operators');
+        setSelfUsernameDraft(null);
+        setSelfPassword('');
+        setSelfConfirmPassword('');
+        showNotice(
+          'ok',
+          `Saved admin login as ${data.currentOperator?.username ?? selfUsernameValue.trim()}.`
+        );
+        void fetchAuditState(true);
+      } else {
+        showNotice('err', data.error || 'Could not update your login.');
+      }
+    } catch {
+      showNotice('err', 'Network error updating your admin login.');
+    } finally {
+      setSavingSelf(false);
+    }
+  };
+
+  const handleAddOperator = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAddingOperator(true);
+    try {
+      const res = await fetch('/api/admin/operators', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          action: 'add_operator',
+          username: newOpUsername.trim(),
+          password: newOpPassword,
+          role: newOpRole,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        if (Array.isArray(data.operators)) {
+          setOperators(data.operators as AdminOperatorRecord[]);
+        }
+        setAuthMode('operators');
+        showNotice('ok', `Added ${newOpRole} login "${data.operator?.username ?? newOpUsername.trim()}".`);
+        setNewOpUsername('');
+        setNewOpPassword('');
+        setNewOpRole('operator');
+        void fetchAuditState(true);
+      } else {
+        showNotice('err', data.error || 'Could not add team login.');
+      }
+    } catch {
+      showNotice('err', 'Network error adding team login.');
+    } finally {
+      setAddingOperator(false);
+    }
+  };
+
+  const handleSaveOperatorEdit = async (targetId: string) => {
+    setBusyOperatorId(targetId);
+    try {
+      const res = await fetch('/api/admin/operators', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          action: 'update_operator',
+          targetId,
+          username: editOpUsername.trim(),
+          ...(editOpPassword.trim() ? {password: editOpPassword.trim()} : {}),
+          role: editOpRole,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        if (Array.isArray(data.operators)) {
+          setOperators(data.operators as AdminOperatorRecord[]);
+        }
+        setEditingOpId(null);
+        setEditOpPassword('');
+        showNotice('ok', `Updated login "${data.operator?.username ?? editOpUsername}".`);
+        void fetchAuditState(true);
+      } else {
+        showNotice('err', data.error || 'Could not update team login.');
+      }
+    } catch {
+      showNotice('err', 'Network error updating team login.');
+    } finally {
+      setBusyOperatorId(null);
+    }
+  };
+
+  const handleDeleteOperator = async (targetId: string) => {
+    setBusyOperatorId(targetId);
+    try {
+      const res = await fetch('/api/admin/operators', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          action: 'delete_operator',
+          targetId,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        if (Array.isArray(data.operators)) {
+          setOperators(data.operators as AdminOperatorRecord[]);
+        }
+        setConfirmDeleteOpId(null);
+        showNotice('ok', 'Operator login removed and session revoked.');
+        void fetchAuditState(true);
+      } else {
+        showNotice('err', data.error || 'Could not remove team login.');
+      }
+    } catch {
+      showNotice('err', 'Network error removing team login.');
+    } finally {
+      setBusyOperatorId(null);
+    }
   };
 
   const handleUpdateGlobalSettings = async (next: Partial<AdminSettings>) => {
@@ -809,13 +1038,15 @@ export default function OpsAdminConsole() {
             <div>
               <h1 className="font-display text-xl font-bold text-[#FAF4EA] [text-wrap:balance]">
                 {authMode === 'unclaimed'
-                  ? 'Set Up 810 Operations Passcode'
+                  ? 'Create Primary Admin Account'
                   : '810 Operations Console'}
               </h1>
               <p className="text-xs text-zinc-400">
                 {authMode === 'unclaimed'
-                  ? 'No ADMIN_API_KEY env var is set. Claim an initial operator passcode to lock this console.'
-                  : 'Authorized operators only. Enter your ADMIN_API_KEY or claimed passcode.'}
+                  ? 'Claim the primary owner username and password to secure operations and manage team logins.'
+                  : authMode === 'operators'
+                    ? 'Sign in with your admin username and password.'
+                    : 'Enter your username and password (or ADMIN_API_KEY master key).'}
               </p>
             </div>
           </div>
@@ -823,20 +1054,44 @@ export default function OpsAdminConsole() {
           <form onSubmit={handleAuthSubmit} className="mt-6 space-y-4">
             <div>
               <label
+                htmlFor="ops-username"
+                className="block text-xs font-medium text-zinc-300"
+              >
+                {authMode === 'unclaimed'
+                  ? 'Owner Username (min 2 chars)'
+                  : authMode === 'operators'
+                    ? 'Admin Username'
+                    : 'Username (optional with master key)'}
+              </label>
+              <input
+                id="ops-username"
+                type="text"
+                autoComplete="username"
+                required={authMode === 'unclaimed'}
+                autoFocus
+                value={usernameInput}
+                onChange={(e) => setUsernameInput(e.target.value)}
+                placeholder={authMode === 'unclaimed' ? 'e.g. alex.owner' : 'Enter username'}
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/10 bg-[#09090B] px-3.5 text-base md:text-sm text-[#FAF4EA] placeholder:text-zinc-600 focus:border-[#FEC70A] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
                 htmlFor="ops-passcode"
                 className="block text-xs font-medium text-zinc-300"
               >
-                {authMode === 'unclaimed' ? 'New Operator Passcode (min 8 chars)' : 'Operator Passcode'}
+                {authMode === 'unclaimed' ? 'Password (min 8 chars)' : 'Password'}
               </label>
               <input
                 id="ops-passcode"
                 type="password"
+                autoComplete={authMode === 'unclaimed' ? 'new-password' : 'current-password'}
                 required
-                autoFocus
                 value={passcodeInput}
                 onChange={(e) => setPasscodeInput(e.target.value)}
-                placeholder="Enter passcode"
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/10 bg-[#09090B] px-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-600 focus:border-[#FEC70A] focus:outline-none"
+                placeholder="Enter password"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/10 bg-[#09090B] px-3.5 text-base md:text-sm text-[#FAF4EA] placeholder:text-zinc-600 focus:border-[#FEC70A] focus:outline-none"
               />
             </div>
 
@@ -846,16 +1101,17 @@ export default function OpsAdminConsole() {
                   htmlFor="ops-passcode-confirm"
                   className="block text-xs font-medium text-zinc-300"
                 >
-                  Confirm Passcode
+                  Confirm Password
                 </label>
                 <input
                   id="ops-passcode-confirm"
                   type="password"
+                  autoComplete="new-password"
                   required
                   value={confirmPasscode}
                   onChange={(e) => setConfirmPasscode(e.target.value)}
-                  placeholder="Re-enter passcode"
-                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/10 bg-[#09090B] px-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-600 focus:border-[#FEC70A] focus:outline-none"
+                  placeholder="Re-enter password"
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/10 bg-[#09090B] px-3.5 text-base md:text-sm text-[#FAF4EA] placeholder:text-zinc-600 focus:border-[#FEC70A] focus:outline-none"
                 />
               </div>
             )}
@@ -874,7 +1130,7 @@ export default function OpsAdminConsole() {
               {authSubmitting
                 ? 'Verifying...'
                 : authMode === 'unclaimed'
-                  ? 'Claim Passcode & Unlock'
+                  ? 'Create Admin & Unlock'
                   : 'Sign In to Console'}
             </button>
           </form>
@@ -960,6 +1216,19 @@ export default function OpsAdminConsole() {
 
             <button
               type="button"
+              onClick={() => setActiveTab('team')}
+              className={`flex min-h-[40px] items-center gap-2.5 rounded-xl px-3.5 text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                activeTab === 'team'
+                  ? 'bg-[#FEC70A]/12 text-[#FEC70A] border border-[#FEC70A]/30 font-semibold'
+                  : 'text-zinc-400 hover:bg-white/[0.04] hover:text-[#FAF4EA]'
+              }`}
+            >
+              <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Team & Account</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab('audit')}
               className={`flex min-h-[40px] items-center gap-2.5 rounded-xl px-3.5 text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 activeTab === 'audit'
@@ -974,8 +1243,19 @@ export default function OpsAdminConsole() {
         </div>
 
         <div className="hidden lg:block border-t border-white/10 pt-4 space-y-3">
-          <div className="text-xs text-zinc-400">
-            Auth source: <span className="text-zinc-200 font-medium">{authMode === 'env' ? 'ADMIN_API_KEY' : 'Claimed Passcode'}</span>
+          <div className="space-y-1 text-xs text-zinc-400">
+            <div>
+              Signed in:{' '}
+              <span className="font-semibold text-[#FAF4EA]">
+                {currentOperator?.username || 'owner'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>Role</span>
+              <span className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] uppercase text-[#FEC70A]">
+                {currentOperator?.role || 'owner'}
+              </span>
+            </div>
           </div>
           <button
             type="button"
@@ -1004,7 +1284,9 @@ export default function OpsAdminConsole() {
                     ? 'Create Market'
                     : activeTab === 'apis'
                       ? 'Social & Commerce APIs'
-                      : 'Settlement Audit Log'}
+                      : activeTab === 'team'
+                        ? 'Team & Admin Logins'
+                        : 'Settlement Audit Log'}
             </span>
           </div>
 
@@ -2284,7 +2566,386 @@ export default function OpsAdminConsole() {
             </section>
           )}
 
-          {/* TAB 4: AUDIT LOG */}
+          {/* TAB 4: TEAM & ADMIN LOGINS */}
+          {activeTab === 'team' && (
+            <section className="space-y-6">
+              <div>
+                <h2 className="font-display text-lg font-bold text-[#FAF4EA]">
+                  Admin Credentials & Team Logins
+                </h2>
+                <p className="mt-0.5 text-xs text-zinc-400">
+                  Update your own operator username or password, and grant console access to additional team members.
+                </p>
+              </div>
+
+              {!currentOperator?.operatorId && (
+                <div className="rounded-xl border border-[#FEC70A]/30 bg-[#FEC70A]/10 px-4 py-3 text-xs text-[#F7DBB0]">
+                  You signed in using the shared master passcode or <code className="font-mono">ADMIN_API_KEY</code>. Save a username and password below to convert this session into a named Owner login.
+                </div>
+              )}
+
+              <div className="grid gap-6 lg:grid-cols-2">
+                {/* Update Own Username & Password */}
+                <form
+                  onSubmit={handleUpdateSelfLogin}
+                  className="rounded-xl border border-white/10 bg-[#0D0C10] p-5 space-y-4"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <KeyRound className="h-4 w-4 text-[#FEC70A]" aria-hidden="true" />
+                    <div>
+                      <h3 className="font-display text-base font-bold text-[#FAF4EA]">
+                        Your Admin Login
+                      </h3>
+                      <p className="text-xs text-zinc-400">
+                        Signed in as <span className="font-medium text-zinc-200">{currentOperator?.username || 'owner'}</span> ({currentOperator?.role || 'owner'})
+                      </p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="self-admin-username"
+                      className="block text-xs font-medium text-zinc-300"
+                    >
+                      Username (letters, numbers, ., _, -)
+                    </label>
+                    <input
+                      id="self-admin-username"
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={32}
+                      value={selfUsernameValue}
+                      onChange={(e) => setSelfUsernameDraft(e.target.value)}
+                      placeholder="owner"
+                      className="mt-1.5 min-h-[42px] w-full rounded-xl border border-white/10 bg-[#09090B] px-3 text-base md:text-sm text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="self-admin-password"
+                      className="block text-xs font-medium text-zinc-300"
+                    >
+                      {currentOperator?.operatorId
+                        ? 'New Password (leave blank to keep current)'
+                        : 'Set Password (min 8 chars)'}
+                    </label>
+                    <input
+                      id="self-admin-password"
+                      type="password"
+                      autoComplete="new-password"
+                      required={!currentOperator?.operatorId}
+                      minLength={currentOperator?.operatorId ? undefined : 8}
+                      value={selfPassword}
+                      onChange={(e) => setSelfPassword(e.target.value)}
+                      placeholder="Min 8 characters"
+                      className="mt-1.5 min-h-[42px] w-full rounded-xl border border-white/10 bg-[#09090B] px-3 text-base md:text-sm text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none"
+                    />
+                  </div>
+
+                  {(selfPassword.length > 0 || !currentOperator?.operatorId) && (
+                    <div>
+                      <label
+                        htmlFor="self-admin-password-confirm"
+                        className="block text-xs font-medium text-zinc-300"
+                      >
+                        Confirm New Password
+                      </label>
+                      <input
+                        id="self-admin-password-confirm"
+                        type="password"
+                        autoComplete="new-password"
+                        required={selfPassword.length > 0 || !currentOperator?.operatorId}
+                        value={selfConfirmPassword}
+                        onChange={(e) => setSelfConfirmPassword(e.target.value)}
+                        placeholder="Re-enter new password"
+                        className="mt-1.5 min-h-[42px] w-full rounded-xl border border-white/10 bg-[#09090B] px-3 text-base md:text-sm text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none"
+                      />
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={savingSelf}
+                    className="flex min-h-[42px] w-full items-center justify-center rounded-xl bg-[#FEC70A] px-4 text-xs font-bold text-black hover:bg-[#FFD646] disabled:opacity-50 cursor-pointer"
+                  >
+                    {savingSelf ? 'Saving...' : 'Save My Login'}
+                  </button>
+                </form>
+
+                {/* Owner-only Add Team Operator */}
+                {currentOperator?.role === 'owner' ? (
+                  <form
+                    onSubmit={handleAddOperator}
+                    className="rounded-xl border border-white/10 bg-[#0D0C10] p-5 space-y-4"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <UserPlus className="h-4 w-4 text-[#FEC70A]" aria-hidden="true" />
+                      <div>
+                        <h3 className="font-display text-base font-bold text-[#FAF4EA]">
+                          Add Team Operator
+                        </h3>
+                        <p className="text-xs text-zinc-400">
+                          Create a separate username and password for another admin or market curator.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="new-op-username"
+                        className="block text-xs font-medium text-zinc-300"
+                      >
+                        Operator Username
+                      </label>
+                      <input
+                        id="new-op-username"
+                        type="text"
+                        required
+                        minLength={2}
+                        maxLength={32}
+                        value={newOpUsername}
+                        onChange={(e) => setNewOpUsername(e.target.value)}
+                        placeholder="e.g. maya.ops"
+                        className="mt-1.5 min-h-[42px] w-full rounded-xl border border-white/10 bg-[#09090B] px-3 text-base md:text-sm text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="new-op-password"
+                          className="block text-xs font-medium text-zinc-300"
+                        >
+                          Initial Password
+                        </label>
+                        <input
+                          id="new-op-password"
+                          type="password"
+                          autoComplete="new-password"
+                          required
+                          minLength={8}
+                          value={newOpPassword}
+                          onChange={(e) => setNewOpPassword(e.target.value)}
+                          placeholder="Min 8 characters"
+                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-white/10 bg-[#09090B] px-3 text-base md:text-sm text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="new-op-role"
+                          className="block text-xs font-medium text-zinc-300"
+                        >
+                          Role
+                        </label>
+                        <select
+                          id="new-op-role"
+                          value={newOpRole}
+                          onChange={(e) =>
+                            setNewOpRole(e.target.value === 'owner' ? 'owner' : 'operator')
+                          }
+                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-white/10 bg-[#09090B] px-3 text-base md:text-sm text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none"
+                        >
+                          <option value="operator">Operator (Markets & Radar)</option>
+                          <option value="owner">Owner (Full + Team)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={addingOperator}
+                      className="flex min-h-[42px] w-full items-center justify-center rounded-xl border border-[#FEC70A]/40 bg-[#FEC70A]/12 px-4 text-xs font-bold text-[#FEC70A] hover:bg-[#FEC70A]/20 disabled:opacity-50 cursor-pointer"
+                    >
+                      {addingOperator ? 'Adding...' : 'Add Admin Login'}
+                    </button>
+                  </form>
+                ) : (
+                  <div className="rounded-xl border border-white/10 bg-[#0D0C10] p-5 flex items-center text-xs text-zinc-400">
+                    Only Owner accounts can add, rename, or remove other team operators. You can still update your own username and password on the left.
+                  </div>
+                )}
+              </div>
+
+              {/* Active Admin Logins Table */}
+              <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0D0C10]">
+                <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-white/10 text-zinc-400">
+                      <th className="px-4 py-3 font-medium">Username</th>
+                      <th className="px-4 py-3 font-medium">Role</th>
+                      <th className="px-4 py-3 font-medium">Created</th>
+                      <th className="px-4 py-3 font-medium">Updated</th>
+                      {currentOperator?.role === 'owner' && (
+                        <th className="px-4 py-3 text-right font-medium">Actions</th>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/10">
+                    {operators.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={currentOperator?.role === 'owner' ? 5 : 4}
+                          className="px-4 py-8 text-center text-zinc-400"
+                        >
+                          No named operator accounts yet. Save your username above or add a team member.
+                        </td>
+                      </tr>
+                    ) : (
+                      operators.map((op) => {
+                        const isSelf = op.id === currentOperator?.operatorId;
+                        const isEditing = editingOpId === op.id;
+                        const isBusy = busyOperatorId === op.id;
+                        return (
+                          <tr key={op.id}>
+                            <td className="px-4 py-3 font-semibold text-[#FAF4EA]">
+                              {isEditing ? (
+                                <input
+                                  type="text"
+                                  aria-label={`Edit username for ${op.username}`}
+                                  value={editOpUsername}
+                                  onChange={(e) => setEditOpUsername(e.target.value)}
+                                  className="min-h-[34px] w-44 rounded-lg border border-white/15 bg-[#09090B] px-2.5 text-xs text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none"
+                                />
+                              ) : (
+                                <span className="inline-flex items-center gap-2">
+                                  <span>{op.username}</span>
+                                  {isSelf && (
+                                    <span className="rounded border border-[#FEC70A]/30 bg-[#FEC70A]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#FEC70A]">
+                                      You
+                                    </span>
+                                  )}
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3">
+                              {isEditing ? (
+                                <select
+                                  aria-label={`Edit role for ${op.username}`}
+                                  value={editOpRole}
+                                  onChange={(e) =>
+                                    setEditOpRole(
+                                      e.target.value === 'owner' ? 'owner' : 'operator'
+                                    )
+                                  }
+                                  className="min-h-[34px] rounded-lg border border-white/15 bg-[#09090B] px-2 text-xs text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none"
+                                >
+                                  <option value="operator">operator</option>
+                                  <option value="owner">owner</option>
+                                </select>
+                              ) : (
+                                <span
+                                  className={`font-mono text-[11px] uppercase ${
+                                    op.role === 'owner' ? 'text-[#FEC70A]' : 'text-zinc-300'
+                                  }`}
+                                >
+                                  {op.role}
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 font-mono text-zinc-400 whitespace-nowrap">
+                              {new Date(op.createdAt).toLocaleDateString('en-US')}
+                            </td>
+                            <td className="px-4 py-3 font-mono text-zinc-400 whitespace-nowrap">
+                              {new Date(op.updatedAt).toLocaleDateString('en-US')}
+                            </td>
+                            {currentOperator?.role === 'owner' && (
+                              <td className="px-4 py-3 text-right">
+                                {isEditing ? (
+                                  <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                                    <input
+                                      type="password"
+                                      aria-label={`Reset password for ${op.username}`}
+                                      value={editOpPassword}
+                                      onChange={(e) => setEditOpPassword(e.target.value)}
+                                      placeholder="New password (optional)"
+                                      className="min-h-[34px] w-40 rounded-lg border border-white/15 bg-[#09090B] px-2.5 text-xs text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none"
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => void handleSaveOperatorEdit(op.id)}
+                                      className="min-h-[34px] rounded-lg bg-[#FEC70A] px-2.5 text-xs font-bold text-black hover:bg-[#FFD646] disabled:opacity-50 cursor-pointer"
+                                    >
+                                      Save
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => {
+                                        setEditingOpId(null);
+                                        setEditOpPassword('');
+                                      }}
+                                      className="min-h-[34px] rounded-lg border border-white/15 px-2.5 text-xs text-zinc-300 hover:text-white cursor-pointer"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                ) : confirmDeleteOpId === op.id ? (
+                                  <div className="inline-flex items-center justify-end gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => void handleDeleteOperator(op.id)}
+                                      className="min-h-[34px] rounded-lg bg-[#ED0A2C] px-2.5 text-xs font-bold text-white hover:bg-[#ff2647] disabled:opacity-50 cursor-pointer"
+                                    >
+                                      Confirm Remove
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => setConfirmDeleteOpId(null)}
+                                      className="min-h-[34px] rounded-lg border border-white/15 px-2.5 text-xs text-zinc-300 hover:text-white cursor-pointer"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div className="inline-flex items-center justify-end gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setConfirmDeleteOpId(null);
+                                        setEditingOpId(op.id);
+                                        setEditOpUsername(op.username);
+                                        setEditOpPassword('');
+                                        setEditOpRole(op.role);
+                                      }}
+                                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-white/10 px-2.5 text-xs text-zinc-300 hover:border-white/25 hover:text-white cursor-pointer"
+                                    >
+                                      <Pencil className="h-3 w-3" aria-hidden="true" />
+                                      <span>Edit</span>
+                                    </button>
+                                    {!isSelf && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setEditingOpId(null);
+                                          setConfirmDeleteOpId(op.id);
+                                        }}
+                                        className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#ED0A2C]/30 px-2.5 text-xs text-[#ED0A2C] hover:bg-[#ED0A2C]/10 cursor-pointer"
+                                      >
+                                        <Trash2 className="h-3 w-3" aria-hidden="true" />
+                                        <span>Remove</span>
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {/* TAB 5: AUDIT LOG */}
           {activeTab === 'audit' && (
             <section className="space-y-4">
               <div>

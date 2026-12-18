@@ -100,7 +100,7 @@ export default function MarketsDirectoryView({
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search creators, brands, topics..."
                   aria-label="Search markets"
-                  className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#100F12] pl-10 pr-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#100F12] pl-10 pr-3.5 text-base md:text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
                 />
               </div>
             </div>

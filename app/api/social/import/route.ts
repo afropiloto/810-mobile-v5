@@ -75,6 +75,28 @@ function extractHandleFromMeta(
   return `@creator.${Math.random().toString(36).slice(2, 5)}`;
 }
 
+function getYouTubeVideoId(url: URL): string | null {
+  const host = url.hostname.toLowerCase();
+  let candidate = '';
+  if (host === 'youtu.be' || host.endsWith('.youtu.be')) {
+    candidate = url.pathname.split('/').filter(Boolean)[0] || '';
+  } else if (host === 'youtube.com' || host.endsWith('.youtube.com')) {
+    if (url.pathname === '/watch') {
+      candidate = url.searchParams.get('v') || '';
+    } else {
+      const parts = url.pathname.split('/').filter(Boolean);
+      if (
+        parts[0] === 'shorts' ||
+        parts[0] === 'embed' ||
+        parts[0] === 'live'
+      ) {
+        candidate = parts[1] || '';
+      }
+    }
+  }
+  return /^[a-zA-Z0-9_-]{11}$/.test(candidate) ? candidate : null;
+}
+
 export async function POST(req: NextRequest) {
   if (!isSameOriginPost(req)) {
     return NextResponse.json(
@@ -228,13 +250,50 @@ export async function POST(req: NextRequest) {
       // Keep original parsedUrl
     }
 
+    const youtubeId =
+      socialSource === 'YouTube Shorts'
+        ? getYouTubeVideoId(resolvedParsedUrl)
+        : null;
+    let ytAuthorName: string | null = null;
+    let ytOembedTitle: string | null = null;
+    let ytOembedThumb: string | null = null;
+
+    if (youtubeId) {
+      try {
+        const oembedController = new AbortController();
+        const oembedTimer = setTimeout(() => oembedController.abort(), 3500);
+        const oembedRes = await fetch(
+          `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${youtubeId}`)}&format=json`,
+          {signal: oembedController.signal}
+        );
+        clearTimeout(oembedTimer);
+        if (oembedRes.ok) {
+          const data = (await oembedRes.json()) as {
+            title?: string;
+            author_name?: string;
+            thumbnail_url?: string;
+          };
+          ytAuthorName = data.author_name?.trim() || null;
+          ytOembedTitle = data.title?.trim() || null;
+          ytOembedThumb = data.thumbnail_url?.trim() || null;
+        }
+      } catch {
+        // Ignore oEmbed failure and rely on HTML meta tags
+      }
+    }
+
     const ogImage =
-      extractMetaTag(html, 'og:image') || extractMetaTag(html, 'twitter:image');
+      extractMetaTag(html, 'og:image') ||
+      extractMetaTag(html, 'twitter:image') ||
+      (youtubeId ? `https://i.ytimg.com/vi/${youtubeId}/maxresdefault.jpg` : null) ||
+      ytOembedThumb;
     const ogVideo =
       extractMetaTag(html, 'og:video:secure_url') ||
       extractMetaTag(html, 'og:video');
     const title =
-      extractMetaTag(html, 'twitter:title') || extractMetaTag(html, 'og:title');
+      extractMetaTag(html, 'twitter:title') ||
+      extractMetaTag(html, 'og:title') ||
+      ytOembedTitle;
     const ogDescription =
       extractMetaTag(html, 'og:description') || extractMetaTag(html, 'description');
     const keywords = extractMetaTag(html, 'keywords');
@@ -253,7 +312,13 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const handle = extractHandleFromMeta(title, resolvedParsedUrl, socialSource);
+    let handle = extractHandleFromMeta(title, resolvedParsedUrl, socialSource);
+    if (ytAuthorName && handle.startsWith('@creator.')) {
+      const cleanAuthor = ytAuthorName.replace(/[^a-zA-Z0-9._-]/g, '').toLowerCase();
+      if (cleanAuthor.length >= 2) {
+        handle = `@${cleanAuthor.slice(0, 28)}`;
+      }
+    }
     const slug = `soc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
     let externalMediaUrl: string | undefined;
@@ -335,10 +400,12 @@ export async function POST(req: NextRequest) {
       : '';
 
     const cleanCreatorName =
-      handle.replace(/^@/, '') + ` · ${socialSource}`;
+      ytAuthorName || handle.replace(/^@/, '') + ` · ${socialSource}`;
     const generatedQuestion =
       customQuestion ||
       `Will ${handle}’s ${socialSource} post${topicSnippet ? ` (${topicSnippet})` : ''} pass ${(targetViews / 1_000_000).toFixed(1).replace(/\.0$/, '')}M views in 48h?`;
+    const isYoutubeLandscape =
+      Boolean(youtubeId) && !resolvedParsedUrl.pathname.toLowerCase().includes('/shorts/');
 
     const market: AttentionMarket = {
       id: `mkt-${slug}`,
@@ -359,6 +426,7 @@ export async function POST(req: NextRequest) {
       status: 'LIVE',
       likesCount: parsedLikesCount,
       mediaKey: 'viral_bodega_shoot',
+      ...(isYoutubeLandscape ? {mediaLayout: 'landscape' as const} : {}),
       externalMediaUrl,
       videoUrl,
       fallbackGradient: 'from-purple-950 via-zinc-900 to-black',

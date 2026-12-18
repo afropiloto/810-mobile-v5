@@ -1,16 +1,16 @@
 import {NextRequest, NextResponse} from 'next/server';
 import {
+  authenticateAdminLogin,
   bootstrapAdminCredential,
   ensureStoreHydrated,
   getAdminAuthMode,
-  verifyAdminPasscode,
 } from '@/lib/server-store';
 import {
   ADMIN_SESSION_COOKIE_NAME,
   buildCookieOptions,
   checkRateLimit,
+  getAdminSessionOperator,
   getClientIp,
-  isAdminAuthorized,
   isSameOriginPost,
   signAdminSessionCookie,
 } from '@/lib/session-auth';
@@ -20,8 +20,13 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   await ensureStoreHydrated();
   const mode = getAdminAuthMode();
-  const authenticated = isAdminAuthorized(req);
-  return NextResponse.json({ok: true, authenticated, mode});
+  const currentOperator = getAdminSessionOperator(req);
+  return NextResponse.json({
+    ok: true,
+    authenticated: currentOperator !== null,
+    mode,
+    currentOperator,
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -44,36 +49,43 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
       action?: string;
+      username?: string;
       passcode?: string;
     };
+    const username = typeof body.username === 'string' ? body.username : '';
     const passcode = typeof body.passcode === 'string' ? body.passcode : '';
     const mode = getAdminAuthMode();
 
+    let authenticatedOperator;
     if (mode === 'unclaimed') {
       if (body.action !== 'bootstrap') {
         return NextResponse.json(
-          {ok: false, error: 'Claim initial admin passcode first.'},
+          {ok: false, error: 'Create your initial admin username and password first.'},
           {status: 400}
         );
       }
-      const created = bootstrapAdminCredential(passcode);
+      const created = bootstrapAdminCredential(passcode, username || 'owner');
       if (!created.ok) {
         return NextResponse.json(created, {status: 400});
       }
+      authenticatedOperator = created.operator;
     } else {
-      if (!verifyAdminPasscode(passcode)) {
+      const login = authenticateAdminLogin({username, passcode});
+      if (!login.ok) {
         return NextResponse.json(
-          {ok: false, error: 'Invalid admin passcode.'},
+          {ok: false, error: login.error},
           {status: 401}
         );
       }
+      authenticatedOperator = login.operator;
     }
 
-    const token = signAdminSessionCookie();
+    const token = signAdminSessionCookie(authenticatedOperator);
     const res = NextResponse.json({
       ok: true,
       authenticated: true,
       mode: getAdminAuthMode(),
+      currentOperator: authenticatedOperator,
     });
     res.cookies.set(
       ADMIN_SESSION_COOKIE_NAME,
@@ -96,7 +108,11 @@ export async function DELETE(req: NextRequest) {
       {status: 403}
     );
   }
-  const res = NextResponse.json({ok: true, authenticated: false});
+  const res = NextResponse.json({
+    ok: true,
+    authenticated: false,
+    currentOperator: null,
+  });
   res.cookies.set(ADMIN_SESSION_COOKIE_NAME, '', buildCookieOptions(req, 0));
   return res;
 }

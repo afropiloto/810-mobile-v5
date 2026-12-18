@@ -8,7 +8,6 @@ import {
   Gift,
   LogIn,
   Medal,
-  RefreshCw,
   ShieldCheck,
   Skull,
   Sparkles,
@@ -16,7 +15,12 @@ import {
   Trophy,
 } from 'lucide-react';
 import type {LeaderboardEntry, PrivySession} from '@/lib/parimutuel';
-import {formatCoinAmount, formatCompactCount, getXpTier} from '@/lib/parimutuel';
+import {
+  DAILY_CLAIM_ATTN,
+  formatCoinAmount,
+  formatCompactCount,
+  getXpTier,
+} from '@/lib/parimutuel';
 import PWAInstallButton from './PWAInstallButton';
 import SocialBrandLogo from './SocialBrandLogo';
 
@@ -32,7 +36,6 @@ interface LeaderboardViewProps {
   sessionToken?: string | null;
   onOpenPrivyLogin: () => void;
   onClaimDailyDrop: () => void | Promise<void>;
-  onClaimFreeRefill: () => void | Promise<void>;
 }
 
 export default function LeaderboardView({
@@ -45,7 +48,6 @@ export default function LeaderboardView({
   sessionToken,
   onOpenPrivyLogin,
   onClaimDailyDrop,
-  onClaimFreeRefill,
 }: LeaderboardViewProps) {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [loserboard, setLoserboard] = useState<LeaderboardEntry[]>([]);
@@ -70,7 +72,6 @@ export default function LeaderboardView({
   }, [privySession, sessionToken, attnBalance, xp]);
 
   const xpTier = getXpTier(xp);
-  const canRefill = privySession !== null && attnBalance < 2500;
   const topFirst = leaderboard[0];
   const topSecond = leaderboard[1];
   const topThird = leaderboard[2];
@@ -537,7 +538,8 @@ export default function LeaderboardView({
                 Low on ATTN? Grab Your Free Drop
               </p>
               <p className="text-zinc-400">
-                Claim +500 ATTN free every day — zero buy-ins required.
+                Claim +{DAILY_CLAIM_ATTN.toLocaleString('en-US')} ATTN free every
+                day — zero buy-ins required.
               </p>
             </div>
             <button
@@ -577,11 +579,14 @@ export default function LeaderboardView({
                     className="h-4 w-4 text-[#FEC70A]"
                     aria-hidden="true"
                   />
-                  <span>Daily Free Drop (+500 ATTN)</span>
+                  <span>
+                    Daily Free Drop (+{DAILY_CLAIM_ATTN.toLocaleString('en-US')}{' '}
+                    ATTN)
+                  </span>
                 </h2>
                 <p className="mt-1 text-xs text-zinc-400">
-                  Claim +500 ATTN free every 24 hours to climb the Superfan
-                  Leaderboard.
+                  Claim +{DAILY_CLAIM_ATTN.toLocaleString('en-US')} ATTN free
+                  every 24 hours to climb the Superfan Leaderboard.
                 </p>
               </div>
               <button
@@ -590,34 +595,9 @@ export default function LeaderboardView({
                 disabled={dailyClaimed}
                 className="min-h-[44px] shrink-0 rounded-xl bg-[#FEC70A] px-4 py-2 text-xs font-bold text-black hover:bg-[#FFD646] disabled:bg-zinc-800 disabled:text-zinc-500 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
               >
-                {dailyClaimed ? 'Claimed Today' : 'Claim +500 ATTN'}
-              </button>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-white/10 bg-[#100F12] p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="flex items-center gap-2 text-sm font-bold text-[#FAF4EA]">
-                  <RefreshCw
-                    className="h-4 w-4 text-zinc-300"
-                    aria-hidden="true"
-                  />
-                  <span>Free Low-Balance Refill (+2,500 ATTN)</span>
-                </h2>
-                <p className="mt-1 text-xs text-zinc-400">
-                  {canRefill
-                    ? 'Balance is under 2,500 ATTN — grab a free social refill anytime.'
-                    : 'Automatically unlocks whenever your balance drops below 2,500 ATTN.'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onClaimFreeRefill}
-                disabled={!canRefill}
-                className="min-h-[44px] shrink-0 rounded-xl border border-white/15 bg-black px-4 py-2 text-xs font-bold text-[#FAF4EA] hover:border-[#FEC70A] hover:text-[#FEC70A] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
-              >
-                {canRefill ? '+2,500 ATTN' : 'Active'}
+                {dailyClaimed
+                  ? 'Claimed Today'
+                  : `Claim +${DAILY_CLAIM_ATTN.toLocaleString('en-US')} ATTN`}
               </button>
             </div>
           </div>

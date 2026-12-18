@@ -8,7 +8,9 @@ import {
   ExternalLink,
   Gift,
   Heart,
+  Maximize2,
   MessageCircle,
+  Minimize2,
   Play,
   Plus,
   Share2,
@@ -71,6 +73,43 @@ interface PostMarketCardProps {
   ) => void;
 }
 
+function getYouTubeEmbedId(rawUrl?: string): string | null {
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase();
+    let candidate = '';
+    if (host === 'youtu.be' || host.endsWith('.youtu.be')) {
+      candidate = parsed.pathname.split('/').filter(Boolean)[0] || '';
+    } else if (host === 'youtube.com' || host.endsWith('.youtube.com')) {
+      if (parsed.pathname === '/watch') {
+        candidate = parsed.searchParams.get('v') || '';
+      } else {
+        const parts = parsed.pathname.split('/').filter(Boolean);
+        if (
+          parts[0] === 'shorts' ||
+          parts[0] === 'embed' ||
+          parts[0] === 'live'
+        ) {
+          candidate = parts[1] || '';
+        }
+      }
+    }
+    return /^[a-zA-Z0-9_-]{11}$/.test(candidate) ? candidate : null;
+  } catch {
+    return null;
+  }
+}
+
+const PORTRAIT_FOCAL_CLASS: Record<string, string> = {
+  rholdn_reunion_amanda: 'object-top',
+  boardroom_35v_tunnel: 'object-[34%_36%]',
+};
+
+const AVATAR_FOCAL_CLASS: Record<string, string> = {
+  boardroom_35v_tunnel: 'object-[34%_36%]',
+};
+
 export default function PostMarketCard({
   market,
   activeCoin,
@@ -101,12 +140,18 @@ export default function PostMarketCard({
   const [imgFailed, setImgFailed] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const [isCinemaFill, setIsCinemaFill] = useState(false);
   const [landscapeMediaKey, setLandscapeMediaKey] = useState<string | null>(
     null
   );
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
 
   const effectiveMuted = isVideoMuted || audioNeedsGesture;
+  const youtubeEmbedId = !market.videoUrl
+    ? getYouTubeEmbedId(market.sourcePostUrl)
+    : null;
+  const hasPlayableMedia = Boolean(market.videoUrl || youtubeEmbedId);
   const pool = market.pools[activeCoin];
   const isSentimentVisible = hasPlayedMarket || market.status !== 'LIVE';
   const quote = calculateParimutuelQuote(pool.yes, pool.no, 'YES', 0);
@@ -115,6 +160,27 @@ export default function PostMarketCard({
     market.videoUrl || market.externalMediaUrl || mediaSrc?.src || market.id;
   const isLandscape =
     market.mediaLayout === 'landscape' || landscapeMediaKey === activeMediaKey;
+
+  const sendYouTubeCommand = (
+    func: 'playVideo' | 'pauseVideo' | 'mute' | 'unMute'
+  ) => {
+    const win = ytIframeRef.current?.contentWindow;
+    if (!win) return;
+    win.postMessage(
+      JSON.stringify({event: 'command', func, args: []}),
+      'https://www.youtube.com'
+    );
+  };
+
+  useEffect(() => {
+    if (!youtubeEmbedId) return;
+    if (isActive) {
+      sendYouTubeCommand(effectiveMuted ? 'mute' : 'unMute');
+      if (!isPaused) {
+        sendYouTubeCommand('playVideo');
+      }
+    }
+  }, [isActive, youtubeEmbedId, effectiveMuted, isPaused]);
 
   useEffect(() => {
     const vid = videoRef.current;
@@ -153,6 +219,17 @@ export default function PostMarketCard({
   }, [isActive, market.videoUrl, effectiveMuted, onAudioNeedsGesture]);
 
   const handleToggleVideoPlay = () => {
+    if (youtubeEmbedId) {
+      const nextPaused = !isPaused;
+      setIsPaused(nextPaused);
+      setAutoplayBlocked(false);
+      sendYouTubeCommand(nextPaused ? 'pauseVideo' : 'playVideo');
+      if (!nextPaused) {
+        sendYouTubeCommand(effectiveMuted ? 'mute' : 'unMute');
+      }
+      return;
+    }
+
     const vid = videoRef.current;
     if (!vid) return;
 
@@ -176,8 +253,17 @@ export default function PostMarketCard({
   };
 
   const handleToggleMute = () => {
-    const vid = videoRef.current;
     const nextMuted = audioNeedsGesture ? false : !isVideoMuted;
+    if (youtubeEmbedId) {
+      setIsPaused(false);
+      setAutoplayBlocked(false);
+      sendYouTubeCommand(nextMuted ? 'mute' : 'unMute');
+      sendYouTubeCommand('playVideo');
+      onToggleVideoMute();
+      return;
+    }
+
+    const vid = videoRef.current;
     if (vid) {
       vid.muted = nextMuted;
       if (vid.paused) {
@@ -310,7 +396,9 @@ export default function PostMarketCard({
               fill
               sizes="28px"
               referrerPolicy="no-referrer"
-              className="object-cover object-top"
+              className={`object-cover ${
+                AVATAR_FOCAL_CLASS[market.mediaKey] ?? 'object-top'
+              }`}
             />
           ) : (
             <User className="h-3.5 w-3.5 text-zinc-300" aria-hidden="true" />
@@ -404,7 +492,7 @@ export default function PostMarketCard({
 
       {market.status === 'SETTLED' ? (
         <div
-          className={`${hideCtaRowOnDesktop ? 'md:hidden ' : ''}flex min-h-[44px] md:min-h-[48px] items-center justify-between rounded-xl border border-white/15 bg-[#100F12]/90 px-4 py-2 text-sm`}
+          className={`${hideCtaRowOnDesktop ? 'md:hidden [@media(max-height:540px)]:flex ' : ''}flex min-h-[44px] md:min-h-[48px] items-center justify-between rounded-xl border border-white/15 bg-[#100F12]/90 px-4 py-2 text-sm`}
         >
           <span className="font-semibold text-[#FAF4EA]">
             Market Settled:{' '}
@@ -420,7 +508,7 @@ export default function PostMarketCard({
         </div>
       ) : market.status === 'AWAITING_RESOLVE' ? (
         <div
-          className={`${hideCtaRowOnDesktop ? 'md:hidden ' : ''}flex min-h-[44px] md:min-h-[48px] items-center justify-between rounded-xl border border-[#FEC70A]/30 bg-[#100F12]/90 px-4 py-2 text-sm`}
+          className={`${hideCtaRowOnDesktop ? 'md:hidden [@media(max-height:540px)]:flex ' : ''}flex min-h-[44px] md:min-h-[48px] items-center justify-between rounded-xl border border-[#FEC70A]/30 bg-[#100F12]/90 px-4 py-2 text-sm`}
         >
           <span className="font-semibold text-[#FEC70A]">
             Closed · Awaiting Outcome Verification
@@ -431,7 +519,7 @@ export default function PostMarketCard({
         </div>
       ) : (
         <div
-          className={`${hideCtaRowOnDesktop ? 'md:hidden ' : ''}grid grid-cols-2 gap-2.5`}
+          className={`${hideCtaRowOnDesktop ? 'md:hidden [@media(max-height:540px)]:grid ' : ''}grid grid-cols-2 gap-2.5`}
         >
           <button
             type="button"
@@ -518,20 +606,41 @@ export default function PostMarketCard({
           isActive ? 'opacity-100' : 'opacity-80'
         }`}
       >
-        {/* Top Live Status Strip above 16:9 stream */}
-        <div className="relative z-10 shrink-0 px-3 sm:px-4 pt-[calc(env(safe-area-inset-top)+3.35rem)] md:pt-3 pb-2">
-          {renderMetricHeader()}
+        {/* Atmospheric Blurred Poster Backdrop (eliminates dead black voids on mobile portrait & widescreen) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+        >
+          <div
+            className={`absolute inset-0 bg-gradient-to-br ${market.fallbackGradient}`}
+          />
+          {market.externalMediaUrl && !imgFailed ? (
+            // eslint-disable-next-line @next/next/no-img-element -- ambient background blur fill
+            <img
+              src={market.externalMediaUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="h-full w-full object-cover scale-125 blur-2xl opacity-55 brightness-[0.55]"
+            />
+          ) : (
+            mediaSrc &&
+            !imgFailed && (
+              <Image
+                src={mediaSrc}
+                alt=""
+                fill
+                sizes="100vw"
+                referrerPolicy="no-referrer"
+                className="object-cover scale-125 blur-2xl opacity-55 brightness-[0.55]"
+              />
+            )
+          )}
+          <div className="absolute inset-0 bg-gradient-to-b from-black/65 via-black/25 to-black/90" />
         </div>
 
-        {/* Center Unobstructed 16:9 Theater Stream Stage */}
-        <div className="relative flex-1 min-h-0 flex items-center justify-center bg-black overflow-hidden">
-          <div className="relative h-full w-full flex items-center justify-center overflow-hidden border-y border-white/10 bg-[#050507]">
-            <div
-              className={`absolute inset-0 bg-gradient-to-br ${market.fallbackGradient} flex items-center justify-center`}
-            >
-              <TrendingUp className="h-10 w-10 text-zinc-700" aria-hidden="true" />
-            </div>
-
+        {/* Full-Height Vertical Fill Mode (1-tap on mobile so you never have to rotate your phone) */}
+        {isCinemaFill && (
+          <div className="absolute inset-0 z-[1] overflow-hidden bg-black">
             {market.externalMediaUrl && !imgFailed ? (
               // eslint-disable-next-line @next/next/no-img-element -- dynamic runtime-imported media URL
               <img
@@ -541,7 +650,7 @@ export default function PostMarketCard({
                 draggable={false}
                 onLoad={(e) => handleImgLoadLayout(e.currentTarget)}
                 onError={() => setImgFailed(true)}
-                className="relative z-[1] h-full w-full object-contain pointer-events-none"
+                className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none"
               />
             ) : (
               mediaSrc &&
@@ -550,67 +659,347 @@ export default function PostMarketCard({
                   src={mediaSrc}
                   alt={market.question}
                   fill
-                  sizes="(max-width: 1024px) 100vw, 900px"
+                  sizes="100vw"
                   priority={isActive || shouldPrioritize}
                   referrerPolicy="no-referrer"
                   draggable={false}
                   onLoad={(e) => handleImgLoadLayout(e.currentTarget)}
                   onError={() => setImgFailed(true)}
-                  className="z-[1] object-contain pointer-events-none"
+                  className="object-cover object-center pointer-events-none"
                 />
               )
             )}
 
-            {market.videoUrl && (
-              <>
-                <video
-                  ref={videoRef}
-                  src={market.videoUrl}
-                  poster={market.externalMediaUrl || mediaSrc?.src}
-                  autoPlay={isActive}
-                  loop
-                  muted={effectiveMuted}
-                  playsInline
-                  preload={isActive || shouldPrioritize ? 'auto' : 'metadata'}
-                  onLoadedMetadata={(e) =>
-                    handleVideoMetadataLayout(e.currentTarget)
-                  }
-                  onPlay={() => {
-                    setIsPaused(false);
-                    setAutoplayBlocked(false);
-                  }}
-                  onPause={() => {
-                    if (isActive) setIsPaused(true);
-                  }}
-                  className="relative z-[2] h-full w-full object-contain pointer-events-none"
-                />
+            {market.videoUrl ? (
+              <video
+                ref={videoRef}
+                src={market.videoUrl}
+                poster={market.externalMediaUrl || mediaSrc?.src}
+                autoPlay={isActive}
+                loop
+                muted={effectiveMuted}
+                playsInline
+                preload={isActive || shouldPrioritize ? 'auto' : 'metadata'}
+                onLoadedMetadata={(e) =>
+                  handleVideoMetadataLayout(e.currentTarget)
+                }
+                onPlay={() => {
+                  setIsPaused(false);
+                  setAutoplayBlocked(false);
+                }}
+                onPause={() => {
+                  if (isActive) setIsPaused(true);
+                }}
+                className="absolute inset-0 z-[2] h-full w-full object-cover object-center pointer-events-none"
+              />
+            ) : (
+              youtubeEmbedId &&
+              isActive && (
+                <div className="absolute inset-0 z-[2] flex items-center justify-center overflow-hidden">
+                  <iframe
+                    ref={ytIframeRef}
+                    src={`https://www.youtube.com/embed/${youtubeEmbedId}?autoplay=1&mute=1&playsinline=1&loop=1&playlist=${youtubeEmbedId}&controls=0&rel=0&modestbranding=1&iv_load_policy=3&enablejsapi=1`}
+                    title={market.question}
+                    allow="autoplay; encrypted-media; picture-in-picture"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    onLoad={() => {
+                      sendYouTubeCommand(effectiveMuted ? 'mute' : 'unMute');
+                      sendYouTubeCommand('playVideo');
+                    }}
+                    className="h-full aspect-video min-w-full border-0 pointer-events-none"
+                  />
+                </div>
+              )
+            )}
 
-                <button
-                  type="button"
-                  data-video-canvas="true"
-                  onClick={handleToggleVideoPlay}
-                  aria-label={
-                    isPaused || autoplayBlocked ? 'Play stream' : 'Pause stream'
-                  }
-                  className="absolute inset-0 z-[5] flex items-center justify-center bg-transparent cursor-pointer focus-visible:outline-none"
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 z-[3] h-28 bg-gradient-to-b from-black/80 via-black/30 to-transparent"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 z-[3] h-[50%] bg-gradient-to-t from-black/95 via-black/65 to-transparent"
+            />
+
+            {hasPlayableMedia && (
+              <button
+                type="button"
+                data-video-canvas="true"
+                onClick={handleToggleVideoPlay}
+                aria-label={
+                  isPaused || autoplayBlocked ? 'Play video' : 'Pause video'
+                }
+                className="absolute inset-0 z-[5] flex items-center justify-center bg-transparent cursor-pointer focus-visible:outline-none"
+              >
+                {(isPaused || autoplayBlocked) && (
+                  <span className="flex h-16 w-16 items-center justify-center rounded-full border border-[#F7DBB0]/30 bg-black/80 backdrop-blur-md text-[#FEC70A] shadow-2xl transition-transform active:scale-95">
+                    <Play
+                      className="h-7 w-7 fill-[#FEC70A] ml-0.5"
+                      aria-hidden="true"
+                    />
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Top Live Status Strip */}
+        <div
+          className={`relative z-20 shrink-0 px-3 sm:px-4 pt-[calc(env(safe-area-inset-top)+3.25rem)] md:pt-2.5 pb-1.5 [@media(max-height:540px)]:absolute [@media(max-height:540px)]:inset-x-0 [@media(max-height:540px)]:top-0 [@media(max-height:540px)]:pt-2 ${
+            isCinemaFill ? 'pb-2' : ''
+          }`}
+        >
+          {renderMetricHeader()}
+          {renderTelemetryBlock('mt-1.5')}
+        </div>
+
+        {/* Center Cinema Stage (Full-height proportional 16:9 on Desktop + Edge-to-edge 16:9 with context card on Mobile Portrait) */}
+        <div
+          className={`relative z-10 flex-1 min-h-0 flex flex-col justify-center overflow-hidden ${
+            isCinemaFill
+              ? 'pointer-events-none'
+              : 'md:px-2 md:py-1 [@media(max-height:540px)]:px-0 [@media(max-height:540px)]:py-0'
+          }`}
+        >
+          {!isCinemaFill ? (
+            <>
+              {/* Proportional 16:9 Cinema Frame (expands to full center stage width/height via container query) */}
+              <div
+                style={{containerType: 'size'}}
+                className="relative flex-1 min-h-0 w-full flex items-center justify-center"
+              >
+                <div
+                  style={{
+                    width: 'min(100cqw, calc(100cqh * 16 / 9))',
+                    height: 'min(100cqh, calc(100cqw * 9 / 16))',
+                  }}
+                  className="relative flex items-center justify-center overflow-hidden border-y border-white/15 md:rounded-2xl md:border md:border-[#F7DBB0]/20 bg-black shadow-[0_18px_48px_rgba(0,0,0,0.85)]"
                 >
-                  {(isPaused || autoplayBlocked) && (
-                    <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#F7DBB0]/30 bg-black/80 backdrop-blur-md text-[#FEC70A] shadow-2xl transition-transform active:scale-95">
-                      <Play
-                        className="h-6 w-6 fill-[#FEC70A] ml-0.5"
-                        aria-hidden="true"
-                      />
-                    </span>
-                  )}
-                </button>
+                  <div
+                    className={`absolute inset-0 bg-gradient-to-br ${market.fallbackGradient} flex items-center justify-center`}
+                  >
+                    <TrendingUp
+                      className="h-10 w-10 text-zinc-700"
+                      aria-hidden="true"
+                    />
+                  </div>
 
+                  {market.externalMediaUrl && !imgFailed ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- dynamic runtime-imported media URL
+                    <img
+                      src={market.externalMediaUrl}
+                      alt={market.question}
+                      referrerPolicy="no-referrer"
+                      draggable={false}
+                      onLoad={(e) => handleImgLoadLayout(e.currentTarget)}
+                      onError={() => setImgFailed(true)}
+                      className="relative z-[1] h-full w-full object-cover pointer-events-none"
+                    />
+                  ) : (
+                    mediaSrc &&
+                    !imgFailed && (
+                      <Image
+                        src={mediaSrc}
+                        alt={market.question}
+                        fill
+                        sizes="(max-width: 1024px) 100vw, 1080px"
+                        priority={isActive || shouldPrioritize}
+                        referrerPolicy="no-referrer"
+                        draggable={false}
+                        onLoad={(e) => handleImgLoadLayout(e.currentTarget)}
+                        onError={() => setImgFailed(true)}
+                        className="z-[1] object-cover pointer-events-none"
+                      />
+                    )
+                  )}
+
+                  {market.videoUrl ? (
+                    <>
+                      <video
+                        ref={videoRef}
+                        src={market.videoUrl}
+                        poster={market.externalMediaUrl || mediaSrc?.src}
+                        autoPlay={isActive}
+                        loop
+                        muted={effectiveMuted}
+                        playsInline
+                        preload={
+                          isActive || shouldPrioritize ? 'auto' : 'metadata'
+                        }
+                        onLoadedMetadata={(e) =>
+                          handleVideoMetadataLayout(e.currentTarget)
+                        }
+                        onPlay={() => {
+                          setIsPaused(false);
+                          setAutoplayBlocked(false);
+                        }}
+                        onPause={() => {
+                          if (isActive) setIsPaused(true);
+                        }}
+                        className="relative z-[2] h-full w-full object-cover pointer-events-none"
+                      />
+
+                      <button
+                        type="button"
+                        data-video-canvas="true"
+                        onClick={handleToggleVideoPlay}
+                        aria-label={
+                          isPaused || autoplayBlocked
+                            ? 'Play stream'
+                            : 'Pause stream'
+                        }
+                        className="absolute inset-0 z-[5] flex items-center justify-center bg-transparent cursor-pointer focus-visible:outline-none"
+                      >
+                        {(isPaused || autoplayBlocked) && (
+                          <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#F7DBB0]/30 bg-black/80 backdrop-blur-md text-[#FEC70A] shadow-2xl transition-transform active:scale-95">
+                            <Play
+                              className="h-6 w-6 fill-[#FEC70A] ml-0.5"
+                              aria-hidden="true"
+                            />
+                          </span>
+                        )}
+                      </button>
+                    </>
+                  ) : (
+                    youtubeEmbedId &&
+                    isActive && (
+                      <>
+                        <iframe
+                          ref={ytIframeRef}
+                          src={`https://www.youtube.com/embed/${youtubeEmbedId}?autoplay=1&mute=1&playsinline=1&loop=1&playlist=${youtubeEmbedId}&controls=0&rel=0&modestbranding=1&iv_load_policy=3&enablejsapi=1`}
+                          title={market.question}
+                          allow="autoplay; encrypted-media; picture-in-picture"
+                          referrerPolicy="strict-origin-when-cross-origin"
+                          onLoad={() => {
+                            sendYouTubeCommand(
+                              effectiveMuted ? 'mute' : 'unMute'
+                            );
+                            sendYouTubeCommand('playVideo');
+                          }}
+                          className="relative z-[2] h-full w-full border-0 pointer-events-none"
+                        />
+
+                        <button
+                          type="button"
+                          data-video-canvas="true"
+                          onClick={handleToggleVideoPlay}
+                          aria-label={isPaused ? 'Play video' : 'Pause video'}
+                          className="absolute inset-0 z-[5] flex items-center justify-center bg-transparent cursor-pointer focus-visible:outline-none"
+                        >
+                          {isPaused && (
+                            <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#F7DBB0]/30 bg-black/80 backdrop-blur-md text-[#FEC70A] shadow-2xl transition-transform active:scale-95">
+                              <Play
+                                className="h-6 w-6 fill-[#FEC70A] ml-0.5"
+                                aria-hidden="true"
+                              />
+                            </span>
+                          )}
+                        </button>
+                      </>
+                    )
+                  )}
+
+                  {/* Bottom-Right Overlay Controls on Video Stage: Sound + Full-Screen Vertical Fill */}
+                  <div className="absolute right-2.5 bottom-2.5 z-[6] flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsCinemaFill(true);
+                      }}
+                      aria-label="Fill vertical screen"
+                      className="md:hidden inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-white/15 bg-black/75 backdrop-blur-md px-2.5 py-1 text-[11px] font-semibold text-zinc-100 hover:bg-black/90 cursor-pointer"
+                    >
+                      <Maximize2 className="h-3.5 w-3.5 text-[#FEC70A]" aria-hidden="true" />
+                      <span>Full</span>
+                    </button>
+
+                    {hasPlayableMedia && (
+                      <button
+                        type="button"
+                        data-video-mute-btn="true"
+                        onClick={handleToggleMute}
+                        aria-label={
+                          effectiveMuted ? 'Turn sound on' : 'Mute stream'
+                        }
+                        aria-pressed={!effectiveMuted}
+                        className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-white/15 bg-black/75 backdrop-blur-md px-2.5 py-1 text-[11px] font-semibold text-zinc-100 hover:bg-black/90 cursor-pointer"
+                      >
+                        {effectiveMuted ? (
+                          <VolumeX
+                            className={`h-3.5 w-3.5 ${
+                              audioNeedsGesture
+                                ? 'text-amber-300'
+                                : 'text-zinc-300'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Volume2
+                            className="h-3.5 w-3.5 text-[#FEC70A]"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>
+                          {audioNeedsGesture
+                            ? 'Tap Sound'
+                            : effectiveMuted
+                              ? 'Muted'
+                              : 'Sound'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Mobile Portrait Context Strip underneath 16:9 video (fills space purposefully so no dead void & no need to rotate phone) */}
+              <div className="md:hidden [@media(max-height:540px)]:hidden px-3.5 pt-2.5 pb-1">
+                <div className="rounded-xl border border-[#F7DBB0]/15 bg-black/55 backdrop-blur-md px-3 py-2 flex items-center justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-[#F7DBB0] truncate">
+                      {market.creatorName}
+                    </p>
+                    <p className="text-[11px] text-zinc-300 line-clamp-2 leading-snug mt-0.5">
+                      {market.resolutionCriteria}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsCinemaFill(true)}
+                    className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[#FEC70A]/35 bg-[#FEC70A]/15 px-2.5 py-1.5 text-[11px] font-bold text-[#FEC70A] cursor-pointer active:scale-95"
+                  >
+                    <Maximize2 className="h-3 w-3" aria-hidden="true" />
+                    <span>Fill</span>
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            /* Floating Full / Fit & Sound controls while in Cinema Fill Mode */
+            <div className="pointer-events-auto absolute right-2.5 bottom-3 z-[6] flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsCinemaFill(false);
+                }}
+                aria-label="Fit 16:9 widescreen"
+                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-white/15 bg-black/80 backdrop-blur-md px-2.5 py-1 text-[11px] font-semibold text-zinc-100 hover:bg-black/95 cursor-pointer"
+              >
+                <Minimize2 className="h-3.5 w-3.5 text-[#FEC70A]" aria-hidden="true" />
+                <span>16:9 Fit</span>
+              </button>
+
+              {hasPlayableMedia && (
                 <button
                   type="button"
                   data-video-mute-btn="true"
                   onClick={handleToggleMute}
                   aria-label={effectiveMuted ? 'Turn sound on' : 'Mute stream'}
                   aria-pressed={!effectiveMuted}
-                  className="absolute right-2.5 bottom-2.5 z-[6] inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-white/15 bg-black/75 backdrop-blur-md px-2.5 py-1 text-[11px] font-semibold text-zinc-100 hover:bg-black/90 cursor-pointer"
+                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-white/15 bg-black/80 backdrop-blur-md px-2.5 py-1 text-[11px] font-semibold text-zinc-100 hover:bg-black/95 cursor-pointer"
                 >
                   {effectiveMuted ? (
                     <VolumeX
@@ -633,13 +1022,19 @@ export default function PostMarketCard({
                         : 'Sound'}
                   </span>
                 </button>
-              </>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Bottom Stream Controls, Question & Binary Call Bar */}
-        <div className="relative z-10 shrink-0 flex flex-col gap-2 px-3.5 sm:px-4 pt-2.5 pb-[calc(max(0.25rem,env(safe-area-inset-bottom))+3.5rem)] md:pb-3.5 border-t border-white/10 bg-gradient-to-b from-[#100F13] to-[#08070A]">
+        <div
+          className={`relative z-20 shrink-0 flex flex-col gap-1.5 md:gap-2 px-3.5 sm:px-4 pt-2 pb-[calc(max(0.25rem,env(safe-area-inset-bottom))+3.5rem)] md:pb-3 [@media(max-height:540px)]:absolute [@media(max-height:540px)]:inset-x-0 [@media(max-height:540px)]:bottom-0 [@media(max-height:540px)]:pb-2.5 [@media(max-height:540px)]:bg-gradient-to-t [@media(max-height:540px)]:from-black/95 [@media(max-height:540px)]:via-black/75 [@media(max-height:540px)]:to-transparent [@media(max-height:540px)]:border-t-0 ${
+            isCinemaFill
+              ? 'bg-gradient-to-t from-black/95 via-black/75 to-transparent'
+              : 'border-t border-white/10 bg-black/75 backdrop-blur-md'
+          }`}
+        >
           <CommentDrawer
             market={market}
             isOpen={isCommentsOpen}
@@ -649,8 +1044,6 @@ export default function PostMarketCard({
             onRequireSignIn={onRequireSignIn}
             onAddComment={onAddComment}
           />
-
-          {renderTelemetryBlock('mb-0.5')}
 
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1">{renderCreatorHandleRow()}</div>
@@ -786,15 +1179,13 @@ export default function PostMarketCard({
             onLoad={(e) => handleImgLoadLayout(e.currentTarget)}
             onError={() => setImgFailed(true)}
             className={`object-cover ${
-              market.mediaKey === 'rholdn_reunion_amanda'
-                ? 'object-top'
-                : 'object-center'
+              PORTRAIT_FOCAL_CLASS[market.mediaKey] ?? 'object-center'
             } pointer-events-none`}
           />
         )
       )}
 
-      {market.videoUrl && (
+      {market.videoUrl ? (
         <>
           <video
             ref={videoRef}
@@ -830,6 +1221,38 @@ export default function PostMarketCard({
             )}
           </button>
         </>
+      ) : (
+        youtubeEmbedId &&
+        isActive && (
+          <>
+            <iframe
+              ref={ytIframeRef}
+              src={`https://www.youtube.com/embed/${youtubeEmbedId}?autoplay=1&mute=1&playsinline=1&loop=1&playlist=${youtubeEmbedId}&controls=0&rel=0&modestbranding=1&iv_load_policy=3&enablejsapi=1`}
+              title={market.question}
+              allow="autoplay; encrypted-media; picture-in-picture"
+              referrerPolicy="strict-origin-when-cross-origin"
+              onLoad={() => {
+                sendYouTubeCommand(effectiveMuted ? 'mute' : 'unMute');
+                sendYouTubeCommand('playVideo');
+              }}
+              className="absolute inset-0 z-[2] h-full w-full border-0 pointer-events-none"
+            />
+
+            <button
+              type="button"
+              data-video-canvas="true"
+              onClick={handleToggleVideoPlay}
+              aria-label={isPaused ? 'Play video' : 'Pause video'}
+              className="absolute inset-0 z-[5] flex items-center justify-center bg-transparent cursor-pointer focus-visible:outline-none"
+            >
+              {isPaused && (
+                <span className="flex h-16 w-16 items-center justify-center rounded-full border border-[#F7DBB0]/30 bg-black/80 backdrop-blur-md text-[#FEC70A] shadow-2xl transition-transform active:scale-95">
+                  <Play className="h-7 w-7 fill-[#FEC70A] ml-0.5" aria-hidden="true" />
+                </span>
+              )}
+            </button>
+          </>
+        )
       )}
 
       {/* Measured Contrast Scrims */}
@@ -850,7 +1273,7 @@ export default function PostMarketCard({
 
       {/* Right-Side Social, Live Comments & Creator Claim Rail */}
       <div className="absolute right-2.5 bottom-36 md:bottom-32 z-20 flex flex-col items-center gap-1.5 md:gap-2">
-        {market.videoUrl && (
+        {hasPlayableMedia && (
           <button
             type="button"
             data-video-mute-btn="true"

@@ -3,7 +3,11 @@
 import {useState} from 'react';
 import {ArrowRight, CheckCircle2, Clock, LogIn, Trophy, XCircle} from 'lucide-react';
 import type {AttentionMarket, UserBid} from '@/lib/parimutuel';
-import {calculateParimutuelQuote, formatCoinAmount} from '@/lib/parimutuel';
+import {
+  calculateParimutuelQuote,
+  formatCoinAmount,
+  STARTING_ATTN_BALANCE,
+} from '@/lib/parimutuel';
 
 type My810sFilter = 'all' | 'live' | 'won' | 'lost';
 
@@ -44,7 +48,8 @@ export default function My810sView({
             My 810s
           </h1>
           <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
-            Sign in with social or email to grab 25,000 free ATTN, make your
+            Sign in with social or email to grab{' '}
+            {STARTING_ATTN_BALANCE.toLocaleString('en-US')} free ATTN, make your
             calls, and climb the Leaderboard.
           </p>
           <button

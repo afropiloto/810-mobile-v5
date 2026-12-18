@@ -4,6 +4,7 @@ import {
   dbCreateSession,
   dbDeleteOtpChallenge,
   dbDeleteSession,
+  dbFindAdminOperatorById,
   dbGetMeta,
   dbGetOtpChallenge,
   dbIncrementOtpAttempts,
@@ -231,9 +232,21 @@ export function verifyAdminPasscodeHash(
   return verifyPasswordHash(passcode, storedHash);
 }
 
-export function signAdminSessionCookie(): string {
+export interface AdminSessionOperator {
+  operatorId?: string;
+  username: string;
+  role: 'owner' | 'operator';
+}
+
+export function signAdminSessionCookie(operator?: AdminSessionOperator): string {
   const payload = Buffer.from(
-    JSON.stringify({role: 'admin', iat: Date.now()}),
+    JSON.stringify({
+      role: 'admin',
+      operatorId: operator?.operatorId,
+      username: operator?.username || 'owner',
+      operatorRole: operator?.role || 'owner',
+      iat: Date.now(),
+    }),
     'utf8'
   ).toString('base64url');
   const sig = crypto
@@ -243,64 +256,87 @@ export function signAdminSessionCookie(): string {
   return `${payload}.${sig}`;
 }
 
-function verifyAdminSessionCookie(rawCookie?: string | null): boolean {
-  if (!rawCookie) return false;
+function verifyAdminSessionCookie(
+  rawCookie?: string | null
+): AdminSessionOperator | null {
+  if (!rawCookie) return null;
   const dotIdx = rawCookie.indexOf('.');
-  if (dotIdx === -1) return false;
+  if (dotIdx === -1) return null;
   const payload = rawCookie.slice(0, dotIdx);
   const providedSig = rawCookie.slice(dotIdx + 1);
-  if (!payload || !providedSig) return false;
+  if (!payload || !providedSig) return null;
   const expectedSig = crypto
     .createHmac('sha256', getSessionSecret())
     .update(`admin:${payload}`)
     .digest('base64url');
   const a = Buffer.from(providedSig, 'utf8');
   const b = Buffer.from(expectedSig, 'utf8');
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try {
     const parsed = JSON.parse(
       Buffer.from(payload, 'base64url').toString('utf8')
     ) as {
       role?: string;
+      operatorId?: string;
+      username?: string;
+      operatorRole?: string;
       iat?: number;
     };
-    if (parsed.role !== 'admin' || typeof parsed.iat !== 'number') return false;
+    if (parsed.role !== 'admin' || typeof parsed.iat !== 'number') return null;
     // 12h admin session expiry
-    return Date.now() - parsed.iat < 12 * 60 * 60 * 1000;
+    if (Date.now() - parsed.iat >= 12 * 60 * 60 * 1000) return null;
+
+    if (parsed.operatorId) {
+      const dbOp = dbFindAdminOperatorById(parsed.operatorId);
+      if (!dbOp) return null;
+      return {
+        operatorId: dbOp.id,
+        username: dbOp.username,
+        role: dbOp.role,
+      };
+    }
+
+    return {
+      username:
+        typeof parsed.username === 'string' && parsed.username.trim()
+          ? parsed.username.trim()
+          : 'owner',
+      role: parsed.operatorRole === 'operator' ? 'operator' : 'owner',
+    };
   } catch {
-    return false;
+    return null;
   }
 }
 
-export function isAdminAuthorized(req: NextRequest): boolean {
+export function getAdminSessionOperator(
+  req: NextRequest
+): AdminSessionOperator | null {
   const providedHeader = req.headers.get('x-admin-key');
   const configuredKey = process.env.ADMIN_API_KEY?.trim();
 
-  if (configuredKey) {
-    if (timingSafeMatch(configuredKey, providedHeader)) return true;
-    const cookieVal = req.cookies.get(ADMIN_SESSION_COOKIE_NAME)?.value;
-    if (verifyAdminSessionCookie(cookieVal)) {
-      return req.method === 'GET' || isSameOriginPost(req);
-    }
-    return false;
-  }
-
-  const claimedHash =
-    globalThis.__810AdminCredHash || dbGetMeta('admin_credential_hash');
-  if (
-    claimedHash &&
-    providedHeader &&
-    verifyAdminPasscodeHash(providedHeader, claimedHash)
-  ) {
-    return true;
+  if (configuredKey && timingSafeMatch(configuredKey, providedHeader)) {
+    return {username: 'api-key', role: 'owner'};
   }
 
   const cookieVal = req.cookies.get(ADMIN_SESSION_COOKIE_NAME)?.value;
-  if (verifyAdminSessionCookie(cookieVal)) {
-    return req.method === 'GET' || isSameOriginPost(req);
+  const cookieOperator = verifyAdminSessionCookie(cookieVal);
+  if (cookieOperator && (req.method === 'GET' || isSameOriginPost(req))) {
+    return cookieOperator;
   }
 
-  return false;
+  if (!configuredKey && providedHeader) {
+    const claimedHash =
+      globalThis.__810AdminCredHash || dbGetMeta('admin_credential_hash');
+    if (claimedHash && verifyAdminPasscodeHash(providedHeader, claimedHash)) {
+      return {username: 'claimed-admin', role: 'owner'};
+    }
+  }
+
+  return null;
+}
+
+export function isAdminAuthorized(req: NextRequest): boolean {
+  return getAdminSessionOperator(req) !== null;
 }
 
 export function isControllerAuthorized(req: NextRequest): boolean {

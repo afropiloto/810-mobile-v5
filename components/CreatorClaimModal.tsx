@@ -282,7 +282,7 @@ export default function CreatorClaimModal({
                         value={recipientHandle}
                         onChange={(e) => setRecipientHandle(e.target.value)}
                         placeholder={market.handle}
-                        className="min-h-[42px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
+                        className="min-h-[42px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-base md:text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
                       />
                     </div>
 
@@ -335,7 +335,7 @@ export default function CreatorClaimModal({
                         value={customCause}
                         onChange={(e) => setCustomCause(e.target.value)}
                         placeholder="e.g. Local Youth Track Club"
-                        className="min-h-[40px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-xs text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FF3D96] focus:outline-none"
+                        className="min-h-[40px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-base md:text-xs text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FF3D96] focus:outline-none"
                       />
                     </div>
 

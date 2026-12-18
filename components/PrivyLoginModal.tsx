@@ -13,10 +13,11 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type {
-  PrivySession,
-  SocialProvider,
-  UserBid,
+import {
+  type PrivySession,
+  type SocialProvider,
+  STARTING_ATTN_BALANCE,
+  type UserBid,
 } from '@/lib/parimutuel';
 import BrandWordmark, {SpectrumRule} from './BrandWordmark';
 import SocialBrandLogo from './SocialBrandLogo';
@@ -405,7 +406,7 @@ export default function PrivyLoginModal({
                       setErrorText(null);
                     }}
                     placeholder="@yourhandle"
-                    className="min-h-[42px] flex-1 rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-sm text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none"
+                    className="min-h-[42px] flex-1 rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-base md:text-sm text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none"
                   />
                   <button
                     type="submit"
@@ -573,7 +574,7 @@ export default function PrivyLoginModal({
                         setErrorText(null);
                       }}
                       placeholder="you@domain.com"
-                      className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
+                      className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-base md:text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
                     />
                   </div>
 
@@ -601,7 +602,7 @@ export default function PrivyLoginModal({
                           setErrorText(null);
                         }}
                         placeholder="Enter your password"
-                        className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#100F12] pl-3.5 pr-11 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
+                        className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#100F12] pl-3.5 pr-11 text-base md:text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
                       />
                       <button
                         type="button"
@@ -635,7 +636,7 @@ export default function PrivyLoginModal({
                           setErrorText(null);
                         }}
                         placeholder="@yourhandle"
-                        className="min-h-[42px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
+                        className="min-h-[42px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-base md:text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
                       />
                     </div>
                   )}
@@ -656,7 +657,7 @@ export default function PrivyLoginModal({
                         ? 'Creating Account...'
                         : 'Signing In...'
                       : emailAuthMode === 'signup'
-                        ? 'Create Account · Get 25,000 ATTN'
+                        ? `Create Account · Get ${STARTING_ATTN_BALANCE.toLocaleString('en-US')} ATTN`
                         : 'Sign In'}
                   </button>
                 </form>
@@ -676,7 +677,7 @@ export default function PrivyLoginModal({
                         value={customHandle}
                         onChange={(e) => setCustomHandle(e.target.value)}
                         placeholder="@yourhandle"
-                        className="min-h-[42px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
+                        className="min-h-[42px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-base md:text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
                       />
                     </div>
                     <div>
@@ -696,7 +697,7 @@ export default function PrivyLoginModal({
                           setErrorText(null);
                         }}
                         placeholder="you@domain.com"
-                        className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
+                        className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#100F12] px-3.5 text-base md:text-sm text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
                       />
                     </div>
                     {errorText && (
