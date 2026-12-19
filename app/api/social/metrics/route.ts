@@ -9,6 +9,8 @@ import {
   toggleServerFollow,
 } from '@/lib/server-store';
 import {
+  checkRateLimit,
+  getClientIp,
   getVerifiedPlayerId,
   isControllerAuthorized,
   isSameOriginPost,
@@ -23,7 +25,27 @@ export async function GET(req: NextRequest) {
   const refresh = req.nextUrl.searchParams.get('refresh') === '1';
 
   if (refresh) {
-    const controller = await syncControllerMarkets({marketId, provider});
+    const isAuthorized = isControllerAuthorized(req);
+    if (!isAuthorized && !marketId) {
+      return NextResponse.json(
+        {ok: false, error: 'Controller authorization required for full-fleet refresh.'},
+        {status: 401}
+      );
+    }
+    if (!isAuthorized) {
+      const ip = getClientIp(req);
+      if (!checkRateLimit(`metrics-refresh:${ip}:${marketId}`, 6, 60_000)) {
+        return NextResponse.json(
+          {ok: false, error: 'Refresh rate limit reached. Try again shortly.'},
+          {status: 429}
+        );
+      }
+    }
+    const controller = await syncControllerMarkets({
+      marketId,
+      provider,
+      realApiOnly: true,
+    });
     if (marketId) {
       const stat = controller.statistics[0];
       if (!stat) {
@@ -81,6 +103,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const playerId = getVerifiedPlayerId(req);
+    const clientIp = getClientIp(req);
     const action =
       body.action === 'sync'
         ? 'sync'
@@ -97,12 +120,69 @@ export async function POST(req: NextRequest) {
                   : 'like';
 
     if (action === 'sync') {
+      if (!isControllerAuthorized(req)) {
+        return NextResponse.json(
+          {ok: false, error: 'Controller authorization required.'},
+          {status: 401}
+        );
+      }
       const marketId =
         typeof body.marketId === 'string' && body.marketId.trim()
           ? body.marketId.trim()
           : undefined;
-      const controller = await syncControllerMarkets({marketId});
+      const controller = await syncControllerMarkets({
+        marketId,
+        realApiOnly: true,
+      });
       return NextResponse.json(controller);
+    }
+
+    if (action === 'ingest') {
+      if (!isControllerAuthorized(req)) {
+        return NextResponse.json(
+          {ok: false, error: 'Controller authorization required.'},
+          {status: 401}
+        );
+      }
+      const marketId = String(body.marketId || '');
+      if (!marketId) {
+        return NextResponse.json(
+          {ok: false, error: 'marketId is required.'},
+          {status: 400}
+        );
+      }
+      const result = ingestControllerTelemetry({
+        marketId,
+        currentMetricValue:
+          typeof body.currentMetricValue === 'number' &&
+          Number.isFinite(body.currentMetricValue)
+            ? body.currentMetricValue
+            : undefined,
+        metricDelta:
+          typeof body.metricDelta === 'number' && Number.isFinite(body.metricDelta)
+            ? body.metricDelta
+            : undefined,
+        likesCount:
+          typeof body.likesCount === 'number' && Number.isFinite(body.likesCount)
+            ? body.likesCount
+            : undefined,
+        likesDelta:
+          typeof body.likesDelta === 'number' && Number.isFinite(body.likesDelta)
+            ? body.likesDelta
+            : undefined,
+        sourceMode: 'webhook',
+      });
+      if (!result.ok) {
+        return NextResponse.json(result, {status: 404});
+      }
+      return NextResponse.json(result);
+    }
+
+    if (!checkRateLimit(`social:${action}:${playerId || clientIp}`, 60, 60_000)) {
+      return NextResponse.json(
+        {ok: false, error: 'Too many interactions. Slow down a moment.'},
+        {status: 429}
+      );
     }
 
     if (action === 'follow') {
@@ -131,11 +211,6 @@ export async function POST(req: NextRequest) {
     }
 
     const marketId = String(body.marketId || '');
-    const likesDelta =
-      typeof body.likesDelta === 'number' ? body.likesDelta : undefined;
-    const metricDelta =
-      typeof body.metricDelta === 'number' ? body.metricDelta : undefined;
-
     if (!marketId) {
       return NextResponse.json(
         {ok: false, error: 'marketId is required.'},
@@ -150,37 +225,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (action === 'ingest') {
-      if (!isControllerAuthorized(req)) {
-        return NextResponse.json(
-          {ok: false, error: 'Controller authorization required.'},
-          {status: 401}
-        );
-      }
-      const result = ingestControllerTelemetry({
-        marketId,
-        currentMetricValue:
-          typeof body.currentMetricValue === 'number'
-            ? body.currentMetricValue
-            : undefined,
-        metricDelta,
-        likesCount:
-          typeof body.likesCount === 'number' ? body.likesCount : undefined,
-        likesDelta,
-        sourceMode: 'webhook',
-      });
-      if (!result.ok) {
-        return NextResponse.json(result, {status: 404});
-      }
-      return NextResponse.json(result);
-    }
+    const liked =
+      typeof body.liked === 'boolean'
+        ? body.liked
+        : typeof body.likesDelta === 'number'
+          ? body.likesDelta > 0
+          : undefined;
 
     const result = syncServerSocialMetric({
       playerId,
       marketId,
       action,
-      likesDelta,
-      metricDelta,
+      liked,
     });
 
     if (!result.ok) {

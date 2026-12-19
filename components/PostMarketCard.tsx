@@ -279,6 +279,32 @@ export default function PostMarketCard({
     onToggleVideoMute();
   };
 
+  const handleToggleFullscreen = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!isCinemaFill) {
+      const vid = videoRef.current as
+        | (HTMLVideoElement & {webkitEnterFullscreen?: () => void})
+        | null;
+      if (vid) {
+        if (typeof vid.requestFullscreen === 'function') {
+          vid.requestFullscreen().catch(() => setIsCinemaFill(true));
+          return;
+        }
+        if (typeof vid.webkitEnterFullscreen === 'function') {
+          try {
+            vid.webkitEnterFullscreen();
+            return;
+          } catch {
+            // Fall through to in-app uncropped theater overlay
+          }
+        }
+      }
+      setIsCinemaFill(true);
+    } else {
+      setIsCinemaFill(false);
+    }
+  };
+
   const metricPct = Math.min(
     100,
     Math.max(0, (market.currentMetricValue / market.targetMetricValue) * 100)
@@ -605,456 +631,311 @@ export default function PostMarketCard({
         className={`relative flex h-full w-full flex-col overflow-hidden rounded-none md:rounded-3xl md:border md:border-[#F7DBB0]/15 [@media(max-height:540px)]:rounded-none [@media(max-height:540px)]:border-0 bg-[#09080B] select-none transition-opacity duration-200 ${
           !isCinemaFill
             ? '[@media(max-height:540px)]:grid [@media(max-height:540px)]:grid-cols-[minmax(0,1fr)_272px] sm:[@media(max-height:540px)]:grid-cols-[minmax(0,1fr)_310px]'
-            : 'justify-between'
+            : ''
         } ${isActive ? 'opacity-100' : 'opacity-80'}`}
       >
-        {/* Full-Height Vertical Fill Mode (only when user explicitly taps Full on mobile portrait) */}
-        {isCinemaFill ? (
-          <>
-            <div className="absolute inset-0 z-[1] overflow-hidden bg-black">
-              {market.externalMediaUrl && !imgFailed ? (
-                // eslint-disable-next-line @next/next/no-img-element -- dynamic runtime-imported media URL
-                <img
-                  src={market.externalMediaUrl}
-                  alt={market.question}
+        {/* Ambient blurred cinema backdrop on mobile portrait only (eliminates dead black void; desktop stays crisp solid) */}
+        {!isCinemaFill && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-0 overflow-hidden md:hidden [@media(max-height:540px)]:hidden"
+          >
+            <div
+              className={`absolute inset-0 bg-gradient-to-br ${market.fallbackGradient}`}
+            />
+            {market.externalMediaUrl && !imgFailed ? (
+              // eslint-disable-next-line @next/next/no-img-element -- ambient poster blur fill
+              <img
+                src={market.externalMediaUrl}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="h-full w-full scale-125 object-cover blur-3xl opacity-60 brightness-[0.45] saturate-125"
+              />
+            ) : (
+              mediaSrc &&
+              !imgFailed && (
+                <Image
+                  src={mediaSrc}
+                  alt=""
+                  fill
+                  sizes="100vw"
                   referrerPolicy="no-referrer"
-                  draggable={false}
-                  onLoad={(e) => handleImgLoadLayout(e.currentTarget)}
-                  onError={() => setImgFailed(true)}
-                  className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none"
+                  className="scale-125 object-cover blur-3xl opacity-60 brightness-[0.45] saturate-125"
                 />
-              ) : (
-                mediaSrc &&
-                !imgFailed && (
-                  <Image
-                    src={mediaSrc}
+              )
+            )}
+            <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/25 to-black/95" />
+          </div>
+        )}
+
+        {/* Unified Video Stage — toggling Full never unmounts video or crops 16:9 media behind question text */}
+        <div
+          className={
+            isCinemaFill
+              ? 'absolute inset-0 z-40 flex flex-col bg-black'
+              : 'relative z-10 flex min-w-0 flex-1 min-h-0 flex-col bg-transparent md:bg-[#09080B] [@media(max-height:540px)]:h-full [@media(max-height:540px)]:min-h-0 [@media(max-height:540px)]:bg-black'
+          }
+        >
+          {/* Top Metric Bar (hidden in theater fullscreen and rotated mobile where it lives in side panel) */}
+          {!isCinemaFill ? (
+            <div className="relative z-20 shrink-0 px-3 sm:px-4 pt-[calc(env(safe-area-inset-top)+3.35rem)] md:pt-2.5 pb-2 [@media(max-height:540px)]:hidden">
+              {renderMetricHeader()}
+              {renderTelemetryBlock('mt-1.5')}
+            </div>
+          ) : (
+            <div className="relative z-20 flex shrink-0 items-center justify-between gap-2 px-3 sm:px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-2 bg-gradient-to-b from-black/90 to-transparent">
+              <span className="text-xs font-semibold text-[#FAF4EA] truncate">
+                {market.handle}
+              </span>
+              <button
+                type="button"
+                onClick={handleToggleFullscreen}
+                aria-label="Exit fullscreen"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/20 bg-black/80 backdrop-blur-md px-3 py-1 text-xs font-semibold text-zinc-100 hover:bg-black cursor-pointer shrink-0"
+              >
+                <Minimize2
+                  className="h-3.5 w-3.5 text-[#FEC70A]"
+                  aria-hidden="true"
+                />
+                <span>Exit</span>
+              </button>
+            </div>
+          )}
+
+          {/* Centered 16:9 Video Frame across mobile portrait, theater fullscreen, rotated mobile & desktop */}
+          <div className="relative flex-1 min-h-0 w-full bg-transparent md:bg-black [@media(max-height:540px)]:bg-black overflow-hidden">
+            <div
+              style={{containerType: 'size'}}
+              className={`absolute inset-0 flex items-center justify-center ${
+                isCinemaFill
+                  ? 'p-0'
+                  : 'px-2.5 py-2 md:px-2 md:py-1 [@media(max-height:540px)]:p-0'
+              }`}
+            >
+              <div
+                style={
+                  isCinemaFill
+                    ? undefined
+                    : {
+                        width: 'min(100cqw, calc(100cqh * 16 / 9))',
+                        height: 'min(100cqh, calc(100cqw * 9 / 16))',
+                      }
+                }
+                className={
+                  isCinemaFill
+                    ? 'relative flex h-full w-full items-center justify-center overflow-hidden bg-black'
+                    : 'relative flex items-center justify-center overflow-hidden rounded-2xl border border-[#F7DBB0]/20 [@media(max-height:540px)]:rounded-none [@media(max-height:540px)]:border-0 bg-black shadow-[0_20px_54px_rgba(0,0,0,0.85)]'
+                }
+              >
+                <div
+                  className={`absolute inset-0 bg-gradient-to-br ${market.fallbackGradient} flex items-center justify-center`}
+                >
+                  <TrendingUp
+                    className="h-10 w-10 text-zinc-700"
+                    aria-hidden="true"
+                  />
+                </div>
+
+                {market.externalMediaUrl && !imgFailed ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- dynamic runtime-imported media URL
+                  <img
+                    src={market.externalMediaUrl}
                     alt={market.question}
-                    fill
-                    sizes="100vw"
-                    priority={isActive || shouldPrioritize}
                     referrerPolicy="no-referrer"
                     draggable={false}
                     onLoad={(e) => handleImgLoadLayout(e.currentTarget)}
                     onError={() => setImgFailed(true)}
-                    className="object-cover object-center pointer-events-none"
+                    className={`relative z-[1] h-full w-full ${
+                      isCinemaFill ? 'object-contain' : 'object-cover'
+                    } pointer-events-none`}
                   />
-                )
-              )}
-
-              {market.videoUrl ? (
-                <video
-                  ref={videoRef}
-                  src={market.videoUrl}
-                  poster={market.externalMediaUrl || mediaSrc?.src}
-                  autoPlay={isActive}
-                  loop
-                  muted={effectiveMuted}
-                  playsInline
-                  preload={isActive || shouldPrioritize ? 'auto' : 'metadata'}
-                  onLoadedMetadata={(e) =>
-                    handleVideoMetadataLayout(e.currentTarget)
-                  }
-                  onPlay={() => {
-                    setIsPaused(false);
-                    setAutoplayBlocked(false);
-                  }}
-                  onPause={() => {
-                    if (isActive) setIsPaused(true);
-                  }}
-                  className="absolute inset-0 z-[2] h-full w-full object-cover object-center pointer-events-none"
-                />
-              ) : (
-                youtubeEmbedId &&
-                isActive && (
-                  <div className="absolute inset-0 z-[2] flex items-center justify-center overflow-hidden">
-                    <iframe
-                      ref={ytIframeRef}
-                      src={`https://www.youtube.com/embed/${youtubeEmbedId}?autoplay=1&mute=1&playsinline=1&loop=1&playlist=${youtubeEmbedId}&controls=0&rel=0&modestbranding=1&iv_load_policy=3&enablejsapi=1`}
-                      title={market.question}
-                      allow="autoplay; encrypted-media; picture-in-picture"
-                      referrerPolicy="strict-origin-when-cross-origin"
-                      onLoad={() => {
-                        sendYouTubeCommand(effectiveMuted ? 'mute' : 'unMute');
-                        sendYouTubeCommand('playVideo');
-                      }}
-                      className="h-full aspect-video min-w-full border-0 pointer-events-none"
+                ) : (
+                  mediaSrc &&
+                  !imgFailed && (
+                    <Image
+                      src={mediaSrc}
+                      alt={market.question}
+                      fill
+                      sizes="(max-width: 1024px) 100vw, 1080px"
+                      priority={isActive || shouldPrioritize}
+                      referrerPolicy="no-referrer"
+                      draggable={false}
+                      onLoad={(e) => handleImgLoadLayout(e.currentTarget)}
+                      onError={() => setImgFailed(true)}
+                      className={`z-[1] ${
+                        isCinemaFill ? 'object-contain' : 'object-cover'
+                      } pointer-events-none`}
                     />
-                  </div>
-                )
-              )}
-
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 z-[3] h-28 bg-gradient-to-b from-black/80 via-black/30 to-transparent"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 z-[3] h-[50%] bg-gradient-to-t from-black/95 via-black/65 to-transparent"
-              />
-
-              {hasPlayableMedia && (
-                <button
-                  type="button"
-                  data-video-canvas="true"
-                  onClick={handleToggleVideoPlay}
-                  aria-label={
-                    isPaused || autoplayBlocked ? 'Play video' : 'Pause video'
-                  }
-                  className="absolute inset-0 z-[5] flex items-center justify-center bg-transparent cursor-pointer focus-visible:outline-none"
-                >
-                  {(isPaused || autoplayBlocked) && (
-                    <span className="flex h-16 w-16 items-center justify-center rounded-full border border-[#F7DBB0]/30 bg-black/80 backdrop-blur-md text-[#FEC70A] shadow-2xl transition-transform active:scale-95">
-                      <Play
-                        className="h-7 w-7 fill-[#FEC70A] ml-0.5"
-                        aria-hidden="true"
-                      />
-                    </span>
-                  )}
-                </button>
-              )}
-            </div>
-
-            <div className="relative z-20 shrink-0 px-3 sm:px-4 pt-[calc(env(safe-area-inset-top)+3.25rem)] md:pt-3 pb-2">
-              {renderMetricHeader()}
-              {renderTelemetryBlock('mt-1.5')}
-            </div>
-
-            <div className="relative z-10 flex-1 min-h-0 pointer-events-none">
-              <div className="pointer-events-auto absolute right-2.5 bottom-3 z-[6] flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsCinemaFill(false);
-                  }}
-                  aria-label="Fit 16:9 widescreen"
-                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-white/15 bg-black/80 backdrop-blur-md px-2.5 py-1 text-[11px] font-semibold text-zinc-100 hover:bg-black/95 cursor-pointer"
-                >
-                  <Minimize2
-                    className="h-3.5 w-3.5 text-[#FEC70A]"
-                    aria-hidden="true"
-                  />
-                  <span>16:9 Fit</span>
-                </button>
-
-                {hasPlayableMedia && (
-                  <button
-                    type="button"
-                    data-video-mute-btn="true"
-                    onClick={handleToggleMute}
-                    aria-label={effectiveMuted ? 'Turn sound on' : 'Mute stream'}
-                    aria-pressed={!effectiveMuted}
-                    className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-white/15 bg-black/80 backdrop-blur-md px-2.5 py-1 text-[11px] font-semibold text-zinc-100 hover:bg-black/95 cursor-pointer"
-                  >
-                    {effectiveMuted ? (
-                      <VolumeX
-                        className={`h-3.5 w-3.5 ${
-                          audioNeedsGesture ? 'text-amber-300' : 'text-zinc-300'
-                        }`}
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Volume2
-                        className="h-3.5 w-3.5 text-[#FEC70A]"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span>
-                      {audioNeedsGesture
-                        ? 'Tap Sound'
-                        : effectiveMuted
-                          ? 'Muted'
-                          : 'Sound'}
-                    </span>
-                  </button>
+                  )
                 )}
-              </div>
-            </div>
 
-            <div className="relative z-20 shrink-0 flex flex-col gap-1.5 md:gap-2 px-3.5 sm:px-4 pt-2 pb-[calc(max(0.25rem,env(safe-area-inset-bottom))+3.5rem)] md:pb-3 bg-gradient-to-t from-black/95 via-black/75 to-transparent">
-              <CommentDrawer
-                market={market}
-                isOpen={isCommentsOpen}
-                onClose={() => onOpenComments(market.id)}
-                userHandle={userHandle}
-                isSignedIn={isSignedIn}
-                onRequireSignIn={onRequireSignIn}
-                onAddComment={onAddComment}
-              />
-
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 flex-1">{renderCreatorHandleRow()}</div>
-
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => onToggleLike(market.id)}
-                    aria-label={isLiked ? 'Unlike post' : 'Like post'}
-                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-[11px] font-mono tabular-nums text-zinc-200 hover:bg-white/10 cursor-pointer"
-                  >
-                    <Heart
-                      className={`h-3.5 w-3.5 ${
-                        isLiked ? 'fill-[#ED0A2C] text-[#ED0A2C]' : 'text-zinc-200'
-                      }`}
-                      aria-hidden="true"
+                {market.videoUrl ? (
+                  <>
+                    <video
+                      ref={videoRef}
+                      src={market.videoUrl}
+                      poster={market.externalMediaUrl || mediaSrc?.src}
+                      autoPlay={isActive}
+                      loop
+                      muted={effectiveMuted}
+                      playsInline
+                      preload={
+                        isActive || shouldPrioritize ? 'auto' : 'metadata'
+                      }
+                      onLoadedMetadata={(e) =>
+                        handleVideoMetadataLayout(e.currentTarget)
+                      }
+                      onPlay={() => {
+                        setIsPaused(false);
+                        setAutoplayBlocked(false);
+                      }}
+                      onPause={() => {
+                        if (isActive) setIsPaused(true);
+                      }}
+                      className={`relative z-[2] h-full w-full ${
+                        isCinemaFill ? 'object-contain' : 'object-cover'
+                      } pointer-events-none`}
                     />
-                    <span>{formatCompactCount(market.likesCount)}</span>
-                  </button>
 
-                  <button
-                    type="button"
-                    onClick={() => onOpenComments(market.id)}
-                    aria-label={
-                      isCommentsOpen ? 'Close live chat' : 'Open live chat'
-                    }
-                    aria-pressed={isCommentsOpen}
-                    className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-mono tabular-nums cursor-pointer ${
-                      isCommentsOpen
-                        ? 'border border-[#FEC70A]/75 bg-black/90 text-[#FEC70A]'
-                        : 'bg-white/5 text-zinc-200 hover:bg-white/10'
-                    }`}
-                  >
-                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{market.comments.length}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onOpenCreatorClaim(market.id)}
-                    aria-label="Creator pool claim link"
-                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-[11px] font-medium text-[#FEC70A] hover:bg-white/10 cursor-pointer"
-                  >
-                    <Gift className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span className="hidden sm:inline">Claim</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleShare}
-                    aria-label="Share market to socials"
-                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-[11px] font-mono tabular-nums text-zinc-200 hover:bg-white/10 cursor-pointer"
-                  >
-                    <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span className="hidden sm:inline">{shareCountFormatted}</span>
-                  </button>
-                </div>
-              </div>
-
-              <h2 className="font-display text-base sm:text-lg font-bold leading-snug text-[#FAF4EA] [text-wrap:balance]">
-                {market.question}
-              </h2>
-
-              {renderSentimentAndCtas(hideCardTelemetryOnStage)}
-            </div>
-          </>
-        ) : (
-          <>
-            {/* Video Stage Column/Row (Unobstructed 16:9 cinema — never has question text embedded over video) */}
-            <div className="relative flex min-w-0 flex-col bg-[#09080B] md:flex-1 md:min-h-0 [@media(max-height:540px)]:h-full [@media(max-height:540px)]:min-h-0">
-              {/* Top Metric Bar for Mobile Portrait & Desktop (hidden on rotated mobile where it lives in side panel) */}
-              <div className="relative z-20 shrink-0 px-3 sm:px-4 pt-[calc(env(safe-area-inset-top)+3.25rem)] md:pt-2.5 pb-2 [@media(max-height:540px)]:hidden">
-                {renderMetricHeader()}
-                {renderTelemetryBlock('mt-1.5')}
-              </div>
-
-              {/* Clean 16:9 Video Frame: native aspect-video on mobile portrait, container-fitted 16:9 on desktop & rotated phones */}
-              <div className="relative w-full aspect-video shrink-0 md:aspect-auto md:flex-1 md:min-h-0 [@media(max-height:540px)]:aspect-auto [@media(max-height:540px)]:flex-1 [@media(max-height:540px)]:min-h-0 bg-black overflow-hidden">
-                <div
-                  style={{containerType: 'size'}}
-                  className="absolute inset-0 flex items-center justify-center md:px-2 md:py-1 [@media(max-height:540px)]:px-0 [@media(max-height:540px)]:py-0"
-                >
-                  <div
-                    style={{
-                      width: 'min(100cqw, calc(100cqh * 16 / 9))',
-                      height: 'min(100cqh, calc(100cqw * 9 / 16))',
-                    }}
-                    className="relative flex items-center justify-center overflow-hidden border-y border-white/15 md:rounded-2xl md:border md:border-[#F7DBB0]/20 [@media(max-height:540px)]:rounded-none [@media(max-height:540px)]:border-0 bg-black shadow-[0_12px_36px_rgba(0,0,0,0.75)]"
-                  >
-                    <div
-                      className={`absolute inset-0 bg-gradient-to-br ${market.fallbackGradient} flex items-center justify-center`}
+                    <button
+                      type="button"
+                      data-video-canvas="true"
+                      onClick={handleToggleVideoPlay}
+                      aria-label={
+                        isPaused || autoplayBlocked
+                          ? 'Play stream'
+                          : 'Pause stream'
+                      }
+                      className="absolute inset-0 z-[5] flex items-center justify-center bg-transparent cursor-pointer focus-visible:outline-none"
                     >
-                      <TrendingUp
-                        className="h-10 w-10 text-zinc-700"
-                        aria-hidden="true"
-                      />
-                    </div>
-
-                    {market.externalMediaUrl && !imgFailed ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- dynamic runtime-imported media URL
-                      <img
-                        src={market.externalMediaUrl}
-                        alt={market.question}
-                        referrerPolicy="no-referrer"
-                        draggable={false}
-                        onLoad={(e) => handleImgLoadLayout(e.currentTarget)}
-                        onError={() => setImgFailed(true)}
-                        className="relative z-[1] h-full w-full object-cover pointer-events-none"
-                      />
-                    ) : (
-                      mediaSrc &&
-                      !imgFailed && (
-                        <Image
-                          src={mediaSrc}
-                          alt={market.question}
-                          fill
-                          sizes="(max-width: 1024px) 100vw, 1080px"
-                          priority={isActive || shouldPrioritize}
-                          referrerPolicy="no-referrer"
-                          draggable={false}
-                          onLoad={(e) => handleImgLoadLayout(e.currentTarget)}
-                          onError={() => setImgFailed(true)}
-                          className="z-[1] object-cover pointer-events-none"
-                        />
-                      )
-                    )}
-
-                    {market.videoUrl ? (
-                      <>
-                        <video
-                          ref={videoRef}
-                          src={market.videoUrl}
-                          poster={market.externalMediaUrl || mediaSrc?.src}
-                          autoPlay={isActive}
-                          loop
-                          muted={effectiveMuted}
-                          playsInline
-                          preload={
-                            isActive || shouldPrioritize ? 'auto' : 'metadata'
-                          }
-                          onLoadedMetadata={(e) =>
-                            handleVideoMetadataLayout(e.currentTarget)
-                          }
-                          onPlay={() => {
-                            setIsPaused(false);
-                            setAutoplayBlocked(false);
-                          }}
-                          onPause={() => {
-                            if (isActive) setIsPaused(true);
-                          }}
-                          className="relative z-[2] h-full w-full object-cover pointer-events-none"
-                        />
-
-                        <button
-                          type="button"
-                          data-video-canvas="true"
-                          onClick={handleToggleVideoPlay}
-                          aria-label={
-                            isPaused || autoplayBlocked
-                              ? 'Play stream'
-                              : 'Pause stream'
-                          }
-                          className="absolute inset-0 z-[5] flex items-center justify-center bg-transparent cursor-pointer focus-visible:outline-none"
-                        >
-                          {(isPaused || autoplayBlocked) && (
-                            <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#F7DBB0]/30 bg-black/80 backdrop-blur-md text-[#FEC70A] shadow-2xl transition-transform active:scale-95">
-                              <Play
-                                className="h-6 w-6 fill-[#FEC70A] ml-0.5"
-                                aria-hidden="true"
-                              />
-                            </span>
-                          )}
-                        </button>
-                      </>
-                    ) : (
-                      youtubeEmbedId &&
-                      isActive && (
-                        <>
-                          <iframe
-                            ref={ytIframeRef}
-                            src={`https://www.youtube.com/embed/${youtubeEmbedId}?autoplay=1&mute=1&playsinline=1&loop=1&playlist=${youtubeEmbedId}&controls=0&rel=0&modestbranding=1&iv_load_policy=3&enablejsapi=1`}
-                            title={market.question}
-                            allow="autoplay; encrypted-media; picture-in-picture"
-                            referrerPolicy="strict-origin-when-cross-origin"
-                            onLoad={() => {
-                              sendYouTubeCommand(
-                                effectiveMuted ? 'mute' : 'unMute'
-                              );
-                              sendYouTubeCommand('playVideo');
-                            }}
-                            className="relative z-[2] h-full w-full border-0 pointer-events-none"
+                      {(isPaused || autoplayBlocked) && (
+                        <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#F7DBB0]/30 bg-black/80 backdrop-blur-md text-[#FEC70A] shadow-2xl transition-transform active:scale-95">
+                          <Play
+                            className="h-6 w-6 fill-[#FEC70A] ml-0.5"
+                            aria-hidden="true"
                           />
+                        </span>
+                      )}
+                    </button>
+                  </>
+                ) : (
+                  youtubeEmbedId &&
+                  isActive && (
+                    <>
+                      <iframe
+                        ref={ytIframeRef}
+                        src={`https://www.youtube.com/embed/${youtubeEmbedId}?autoplay=1&mute=1&playsinline=1&loop=1&playlist=${youtubeEmbedId}&controls=0&rel=0&modestbranding=1&iv_load_policy=3&enablejsapi=1`}
+                        title={market.question}
+                        allow="autoplay; encrypted-media; picture-in-picture"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        onLoad={() => {
+                          sendYouTubeCommand(
+                            effectiveMuted ? 'mute' : 'unMute'
+                          );
+                          sendYouTubeCommand('playVideo');
+                        }}
+                        className={`relative z-[2] border-0 pointer-events-none ${
+                          isCinemaFill
+                            ? 'w-full aspect-video max-h-full'
+                            : 'h-full w-full'
+                        }`}
+                      />
 
-                          <button
-                            type="button"
-                            data-video-canvas="true"
-                            onClick={handleToggleVideoPlay}
-                            aria-label={isPaused ? 'Play video' : 'Pause video'}
-                            className="absolute inset-0 z-[5] flex items-center justify-center bg-transparent cursor-pointer focus-visible:outline-none"
-                          >
-                            {isPaused && (
-                              <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#F7DBB0]/30 bg-black/80 backdrop-blur-md text-[#FEC70A] shadow-2xl transition-transform active:scale-95">
-                                <Play
-                                  className="h-6 w-6 fill-[#FEC70A] ml-0.5"
-                                  aria-hidden="true"
-                                />
-                              </span>
-                            )}
-                          </button>
-                        </>
-                      )
-                    )}
-
-                    {/* Bottom-Right Video Controls: Sound + optional Full crop on mobile portrait */}
-                    <div className="absolute right-2.5 bottom-2.5 z-[6] flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setIsCinemaFill(true);
-                        }}
-                        aria-label="Fill vertical screen"
-                        className="md:hidden [@media(max-height:540px)]:hidden inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-white/15 bg-black/75 backdrop-blur-md px-2 py-1 text-[11px] font-semibold text-zinc-100 hover:bg-black/90 cursor-pointer"
+                        data-video-canvas="true"
+                        onClick={handleToggleVideoPlay}
+                        aria-label={isPaused ? 'Play video' : 'Pause video'}
+                        className="absolute inset-0 z-[5] flex items-center justify-center bg-transparent cursor-pointer focus-visible:outline-none"
                       >
-                        <Maximize2
-                          className="h-3 w-3 text-[#FEC70A]"
+                        {isPaused && (
+                          <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#F7DBB0]/30 bg-black/80 backdrop-blur-md text-[#FEC70A] shadow-2xl transition-transform active:scale-95">
+                            <Play
+                              className="h-6 w-6 fill-[#FEC70A] ml-0.5"
+                              aria-hidden="true"
+                            />
+                          </span>
+                        )}
+                      </button>
+                    </>
+                  )
+                )}
+
+                {/* Bottom-Right Video Controls: Fullscreen + Sound */}
+                <div
+                  className={`absolute right-2.5 z-[6] flex items-center gap-1.5 ${
+                    isCinemaFill
+                      ? 'bottom-[calc(max(1rem,env(safe-area-inset-bottom))+1rem)]'
+                      : 'bottom-2.5'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={handleToggleFullscreen}
+                    aria-label={
+                      isCinemaFill ? 'Exit fullscreen' : 'Open fullscreen'
+                    }
+                    className="md:hidden [@media(max-height:540px)]:hidden inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-white/15 bg-black/75 backdrop-blur-md px-2 py-1 text-[11px] font-semibold text-zinc-100 hover:bg-black/90 cursor-pointer"
+                  >
+                    {isCinemaFill ? (
+                      <Minimize2
+                        className="h-3 w-3 text-[#FEC70A]"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Maximize2
+                        className="h-3 w-3 text-[#FEC70A]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{isCinemaFill ? '16:9 Fit' : 'Full'}</span>
+                  </button>
+
+                  {hasPlayableMedia && (
+                    <button
+                      type="button"
+                      data-video-mute-btn="true"
+                      onClick={handleToggleMute}
+                      aria-label={
+                        effectiveMuted ? 'Turn sound on' : 'Mute stream'
+                      }
+                      aria-pressed={!effectiveMuted}
+                      className="inline-flex min-h-[30px] items-center gap-1.5 rounded-lg border border-white/15 bg-black/75 backdrop-blur-md px-2.5 py-1 text-[11px] font-semibold text-zinc-100 hover:bg-black/90 cursor-pointer"
+                    >
+                      {effectiveMuted ? (
+                        <VolumeX
+                          className={`h-3.5 w-3.5 ${
+                            audioNeedsGesture
+                              ? 'text-amber-300'
+                              : 'text-zinc-300'
+                          }`}
                           aria-hidden="true"
                         />
-                        <span>Full</span>
-                      </button>
-
-                      {hasPlayableMedia && (
-                        <button
-                          type="button"
-                          data-video-mute-btn="true"
-                          onClick={handleToggleMute}
-                          aria-label={
-                            effectiveMuted ? 'Turn sound on' : 'Mute stream'
-                          }
-                          aria-pressed={!effectiveMuted}
-                          className="inline-flex min-h-[30px] items-center gap-1.5 rounded-lg border border-white/15 bg-black/75 backdrop-blur-md px-2.5 py-1 text-[11px] font-semibold text-zinc-100 hover:bg-black/90 cursor-pointer"
-                        >
-                          {effectiveMuted ? (
-                            <VolumeX
-                              className={`h-3.5 w-3.5 ${
-                                audioNeedsGesture
-                                  ? 'text-amber-300'
-                                  : 'text-zinc-300'
-                              }`}
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Volume2
-                              className="h-3.5 w-3.5 text-[#FEC70A]"
-                              aria-hidden="true"
-                            />
-                          )}
-                          <span>
-                            {audioNeedsGesture
-                              ? 'Tap Sound'
-                              : effectiveMuted
-                                ? 'Muted'
-                                : 'Sound'}
-                          </span>
-                        </button>
+                      ) : (
+                        <Volume2
+                          className="h-3.5 w-3.5 text-[#FEC70A]"
+                          aria-hidden="true"
+                        />
                       )}
-                    </div>
-                  </div>
+                      <span>
+                        {audioNeedsGesture
+                          ? 'Tap Sound'
+                          : effectiveMuted
+                            ? 'Muted'
+                            : 'Sound'}
+                      </span>
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
+          </div>
+        </div>
 
-            {/* Dedicated Market Question, Metadata & Binary Controls Panel (below video on portrait/desktop, beside video on rotated mobile) */}
-            <div className="relative z-20 flex-1 min-h-0 md:flex-none md:shrink-0 [@media(max-height:540px)]:h-full [@media(max-height:540px)]:min-h-0 flex flex-col justify-between gap-2 md:gap-2 border-t border-white/10 [@media(max-height:540px)]:border-t-0 [@media(max-height:540px)]:border-l bg-[#0B0A0D] px-3.5 sm:px-4 pt-2.5 md:pt-2.5 pb-[calc(max(0.25rem,env(safe-area-inset-bottom))+3.5rem)] md:pb-3 [@media(max-height:540px)]:p-2.5 [@media(max-height:540px)]:pb-2.5 overflow-y-auto no-scrollbar">
+        {/* Bottom Creator, Question & Binary Controls — anchored at the exact same bottom thumb zone as portrait reels */}
+        {!isCinemaFill && (
+          <>
+            <div className="relative z-20 shrink-0 [@media(max-height:540px)]:h-full [@media(max-height:540px)]:min-h-0 flex flex-col justify-end [@media(max-height:540px)]:justify-between gap-2 md:gap-2 bg-gradient-to-t from-black/95 via-black/80 to-transparent md:bg-none md:border-t md:border-white/10 md:bg-[#0B0A0D] [@media(max-height:540px)]:border-t-0 [@media(max-height:540px)]:border-l [@media(max-height:540px)]:border-white/10 [@media(max-height:540px)]:bg-[#0B0A0D] [@media(max-height:540px)]:bg-none px-3.5 sm:px-4 pt-3 md:pt-2.5 pb-[calc(max(0.25rem,env(safe-area-inset-bottom))+3.5rem)] md:pb-3 [@media(max-height:540px)]:p-2.5 [@media(max-height:540px)]:pb-2.5 overflow-y-auto no-scrollbar">
               {/* Rotated Mobile Top Progress Header inside right panel */}
               <div className="hidden [@media(max-height:540px)]:block shrink-0">
                 {renderMetricHeader()}
@@ -1071,7 +952,7 @@ export default function PostMarketCard({
                 onAddComment={onAddComment}
               />
 
-              <div className="flex flex-col gap-2 min-h-0">
+              <div className="flex flex-col gap-1.5 md:gap-2 min-h-0">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">{renderCreatorHandleRow()}</div>
 
@@ -1080,7 +961,7 @@ export default function PostMarketCard({
                       type="button"
                       onClick={() => onToggleLike(market.id)}
                       aria-label={isLiked ? 'Unlike post' : 'Like post'}
-                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-[11px] font-mono tabular-nums text-zinc-200 hover:bg-white/10 cursor-pointer"
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-white/10 md:bg-white/5 px-2 py-1 text-[11px] font-mono tabular-nums text-zinc-200 hover:bg-white/15 cursor-pointer"
                     >
                       <Heart
                         className={`h-3.5 w-3.5 ${
@@ -1103,7 +984,7 @@ export default function PostMarketCard({
                       className={`inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-mono tabular-nums cursor-pointer ${
                         isCommentsOpen
                           ? 'border border-[#FEC70A]/75 bg-black/90 text-[#FEC70A]'
-                          : 'bg-white/5 text-zinc-200 hover:bg-white/10'
+                          : 'bg-white/10 md:bg-white/5 text-zinc-200 hover:bg-white/15'
                       }`}
                     >
                       <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1114,7 +995,7 @@ export default function PostMarketCard({
                       type="button"
                       onClick={() => onOpenCreatorClaim(market.id)}
                       aria-label="Creator pool claim link"
-                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-[11px] font-medium text-[#FEC70A] hover:bg-white/10 cursor-pointer"
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-white/10 md:bg-white/5 px-2 py-1 text-[11px] font-medium text-[#FEC70A] hover:bg-white/15 cursor-pointer"
                     >
                       <Gift className="h-3.5 w-3.5" aria-hidden="true" />
                       <span className="hidden sm:inline [@media(max-height:540px)]:hidden">
@@ -1126,7 +1007,7 @@ export default function PostMarketCard({
                       type="button"
                       onClick={handleShare}
                       aria-label="Share market to socials"
-                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-[11px] font-mono tabular-nums text-zinc-200 hover:bg-white/10 cursor-pointer"
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-white/10 md:bg-white/5 px-2 py-1 text-[11px] font-mono tabular-nums text-zinc-200 hover:bg-white/15 cursor-pointer"
                     >
                       <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span className="hidden sm:inline [@media(max-height:540px)]:hidden">
@@ -1149,14 +1030,9 @@ export default function PostMarketCard({
                   </div>
                 )}
 
-                <h2 className="font-display text-base sm:text-lg [@media(max-height:540px)]:text-xs [@media(max-height:540px)]:sm:text-sm font-bold leading-snug text-[#FAF4EA] [text-wrap:balance]">
+                <h2 className="font-display text-lg sm:text-xl md:text-lg [@media(max-height:540px)]:text-xs [@media(max-height:540px)]:sm:text-sm font-bold leading-snug text-[#FAF4EA] [text-wrap:balance]">
                   {market.question}
                 </h2>
-
-                {/* Concise Settlement Context on Mobile Portrait so the panel below the 16:9 video feels balanced & informative */}
-                <p className="md:hidden [@media(max-height:540px)]:hidden text-xs leading-relaxed text-zinc-400 line-clamp-2">
-                  {market.resolutionCriteria}
-                </p>
               </div>
 
               <div className="shrink-0 space-y-1.5">
@@ -1316,7 +1192,7 @@ export default function PostMarketCard({
       </div>
 
       {/* Right-Side Social, Live Comments & Creator Claim Rail */}
-      <div className="absolute right-2.5 bottom-36 md:bottom-32 [@media(max-height:540px)]:bottom-3 z-20 flex flex-col items-center gap-1.5 md:gap-2">
+      <div className="absolute right-2.5 bottom-[calc(max(0.25rem,env(safe-area-inset-bottom))+9.25rem)] md:bottom-32 [@media(max-height:540px)]:bottom-3 z-20 flex flex-col items-center gap-1.5 md:gap-2">
         {hasPlayableMedia && (
           <button
             type="button"

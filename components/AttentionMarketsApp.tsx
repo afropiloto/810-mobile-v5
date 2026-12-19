@@ -782,7 +782,7 @@ export default function AttentionMarketsApp() {
         body: JSON.stringify({
           marketId,
           action: 'like',
-          likesDelta: nextLiked ? 1 : -1,
+          liked: nextLiked,
         }),
       });
       const data = await res.json();

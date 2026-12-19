@@ -172,16 +172,33 @@ export function buildCookieOptions(req: NextRequest, maxAge: number) {
 }
 
 export function isSameOriginPost(req: NextRequest): boolean {
-  const origin = req.headers.get('origin');
-  if (!origin) return true;
+  const secFetchSite = req.headers.get('sec-fetch-site')?.toLowerCase();
+  if (secFetchSite === 'cross-site') return false;
+
   const host = req.headers.get('x-forwarded-host') || req.headers.get('host');
-  if (!host) return false;
-  try {
-    const parsedOrigin = new URL(origin);
-    return parsedOrigin.host === host;
-  } catch {
-    return false;
+  const origin = req.headers.get('origin');
+  if (origin) {
+    if (!host) return false;
+    try {
+      const parsedOrigin = new URL(origin);
+      return parsedOrigin.host === host;
+    } catch {
+      return false;
+    }
   }
+
+  const referer = req.headers.get('referer');
+  if (referer) {
+    if (!host) return false;
+    try {
+      const parsedReferer = new URL(referer);
+      return parsedReferer.host === host;
+    } catch {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 export function getClientIp(req: NextRequest): string {
@@ -214,7 +231,7 @@ export function checkRateLimit(
   return true;
 }
 
-function timingSafeMatch(expected: string, provided: string | null): boolean {
+export function timingSafeMatch(expected: string, provided: string | null): boolean {
   if (!expected || !provided) return false;
   const a = Buffer.from(expected, 'utf8');
   const b = Buffer.from(provided, 'utf8');

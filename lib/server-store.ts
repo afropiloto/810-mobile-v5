@@ -800,11 +800,48 @@ export async function ensureStoreHydrated(): Promise<ServerStoreState> {
   return store;
 }
 
+function makeAuditId(): string {
+  return `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export function sanitizeMarketForPublic(
+  market: AttentionMarket
+): AttentionMarket {
+  return {
+    ...market,
+    creatorPool: {
+      ...market.creatorPool,
+      claimToken: '',
+    },
+  };
+}
+
+function sanitizeSocketEvent(event: CreatorSocketEvent): CreatorSocketEvent {
+  if (event.type === 'snapshot') {
+    return {
+      ...event,
+      markets: event.markets.map(sanitizeMarketForPublic),
+    };
+  }
+  if (
+    event.type === 'market_update' ||
+    event.type === 'market_created' ||
+    event.type === 'creator_claim_update'
+  ) {
+    return {
+      ...event,
+      market: sanitizeMarketForPublic(event.market),
+    };
+  }
+  return event;
+}
+
 function broadcast(event: CreatorSocketEvent) {
   const store = getStore();
+  const safeEvent = sanitizeSocketEvent(event);
   for (const listener of store.listeners) {
     try {
-      listener(event);
+      listener(safeEvent);
     } catch {
       store.listeners.delete(listener);
     }
@@ -820,7 +857,7 @@ export function subscribeToCreatorSocket(
   store.listeners.add(listener);
   listener({
     type: 'snapshot',
-    markets: store.markets,
+    markets: store.markets.map(sanitizeMarketForPublic),
     bids: playerState.bids,
     account: playerState.account,
     session: playerState.session,
@@ -836,7 +873,7 @@ export function getStateSnapshot(playerId?: string) {
   const store = getStore();
   const playerState = getPlayerSessionState(playerId);
   return {
-    markets: store.markets,
+    markets: store.markets.map(sanitizeMarketForPublic),
     bids: playerState.bids,
     account: playerState.account,
     session: playerState.session,
@@ -1529,11 +1566,24 @@ export function placeServerBid(params: {
   if (market.status === 'SETTLED') {
     return {ok: false as const, error: 'This market has already settled.'};
   }
+  if (market.closesInSeconds <= 0) {
+    return {
+      ok: false as const,
+      error: 'Market closed and awaiting outcome verification.',
+    };
+  }
   const normalizedAmount = Math.round(params.amount);
+  const MAX_LOCKIN_ATTN = 10_000_000;
   if (!Number.isFinite(params.amount) || normalizedAmount < MIN_LOCKIN_ATTN) {
     return {
       ok: false as const,
       error: `Minimum lockIn is ${MIN_LOCKIN_ATTN.toLocaleString('en-US')} ATTN.`,
+    };
+  }
+  if (normalizedAmount > MAX_LOCKIN_ATTN) {
+    return {
+      ok: false as const,
+      error: `Maximum single lockIn is ${MAX_LOCKIN_ATTN.toLocaleString('en-US')} ATTN.`,
     };
   }
   const activeCoin: CoinType = 'CC';
@@ -1604,7 +1654,7 @@ export function placeServerBid(params: {
     ok: true as const,
     bid: newBid,
     quote,
-    market,
+    market: sanitizeMarketForPublic(market),
     account: player.account,
     xpEarned,
   };
@@ -1651,7 +1701,13 @@ export function addServerComment(params: {
   savePlayer(store, player);
   broadcast({type: 'new_comment', marketId: market.id, comment});
 
-  return {ok: true as const, comment, market, account: player.account, xpEarned};
+  return {
+    ok: true as const,
+    comment,
+    market: sanitizeMarketForPublic(market),
+    account: player.account,
+    xpEarned,
+  };
 }
 
 export function toggleServerFollow(params: {
@@ -1687,10 +1743,13 @@ export function toggleServerFollow(params: {
   };
 }
 
+const shareXpAwarded = new Set<string>();
+
 export function syncServerSocialMetric(params: {
   playerId?: string;
   marketId: string;
   action: 'like' | 'share' | 'view' | 'post_click' | 'ingest';
+  liked?: boolean;
   likesDelta?: number;
   metricDelta?: number;
 }) {
@@ -1716,6 +1775,8 @@ export function syncServerSocialMetric(params: {
   let updatedPlayer: PlayerRecord | null = null;
   let xpEarned = 0;
 
+  // 810-native actions (like/share/post_click/view) NEVER mutate market.currentMetricValue.
+  // Resolution metrics are strictly driven by external provider APIs, authenticated webhooks, or admin verification.
   if (params.action === 'like') {
     const player = getSignedInPlayer(store, params.playerId);
     if (!player) {
@@ -1724,41 +1785,40 @@ export function syncServerSocialMetric(params: {
         error: 'Sign in with a social account to like posts.',
       };
     }
-    const delta = params.likesDelta ?? 1;
-    market.likesCount = Math.max(0, market.likesCount + delta);
-    if (market.metricLabel === 'Likes') {
-      market.currentMetricValue = Math.max(
-        0,
-        market.currentMetricValue + delta
-      );
-    }
     const likedSet = new Set(player.likedMarketIds ?? []);
-    if (delta > 0) {
-      if (!likedSet.has(market.id)) {
-        xpEarned = awardPlayerXp(player, 5);
-      }
+    const currentlyLiked = likedSet.has(market.id);
+    const shouldLike =
+      typeof params.liked === 'boolean'
+        ? params.liked
+        : typeof params.likesDelta === 'number'
+          ? params.likesDelta > 0
+          : !currentlyLiked;
+
+    if (shouldLike && !currentlyLiked) {
+      market.likesCount = Math.max(0, market.likesCount + 1);
       likedSet.add(market.id);
-    } else {
+      xpEarned = awardPlayerXp(player, 5);
+      player.likedMarketIds = Array.from(likedSet);
+      updatedPlayer = player;
+    } else if (!shouldLike && currentlyLiked) {
+      market.likesCount = Math.max(0, market.likesCount - 1);
       likedSet.delete(market.id);
+      player.likedMarketIds = Array.from(likedSet);
+      updatedPlayer = player;
     }
-    player.likedMarketIds = Array.from(likedSet);
-    updatedPlayer = player;
   } else if (params.action === 'share') {
     market.sharesCount = Math.max(0, market.sharesCount + 1);
-    if (market.metricLabel === 'Shares') {
-      market.currentMetricValue = Math.max(0, market.currentMetricValue + 1);
-    }
     const player = getSignedInPlayer(store, params.playerId);
     if (player) {
-      xpEarned = awardPlayerXp(player, 25);
-      updatedPlayer = player;
+      const shareKey = `${player.playerId}:${market.id}`;
+      if (!shareXpAwarded.has(shareKey)) {
+        shareXpAwarded.add(shareKey);
+        xpEarned = awardPlayerXp(player, 25);
+        updatedPlayer = player;
+      }
     }
   } else if (params.action === 'post_click') {
     market.outboundClicks = Math.max(0, market.outboundClicks + 1);
-    market.viewsCount = Math.max(0, market.viewsCount + 1);
-    if (market.metricLabel === 'Views') {
-      market.currentMetricValue = Math.max(0, market.currentMetricValue + 1);
-    }
     const player = getSignedInPlayer(store, params.playerId);
     if (player) {
       const clickedSet = new Set(player.clickedMarketIds ?? []);
@@ -1771,9 +1831,6 @@ export function syncServerSocialMetric(params: {
     }
   } else if (params.action === 'view') {
     market.viewsCount = Math.max(0, market.viewsCount + 1);
-    if (market.metricLabel === 'Views') {
-      market.currentMetricValue = Math.max(0, market.currentMetricValue + 1);
-    }
   } else if (params.action === 'ingest') {
     market.currentMetricValue = Math.max(
       0,
@@ -1801,7 +1858,7 @@ export function syncServerSocialMetric(params: {
 
   return {
     ok: true as const,
-    market,
+    market: sanitizeMarketForPublic(market),
     ...(updatedPlayer ? {account: updatedPlayer.account, xpEarned} : {}),
   };
 }
@@ -1868,7 +1925,7 @@ export function settleServerMarket(
   market.closesInSeconds = 0;
 
   store.auditLog.unshift({
-    id: `aud-${Date.now()}`,
+    id: makeAuditId(),
     action: 'SETTLE_MARKET',
     targetId: market.id,
     actor,
@@ -1929,7 +1986,11 @@ export function processCreatorClaimAction(params: {
   action: 'notify' | 'claim' | 'donate';
   recipientHandle?: string;
   donatedCause?: string;
+  actorPlayerId?: string;
+  actorLabel?: string;
+  creditClaimerBalance?: boolean;
 }) {
+  const store = getStore();
   const market = findMarketByIdOrToken(params.marketId);
   if (!market) {
     return {ok: false as const, error: 'Creator pool not found.'};
@@ -1939,7 +2000,7 @@ export function processCreatorClaimAction(params: {
     market.creatorPool.notified = true;
     saveMarket(market);
     broadcast({type: 'creator_claim_update', market});
-    return {ok: true as const, market};
+    return {ok: true as const, market: sanitizeMarketForPublic(market)};
   }
 
   if (market.creatorPool.claimStatus !== 'UNCLAIMED') {
@@ -1949,20 +2010,58 @@ export function processCreatorClaimAction(params: {
     };
   }
 
+  let creditedAccount: AccountBalanceSnapshot | undefined;
+  const actor = params.actorLabel?.trim() || params.actorPlayerId || 'creator';
+
   if (params.action === 'claim') {
     market.creatorPool.claimStatus = 'CLAIMED';
     market.creatorPool.claimedAt = new Date().toISOString();
-    market.creatorPool.recipientHandle = params.recipientHandle ?? market.handle;
+    market.creatorPool.recipientHandle =
+      params.recipientHandle?.trim() || market.handle;
+
+    if (params.creditClaimerBalance && params.actorPlayerId) {
+      const player = getSignedInPlayer(store, params.actorPlayerId);
+      if (player) {
+        player.account.ccBalance = Math.round(
+          player.account.ccBalance + market.creatorPool.ccAmount
+        );
+        creditedAccount = player.account;
+        savePlayer(store, player);
+      }
+    }
+
+    store.auditLog.unshift({
+      id: makeAuditId(),
+      action: 'CREATOR_POOL_CLAIM',
+      targetId: market.id,
+      actor,
+      timestamp: new Date().toISOString(),
+      details: `Claimed ${market.creatorPool.ccAmount} ATTN to ${market.creatorPool.recipientHandle}${creditedAccount ? ' (credited)' : ' (recorded)'}`,
+    });
   } else {
     market.creatorPool.claimStatus = 'DONATED';
     market.creatorPool.claimedAt = new Date().toISOString();
     market.creatorPool.donatedCause =
-      params.donatedCause ?? 'NIL Youth Sports & Wellness Fund';
+      params.donatedCause?.trim() || 'NIL Youth Sports & Wellness Fund';
+
+    store.auditLog.unshift({
+      id: makeAuditId(),
+      action: 'CREATOR_POOL_DONATE',
+      targetId: market.id,
+      actor,
+      timestamp: new Date().toISOString(),
+      details: `Donated ${market.creatorPool.ccAmount} ATTN to ${market.creatorPool.donatedCause}`,
+    });
   }
 
   saveMarket(market);
+  dbSaveAuditLog(store.auditLog);
   broadcast({type: 'creator_claim_update', market});
-  return {ok: true as const, market};
+  return {
+    ok: true as const,
+    market: sanitizeMarketForPublic(market),
+    ...(creditedAccount ? {account: creditedAccount} : {}),
+  };
 }
 
 export function normalizeAdminUsername(raw: string): string {
@@ -2415,7 +2514,7 @@ export function adminManageMarkets(params: {
       }
     }
     store.auditLog.unshift({
-      id: `aud-${Date.now()}`,
+      id: makeAuditId(),
       action: 'ADMIN_REVIVE_MARKETS',
       targetId: 'all-expired',
       actor,
@@ -2443,7 +2542,7 @@ export function adminManageMarkets(params: {
       store.settings.demoTelemetryEnabled = params.demoTelemetryEnabled;
     }
     store.auditLog.unshift({
-      id: `aud-${Date.now()}`,
+      id: makeAuditId(),
       action: 'ADMIN_UPDATE_SETTINGS',
       targetId: 'platform-settings',
       actor,
@@ -2535,7 +2634,7 @@ export function adminManageMarkets(params: {
 
     store.markets = [created, ...store.markets];
     store.auditLog.unshift({
-      id: `aud-${Date.now()}`,
+      id: makeAuditId(),
       action: 'ADMIN_CREATE_MARKET',
       targetId: created.id,
       actor,
@@ -2573,7 +2672,7 @@ export function adminManageMarkets(params: {
       target.status = params.status;
     }
     store.auditLog.unshift({
-      id: `aud-${Date.now()}`,
+      id: makeAuditId(),
       action: 'ADMIN_UPDATE_MARKET',
       targetId: target.id,
       actor,

@@ -1,6 +1,11 @@
 import Link from 'next/link';
 import CreatorClaimPageClient from '@/components/CreatorClaimPageClient';
-import {findMarketByIdOrToken} from '@/lib/server-store';
+import {
+  ensureStoreHydrated,
+  findMarketByIdOrToken,
+  sanitizeMarketForPublic,
+} from '@/lib/server-store';
+import {timingSafeMatch} from '@/lib/session-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,6 +14,7 @@ export default async function CreatorClaimPage({
 }: {
   params: Promise<{id: string}>;
 }) {
+  await ensureStoreHydrated();
   const {id} = await params;
   const market = findMarketByIdOrToken(id);
 
@@ -31,5 +37,12 @@ export default async function CreatorClaimPage({
     );
   }
 
-  return <CreatorClaimPageClient initialMarket={market} />;
+  const matchedToken = timingSafeMatch(market.creatorPool.claimToken, id);
+
+  return (
+    <CreatorClaimPageClient
+      initialMarket={matchedToken ? market : sanitizeMarketForPublic(market)}
+      claimToken={matchedToken ? id : undefined}
+    />
+  );
 }

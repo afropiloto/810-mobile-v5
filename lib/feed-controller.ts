@@ -12,7 +12,7 @@ export type FeedSourceMode =
   | 'oembed';
 
 export interface ProviderStatusInfo {
-  provider: AttentionMarket['socialSource'];
+  provider: AttentionMarket['socialSource'] | 'Strava Telemetry';
   envKeys: string[];
   configured: boolean;
   mode: FeedSourceMode;
@@ -151,6 +151,7 @@ export function getProviderCatalog(): ProviderStatusInfo[] {
     process.env.STOCKX_API_KEY?.trim() && process.env.STOCKX_ACCESS_TOKEN?.trim()
   );
   const whoopConfigured = Boolean(process.env.WHOOP_ACCESS_TOKEN?.trim());
+  const stravaConfigured = Boolean(process.env.STRAVA_ACCESS_TOKEN?.trim());
   const fanaticsConfigured = Boolean(
     process.env.FANATICS_PARTNER_API_KEY?.trim() || process.env.FANATICS_FEED_KEY?.trim()
   );
@@ -222,6 +223,13 @@ export function getProviderCatalog(): ProviderStatusInfo[] {
       configured: whoopConfigured,
       mode: whoopConfigured ? 'provider_api' : 'realtime_stream',
       endpoint: 'https://api.prod.whoop.com/developer/v1/cycle',
+    },
+    {
+      provider: 'Strava Telemetry',
+      envKeys: ['STRAVA_ACCESS_TOKEN'],
+      configured: stravaConfigured,
+      mode: stravaConfigured ? 'provider_api' : 'realtime_stream',
+      endpoint: 'https://www.strava.com/api/v3/athlete/activities',
     },
     {
       provider: 'Fanatics',

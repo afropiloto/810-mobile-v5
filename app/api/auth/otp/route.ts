@@ -49,6 +49,8 @@ export async function POST(req: NextRequest) {
     const emailFrom = process.env.EMAIL_FROM || '810 Auth <noreply@810.app>';
 
     if (resendApiKey) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
       try {
         const sendRes = await fetch('https://api.resend.com/emails', {
           method: 'POST',
@@ -62,6 +64,7 @@ export async function POST(req: NextRequest) {
             subject: `Your 810 verification code: ${code}`,
             text: `Enter ${code} in 810 to verify your account. This code expires in 10 minutes.`,
           }),
+          signal: controller.signal,
         });
         if (sendRes.ok) {
           return NextResponse.json({
@@ -72,6 +75,8 @@ export async function POST(req: NextRequest) {
         }
       } catch {
         // Fall through to beta verification hint below if email provider fails
+      } finally {
+        clearTimeout(timeoutId);
       }
     }
 
