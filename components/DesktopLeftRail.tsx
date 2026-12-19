@@ -29,7 +29,7 @@ export default function DesktopLeftRail({
   onOpenLeaderboard,
 }: DesktopLeftRailProps) {
   return (
-    <aside className="hidden lg:flex flex-col h-full min-h-0 overflow-hidden z-30">
+    <aside className="hidden lg:flex [@media(max-height:540px)]:hidden flex-col h-full min-h-0 overflow-hidden z-30">
       <div className="shrink-0 border-b border-white/10 pb-3.5 pr-1">
         <h1 className="font-display text-2xl xl:text-[26px] font-extrabold leading-tight tracking-tight text-[#F7DBB0] [text-wrap:balance]">
           Let&apos;s predict anything viral

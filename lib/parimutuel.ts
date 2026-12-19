@@ -1,5 +1,10 @@
 export type CoinType = 'CC';
 
+export const STARTING_ATTN_BALANCE = 1000;
+export const DAILY_CLAIM_ATTN = 300;
+export const MIN_LOCKIN_ATTN = 100;
+export const STAKE_PRESET_AMOUNTS = [100, 250, 500, 1000] as const;
+
 export type BidSide = 'YES' | 'NO';
 
 export type SocialProvider =

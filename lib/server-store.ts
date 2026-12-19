@@ -24,14 +24,26 @@ import type {
   SocialProvider,
   UserBid,
 } from './parimutuel';
-import {calculateParimutuelQuote, getXpTier} from './parimutuel';
 import {
+  calculateParimutuelQuote,
+  DAILY_CLAIM_ATTN,
+  getXpTier,
+  MIN_LOCKIN_ATTN,
+  STARTING_ATTN_BALANCE,
+} from './parimutuel';
+import {
+  dbCountAdminOperators,
+  dbCreateAdminOperator,
+  dbDeleteAdminOperator,
   dbDeletePlayer,
+  dbFindAdminOperatorById,
+  dbFindAdminOperatorByUsername,
   dbFindPlayerByEmail,
   dbFindPlayerByExternalId,
   dbFindPlayerByHandle,
   dbFindPlayerById,
   dbGetMeta,
+  dbListAdminOperators,
   dbLoadAllMarkets,
   dbLoadAllPlayers,
   dbLoadAuditLog,
@@ -39,11 +51,13 @@ import {
   dbSaveAuditLog,
   dbSaveSettings,
   dbSetMeta,
+  dbUpdateAdminOperator,
   dbUpsertManyMarkets,
   dbUpsertMarket,
   dbUpsertPlayer,
 } from './local-db';
 import {
+  type AdminSessionOperator,
   hashAdminPasscode,
   hashPassword,
   verifyAdminPasscodeHash,
@@ -476,7 +490,9 @@ function sanitizeRestoredPlayers(
       lastDailyClaimDate: rec.lastDailyClaimDate,
       account: {
         ccBalance:
-          typeof rawAccount.ccBalance === 'number' ? rawAccount.ccBalance : 25000,
+          typeof rawAccount.ccBalance === 'number'
+            ? rawAccount.ccBalance
+            : STARTING_ATTN_BALANCE,
         dailyClaimed: legacyDaily,
         xp: typeof rawAccount.xp === 'number' ? Math.max(0, Math.round(rawAccount.xp)) : 100,
       },
@@ -1138,7 +1154,7 @@ export async function registerEmailPlayer(params: {
       authMethod: 'email_password',
     },
     account: {
-      ccBalance: 25000,
+      ccBalance: STARTING_ATTN_BALANCE,
       dailyClaimed: false,
       xp: 100,
     },
@@ -1318,7 +1334,7 @@ export function upsertPrivyPlayerSession(params: {
       authMethod: params.authMethod ?? 'social',
     },
     account: {
-      ccBalance: 25000,
+      ccBalance: STARTING_ATTN_BALANCE,
       dailyClaimed: false,
       xp: 100,
     },
@@ -1513,12 +1529,16 @@ export function placeServerBid(params: {
   if (market.status === 'SETTLED') {
     return {ok: false as const, error: 'This market has already settled.'};
   }
-  if (!Number.isFinite(params.amount) || params.amount <= 0) {
-    return {ok: false as const, error: 'Enter an amount above zero.'};
+  const normalizedAmount = Math.round(params.amount);
+  if (!Number.isFinite(params.amount) || normalizedAmount < MIN_LOCKIN_ATTN) {
+    return {
+      ok: false as const,
+      error: `Minimum lockIn is ${MIN_LOCKIN_ATTN.toLocaleString('en-US')} ATTN.`,
+    };
   }
   const activeCoin: CoinType = 'CC';
 
-  if (params.amount > player.account.ccBalance) {
+  if (normalizedAmount > player.account.ccBalance) {
     return {ok: false as const, error: 'Insufficient ATTN.'};
   }
 
@@ -1527,20 +1547,20 @@ export function placeServerBid(params: {
     pool.yes,
     pool.no,
     params.side,
-    params.amount
+    normalizedAmount
   );
 
   player.account.ccBalance = Math.round(
-    player.account.ccBalance - params.amount
+    player.account.ccBalance - normalizedAmount
   );
   market.creatorPool.ccAmount = Math.round(
-    market.creatorPool.ccAmount + params.amount * 0.05
+    market.creatorPool.ccAmount + normalizedAmount * 0.05
   );
 
   if (params.side === 'YES') {
-    market.pools[activeCoin].yes += params.amount;
+    market.pools[activeCoin].yes += normalizedAmount;
   } else {
-    market.pools[activeCoin].no += params.amount;
+    market.pools[activeCoin].no += normalizedAmount;
   }
 
   const displayHandle =
@@ -1551,7 +1571,7 @@ export function placeServerBid(params: {
       id: `lockin-act-${Date.now()}`,
       handle: displayHandle,
       side: params.side,
-      amount: params.amount,
+      amount: normalizedAmount,
       coin: activeCoin,
       timeAgo: 'Just now',
     },
@@ -1564,7 +1584,7 @@ export function placeServerBid(params: {
     marketQuestion: market.question,
     creatorHandle: market.handle,
     side: params.side,
-    amount: params.amount,
+    amount: normalizedAmount,
     coin: activeCoin,
     entryMultiplier: quote.projectedMult,
     createdAt: 'Just now',
@@ -1574,7 +1594,7 @@ export function placeServerBid(params: {
   player.bids = [newBid, ...player.bids];
   const xpEarned = awardPlayerXp(
     player,
-    50 + Math.min(100, Math.round(params.amount / 250))
+    50 + Math.min(100, Math.round(normalizedAmount / 10))
   );
   savePlayer(store, player);
   saveMarket(market);
@@ -1878,7 +1898,7 @@ export function settleServerMarket(
 
 export function processDailyAttnAction(params: {
   playerId?: string;
-  type: 'daily' | 'refill';
+  type: 'daily';
 }) {
   const store = getStore();
   const player = getSignedInPlayer(store, params.playerId);
@@ -1889,27 +1909,17 @@ export function processDailyAttnAction(params: {
     };
   }
 
-  if (params.type === 'daily') {
-    if (player.account.dailyClaimed) {
-      return {ok: false as const, error: 'Daily drop already claimed today.'};
-    }
-    player.account.dailyClaimed = true;
-    player.lastDailyClaimDate = todayUtcKey();
-    player.account.ccBalance += 500;
-    const xpEarned = awardPlayerXp(player, 75);
-    savePlayer(store, player);
-    return {ok: true as const, account: player.account, xpEarned};
+  if (params.type !== 'daily') {
+    return {ok: false as const, error: 'Invalid free ATTN drop action.'};
   }
 
-  // Free compliant social refill when low on ATTN (no buy-in, no cash value)
-  if (player.account.ccBalance >= 2500) {
-    return {
-      ok: false as const,
-      error: 'Free refill unlocks when your balance is under 2,500 ATTN.',
-    };
+  if (player.account.dailyClaimed) {
+    return {ok: false as const, error: 'Daily drop already claimed today.'};
   }
-  player.account.ccBalance += 2500;
-  const xpEarned = awardPlayerXp(player, 25);
+  player.account.dailyClaimed = true;
+  player.lastDailyClaimDate = todayUtcKey();
+  player.account.ccBalance += DAILY_CLAIM_ATTN;
+  const xpEarned = awardPlayerXp(player, 75);
   savePlayer(store, player);
   return {ok: true as const, account: player.account, xpEarned};
 }
@@ -1955,39 +1965,73 @@ export function processCreatorClaimAction(params: {
   return {ok: true as const, market};
 }
 
-export function getAdminAuthMode(): 'env' | 'claimed' | 'unclaimed' {
+export function normalizeAdminUsername(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^@+/, '')
+    .replace(/[^a-zA-Z0-9._-]/g, '');
+}
+
+export function getAdminAuthMode(): 'operators' | 'env' | 'claimed' | 'unclaimed' {
   const store = getStore();
+  if (dbCountAdminOperators() > 0) return 'operators';
   if (process.env.ADMIN_API_KEY?.trim()) return 'env';
   if (store.adminCredentialHash) return 'claimed';
   return 'unclaimed';
 }
 
-export function bootstrapAdminCredential(passcode: string): {ok: true} | {ok: false; error: string} {
+export function bootstrapAdminCredential(
+  passcode: string,
+  username = 'owner'
+):
+  | {ok: true; operator: AdminSessionOperator}
+  | {ok: false; error: string} {
   const store = getStore();
   if (process.env.ADMIN_API_KEY?.trim()) {
     return {ok: false, error: 'Server ADMIN_API_KEY is already configured.'};
   }
-  if (store.adminCredentialHash) {
-    return {ok: false, error: 'Admin passcode already claimed.'};
+  if (store.adminCredentialHash || dbCountAdminOperators() > 0) {
+    return {ok: false, error: 'Admin console is already claimed. Sign in instead.'};
   }
-  const clean = passcode.trim();
-  if (clean.length < 8) {
-    return {ok: false, error: 'Passcode must be at least 8 characters.'};
+  const cleanUsername = normalizeAdminUsername(username);
+  if (cleanUsername.length < 2 || cleanUsername.length > 32) {
+    return {
+      ok: false,
+      error: 'Username must be 2-32 characters (letters, numbers, ., _, -).',
+    };
   }
-  const hashed = hashAdminPasscode(clean);
+  const cleanPass = passcode.trim();
+  if (cleanPass.length < 8) {
+    return {ok: false, error: 'Password must be at least 8 characters.'};
+  }
+  const hashed = hashAdminPasscode(cleanPass);
+  const operatorId = `adm_${crypto.randomUUID()}`;
+  const created = dbCreateAdminOperator({
+    id: operatorId,
+    username: cleanUsername,
+    passwordHash: hashed,
+    role: 'owner',
+  });
   store.adminCredentialHash = hashed;
   globalThis.__810AdminCredHash = hashed;
   store.auditLog.unshift({
     id: `aud-${Date.now()}`,
-    action: 'ADMIN_CREDENTIAL_CLAIMED',
-    targetId: 'ops-console',
-    actor: 'admin',
+    action: 'ADMIN_OWNER_CREATED',
+    targetId: created.username,
+    actor: created.username,
     timestamp: new Date().toISOString(),
-    details: 'Initial admin console passcode claimed.',
+    details: `Primary admin operator "${created.username}" created.`,
   });
   dbSetMeta('admin_credential_hash', hashed);
   dbSaveAuditLog(store.auditLog);
-  return {ok: true};
+  return {
+    ok: true,
+    operator: {
+      operatorId: created.id,
+      username: created.username,
+      role: created.role,
+    },
+  };
 }
 
 export function verifyAdminPasscode(passcode: string): boolean {
@@ -2006,8 +2050,339 @@ export function verifyAdminPasscode(passcode: string): boolean {
   return false;
 }
 
+export function authenticateAdminLogin(params: {
+  username?: string;
+  passcode: string;
+}):
+  | {ok: true; operator: AdminSessionOperator}
+  | {ok: false; error: string} {
+  const cleanPass = params.passcode.trim();
+  if (!cleanPass) {
+    return {ok: false, error: 'Password is required.'};
+  }
+
+  const cleanUsername = normalizeAdminUsername(params.username || '');
+  const operatorCount = dbCountAdminOperators();
+
+  if (cleanUsername) {
+    const existing = dbFindAdminOperatorByUsername(cleanUsername);
+    if (existing) {
+      if (!verifyAdminPasscodeHash(cleanPass, existing.passwordHash)) {
+        return {ok: false, error: 'Invalid username or password.'};
+      }
+      return {
+        ok: true,
+        operator: {
+          operatorId: existing.id,
+          username: existing.username,
+          role: existing.role,
+        },
+      };
+    }
+  }
+
+  // Fallback to master ADMIN_API_KEY or legacy single passcode
+  if (verifyAdminPasscode(cleanPass)) {
+    return {
+      ok: true,
+      operator: {
+        username: cleanUsername || 'owner',
+        role: 'owner',
+      },
+    };
+  }
+
+  if (operatorCount > 0 && !cleanUsername) {
+    return {ok: false, error: 'Enter your admin username and password.'};
+  }
+  return {ok: false, error: 'Invalid username or password.'};
+}
+
+export function listAdminOperators() {
+  return dbListAdminOperators();
+}
+
+export function updateSelfAdminOperator(params: {
+  currentOperator: AdminSessionOperator;
+  newUsername: string;
+  newPassword?: string;
+}):
+  | {ok: true; operator: AdminSessionOperator}
+  | {ok: false; status: number; error: string} {
+  const store = getStore();
+  const cleanUsername = normalizeAdminUsername(params.newUsername);
+  if (cleanUsername.length < 2 || cleanUsername.length > 32) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Username must be 2-32 characters (letters, numbers, ., _, -).',
+    };
+  }
+
+  const cleanPassword = params.newPassword?.trim() || '';
+  if (cleanPassword && cleanPassword.length < 8) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'New password must be at least 8 characters.',
+    };
+  }
+
+  const conflict = dbFindAdminOperatorByUsername(cleanUsername);
+  if (conflict && conflict.id !== params.currentOperator.operatorId) {
+    return {
+      ok: false,
+      status: 409,
+      error: `Username "${cleanUsername}" is already in use.`,
+    };
+  }
+
+  if (params.currentOperator.operatorId) {
+    const existing = dbFindAdminOperatorById(params.currentOperator.operatorId);
+    if (!existing) {
+      return {ok: false, status: 404, error: 'Operator record not found.'};
+    }
+    const updated = dbUpdateAdminOperator({
+      id: existing.id,
+      username: cleanUsername,
+      ...(cleanPassword ? {passwordHash: hashAdminPasscode(cleanPassword)} : {}),
+    });
+    if (!updated) {
+      return {ok: false, status: 500, error: 'Could not update operator.'};
+    }
+    store.auditLog.unshift({
+      id: `aud-${Date.now()}`,
+      action: 'ADMIN_PROFILE_UPDATED',
+      targetId: updated.username,
+      actor: updated.username,
+      timestamp: new Date().toISOString(),
+      details: `${existing.username} updated admin credentials${existing.username !== updated.username ? ` (renamed to ${updated.username})` : ''}.`,
+    });
+    dbSaveAuditLog(store.auditLog);
+    return {
+      ok: true,
+      operator: {
+        operatorId: updated.id,
+        username: updated.username,
+        role: updated.role,
+      },
+    };
+  }
+
+  // Upgrade master passcode / env session into a named operator account
+  if (!cleanPassword) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Set a password (min 8 chars) to save your named admin login.',
+    };
+  }
+  const newId = `adm_${crypto.randomUUID()}`;
+  const created = dbCreateAdminOperator({
+    id: newId,
+    username: cleanUsername,
+    passwordHash: hashAdminPasscode(cleanPassword),
+    role: 'owner',
+  });
+  store.auditLog.unshift({
+    id: `aud-${Date.now()}`,
+    action: 'ADMIN_OWNER_CREATED',
+    targetId: created.username,
+    actor: created.username,
+    timestamp: new Date().toISOString(),
+    details: `Named owner login "${created.username}" created.`,
+  });
+  dbSaveAuditLog(store.auditLog);
+  return {
+    ok: true,
+    operator: {
+      operatorId: created.id,
+      username: created.username,
+      role: created.role,
+    },
+  };
+}
+
+export function addAdminOperator(params: {
+  actorUsername: string;
+  username: string;
+  password: string;
+  role?: 'owner' | 'operator';
+}) {
+  const store = getStore();
+  const cleanUsername = normalizeAdminUsername(params.username);
+  if (cleanUsername.length < 2 || cleanUsername.length > 32) {
+    return {
+      ok: false as const,
+      status: 400,
+      error: 'Username must be 2-32 characters (letters, numbers, ., _, -).',
+    };
+  }
+  const cleanPassword = params.password.trim();
+  if (cleanPassword.length < 8) {
+    return {
+      ok: false as const,
+      status: 400,
+      error: 'Password must be at least 8 characters.',
+    };
+  }
+  if (dbFindAdminOperatorByUsername(cleanUsername)) {
+    return {
+      ok: false as const,
+      status: 409,
+      error: `Operator "${cleanUsername}" already exists.`,
+    };
+  }
+
+  const role: 'owner' | 'operator' =
+    params.role === 'owner' ? 'owner' : 'operator';
+  const created = dbCreateAdminOperator({
+    id: `adm_${crypto.randomUUID()}`,
+    username: cleanUsername,
+    passwordHash: hashAdminPasscode(cleanPassword),
+    role,
+  });
+  store.auditLog.unshift({
+    id: `aud-${Date.now()}`,
+    action: 'ADMIN_OPERATOR_ADDED',
+    targetId: created.username,
+    actor: params.actorUsername,
+    timestamp: new Date().toISOString(),
+    details: `Added ${created.role} login "${created.username}".`,
+  });
+  dbSaveAuditLog(store.auditLog);
+  return {ok: true as const, operator: created};
+}
+
+export function updateAdminOperatorAccount(params: {
+  actorUsername: string;
+  targetId: string;
+  username?: string;
+  password?: string;
+  role?: 'owner' | 'operator';
+}) {
+  const store = getStore();
+  const existing = dbFindAdminOperatorById(params.targetId);
+  if (!existing) {
+    return {ok: false as const, status: 404, error: 'Operator not found.'};
+  }
+
+  let nextUsername = existing.username;
+  if (typeof params.username === 'string' && params.username.trim()) {
+    const clean = normalizeAdminUsername(params.username);
+    if (clean.length < 2 || clean.length > 32) {
+      return {
+        ok: false as const,
+        status: 400,
+        error: 'Username must be 2-32 characters (letters, numbers, ., _, -).',
+      };
+    }
+    const conflict = dbFindAdminOperatorByUsername(clean);
+    if (conflict && conflict.id !== existing.id) {
+      return {
+        ok: false as const,
+        status: 409,
+        error: `Username "${clean}" is already taken.`,
+      };
+    }
+    nextUsername = clean;
+  }
+
+  let nextHash: string | undefined;
+  if (typeof params.password === 'string' && params.password.trim()) {
+    const cleanPass = params.password.trim();
+    if (cleanPass.length < 8) {
+      return {
+        ok: false as const,
+        status: 400,
+        error: 'Password must be at least 8 characters.',
+      };
+    }
+    nextHash = hashAdminPasscode(cleanPass);
+  }
+
+  const nextRole: 'owner' | 'operator' =
+    params.role === 'owner' || params.role === 'operator'
+      ? params.role
+      : existing.role;
+
+  if (existing.role === 'owner' && nextRole !== 'owner') {
+    const ownerCount = dbListAdminOperators().filter((o) => o.role === 'owner').length;
+    if (ownerCount <= 1) {
+      return {
+        ok: false as const,
+        status: 400,
+        error: 'Keep at least one owner account active.',
+      };
+    }
+  }
+
+  const updated = dbUpdateAdminOperator({
+    id: existing.id,
+    username: nextUsername,
+    ...(nextHash ? {passwordHash: nextHash} : {}),
+    role: nextRole,
+  });
+  if (!updated) {
+    return {ok: false as const, status: 500, error: 'Could not update operator.'};
+  }
+
+  store.auditLog.unshift({
+    id: `aud-${Date.now()}`,
+    action: 'ADMIN_OPERATOR_UPDATED',
+    targetId: updated.username,
+    actor: params.actorUsername,
+    timestamp: new Date().toISOString(),
+    details: `Updated operator "${updated.username}" (${updated.role}).`,
+  });
+  dbSaveAuditLog(store.auditLog);
+  return {ok: true as const, operator: updated};
+}
+
+export function deleteAdminOperatorAccount(params: {
+  actorOperatorId?: string;
+  actorUsername: string;
+  targetId: string;
+}) {
+  const store = getStore();
+  if (params.actorOperatorId && params.actorOperatorId === params.targetId) {
+    return {
+      ok: false as const,
+      status: 400,
+      error: 'You cannot remove the operator account you are currently signed in with.',
+    };
+  }
+  const existing = dbFindAdminOperatorById(params.targetId);
+  if (!existing) {
+    return {ok: false as const, status: 404, error: 'Operator not found.'};
+  }
+  if (existing.role === 'owner') {
+    const ownerCount = dbListAdminOperators().filter((o) => o.role === 'owner').length;
+    if (ownerCount <= 1) {
+      return {
+        ok: false as const,
+        status: 400,
+        error: 'Cannot delete the last owner account.',
+      };
+    }
+  }
+
+  dbDeleteAdminOperator(existing.id);
+  store.auditLog.unshift({
+    id: `aud-${Date.now()}`,
+    action: 'ADMIN_OPERATOR_REMOVED',
+    targetId: existing.username,
+    actor: params.actorUsername,
+    timestamp: new Date().toISOString(),
+    details: `Removed ${existing.role} account "${existing.username}".`,
+  });
+  dbSaveAuditLog(store.auditLog);
+  return {ok: true as const};
+}
+
 export function adminManageMarkets(params: {
   action: 'create' | 'update_metric' | 'list_audit' | 'update_settings' | 'revive_expired';
+  actorUsername?: string;
   market?: AttentionMarket;
   marketId?: string;
   currentMetricValue?: number;
@@ -2018,6 +2393,7 @@ export function adminManageMarkets(params: {
   demoTelemetryEnabled?: boolean;
 }) {
   const store = getStore();
+  const actor = params.actorUsername?.trim() || 'admin';
   if (params.action === 'revive_expired') {
     const initById = new Map(INITIAL_MARKETS.map((m) => [m.id, m]));
     let revivedCount = 0;
@@ -2042,7 +2418,7 @@ export function adminManageMarkets(params: {
       id: `aud-${Date.now()}`,
       action: 'ADMIN_REVIVE_MARKETS',
       targetId: 'all-expired',
-      actor: 'admin',
+      actor,
       timestamp: new Date().toISOString(),
       details: `Reopened ${revivedCount} awaiting/settled market(s) back to LIVE.`,
     });
@@ -2070,7 +2446,7 @@ export function adminManageMarkets(params: {
       id: `aud-${Date.now()}`,
       action: 'ADMIN_UPDATE_SETTINGS',
       targetId: 'platform-settings',
-      actor: 'admin',
+      actor,
       timestamp: new Date().toISOString(),
       details: `Mode=${store.settings.defaultResolutionMode}, DemoTicks=${store.settings.demoTelemetryEnabled}`,
     });
@@ -2162,7 +2538,7 @@ export function adminManageMarkets(params: {
       id: `aud-${Date.now()}`,
       action: 'ADMIN_CREATE_MARKET',
       targetId: created.id,
-      actor: 'admin',
+      actor,
       timestamp: new Date().toISOString(),
       details: `Created market ${created.handle}${created.sourcePostUrl ? ` (${created.sourcePostUrl})` : ''}`,
     });
@@ -2200,7 +2576,7 @@ export function adminManageMarkets(params: {
       id: `aud-${Date.now()}`,
       action: 'ADMIN_UPDATE_MARKET',
       targetId: target.id,
-      actor: 'admin',
+      actor,
       timestamp: new Date().toISOString(),
       details: `Updated metric=${target.currentMetricValue}, closesIn=${target.closesInSeconds}, status=${target.status}, mode=${target.resolutionMode ?? 'inherit'}`,
     });

@@ -1,4 +1,10 @@
-import type {AttentionMarket, PrivySession, SocialProvider, UserBid} from './parimutuel';
+import {
+  type AttentionMarket,
+  type PrivySession,
+  type SocialProvider,
+  STARTING_ATTN_BALANCE,
+  type UserBid,
+} from './parimutuel';
 import type {PlayerRecord} from './server-store';
 
 interface SupabasePlayerRow {
@@ -82,7 +88,7 @@ function mapSupabasePlayerRow(
           ...(row.auth_method ? {authMethod: row.auth_method} : {}),
         },
     account: {
-      ccBalance: Number(row.cc_balance ?? 25000),
+      ccBalance: Number(row.cc_balance ?? STARTING_ATTN_BALANCE),
       dailyClaimed: Boolean(row.daily_claimed),
       xp: Number(row.xp ?? 100),
     },

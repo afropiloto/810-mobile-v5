@@ -60,7 +60,7 @@ import misfitsBoxingDec18Img from '@/src/assets/images/misfits_boxing_dec18_1796
 import shopifyCreatorProductsImg from '@/src/assets/images/shopify_creator_products_1796708780070.jpg';
 import fanaticsMerchLockerImg from '@/src/assets/images/fanatics_merch_locker_1796708780665.jpg';
 import livenationStadiumPresaleImg from '@/src/assets/images/livenation_stadium_presale_1796708780301.jpg';
-import womensBasketballTunnelImg from '@/src/assets/images/womens_basketball_tunnel_1796805263930.jpg';
+import womensBasketballTunnelImg from '@/src/assets/images/paige_bueckers_tunnel_1797522073379.jpg';
 import femaleWellnessStudioImg from '@/src/assets/images/female_wellness_studio_1796805263453.jpg';
 import courtsideVenturesVcImg from '@/src/assets/images/courtside_ventures_vc_1796805265202.jpg';
 import onSneakersRunnerImg from '@/src/assets/images/on_sneakers_runner_1796805265595.jpg';
@@ -70,11 +70,11 @@ import anvaraDealStageImg from '@/src/assets/images/anvara_live_events_179696919
 import cherubCreatorsHouseImg from '@/src/assets/images/cherub_creators_house_1796965983730.jpg';
 import caaUpfrontsStageImg from '@/src/assets/images/caa_upfronts_stage_1796965985163.jpg';
 import duettiVinylStudioImg from '@/src/assets/images/duetti_vinyl_studio_1796965986553.jpg';
-import a24MidnightCinemaImg from '@/src/assets/images/a24_midnight_cinema_1796965984306.jpg';
-import boardroom35vTunnelImg from '@/src/assets/images/boardroom_35v_tunnel_1796965985152.jpg';
-import hartbeatComedyStageImg from '@/src/assets/images/hartbeat_comedy_stage_1796966001275.jpg';
-import soundVenturesAiImg from '@/src/assets/images/sound_ventures_ai_1796966002140.jpg';
-import sevenSevenSixVcImg from '@/src/assets/images/seven_seven_six_vc_1796966001458.jpg';
+import a24MidnightCinemaImg from '@/src/assets/images/a24_slayground_trailer.jpg';
+import boardroom35vTunnelImg from '@/src/assets/images/kevin_durant_boardroom_1797522046784.jpg';
+import hartbeatComedyStageImg from '@/src/assets/images/kevin_hart_hartbeat_1797522046490.jpg';
+import soundVenturesAiImg from '@/src/assets/images/sound_ventures_founders_1797522072957.jpg';
+import sevenSevenSixVcImg from '@/src/assets/images/alexis_ohanian_776_1797522073800.jpg';
 import a16zSpeedrunHubImg from '@/src/assets/images/a16z_speedrun_hub_1796966003460.jpg';
 import tcgSportsMediaImg from '@/src/assets/images/tcg_sports_media_1796966002134.jpg';
 import nightVenturesStudioImg from '@/src/assets/images/night_ventures_studio_1796966002056.jpg';
@@ -84,6 +84,11 @@ import mfdoomDunkVaultImg from '@/src/assets/images/mfdoom_dunk_vault_1797146807
 import mfdoomJaguarSkillsDropImg from '@/src/assets/images/mfdoom_jaguar_skills_drop_1797154796259.jpg';
 import mfdoomEasterEggMultiverseImg from '@/src/assets/images/mfdoom_easter_egg_multiverse_1797154795768.jpg';
 import avengersDoomsdayBoxofficeImg from '@/src/assets/images/avengers_doomsday_boxoffice_1797154796695.jpg';
+import a24TheDebutPosterImg from '@/src/assets/images/a24_the_debut_poster.jpg';
+import a24ClubKidPosterImg from '@/src/assets/images/a24_club_kid_poster.jpg';
+import misfitsDemoorPosterImg from '@/src/assets/images/misfits_demoor_poster.jpg';
+import socialFayazJonnyDodgePosterImg from '@/src/assets/images/social_fayaz_jonny_dodge_poster.jpg';
+import wizkhalifaStravaPullupPosterImg from '@/src/assets/images/wizkhalifa_strava_pullup_poster.jpg';
 
 export const MARKET_MEDIA: Record<string, StaticImageData> = {
   athlete_tunnel: athleteTunnelImg,
@@ -170,4 +175,9 @@ export const MARKET_MEDIA: Record<string, StaticImageData> = {
   mfdoom_jaguar_skills_drop: mfdoomJaguarSkillsDropImg,
   mfdoom_easter_egg_multiverse: mfdoomEasterEggMultiverseImg,
   avengers_doomsday_boxoffice: avengersDoomsdayBoxofficeImg,
+  a24_the_debut_reel: a24TheDebutPosterImg,
+  a24_club_kid_reel: a24ClubKidPosterImg,
+  misfits_dazn_doubleheader: misfitsDemoorPosterImg,
+  social_fayaz_jonny_dodge: socialFayazJonnyDodgePosterImg,
+  wizkhalifa_strava_pullup: wizkhalifaStravaPullupPosterImg,
 };

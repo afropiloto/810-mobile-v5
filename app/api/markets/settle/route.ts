@@ -2,6 +2,7 @@ import {NextRequest, NextResponse} from 'next/server';
 import type {BidSide} from '@/lib/parimutuel';
 import {ensureStoreHydrated, settleServerMarket} from '@/lib/server-store';
 import {
+  getAdminSessionOperator,
   getVerifiedPlayerId,
   isAdminAuthorized,
   isSameOriginPost,
@@ -38,7 +39,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = settleServerMarket(marketId, winningSide, playerId, 'admin');
+    const actorUsername = getAdminSessionOperator(req)?.username || 'admin';
+    const result = settleServerMarket(marketId, winningSide, playerId, actorUsername);
     if (!result.ok) {
       return NextResponse.json(result, {status: 400});
     }

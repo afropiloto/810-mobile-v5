@@ -12,6 +12,8 @@ import {
   calculateParimutuelQuote,
   formatCoinAmount,
   getSideDisplayLabel,
+  MIN_LOCKIN_ATTN,
+  STAKE_PRESET_AMOUNTS,
 } from '@/lib/parimutuel';
 
 interface BidSlipPanelProps {
@@ -31,8 +33,6 @@ interface BidSlipPanelProps {
   onOpenDailyAttn: () => void;
 }
 
-const PRESET_STAKES = [500, 2500, 5000, 10000];
-
 export default function BidSlipPanel({
   market,
   selectedSide,
@@ -44,7 +44,7 @@ export default function BidSlipPanel({
   onPlaceBid,
   onOpenDailyAttn,
 }: BidSlipPanelProps) {
-  const [stakeInput, setStakeInput] = useState<string>('5000');
+  const [stakeInput, setStakeInput] = useState<string>(String(MIN_LOCKIN_ATTN));
   const [hasEditedStake, setHasEditedStake] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -56,11 +56,13 @@ export default function BidSlipPanel({
   const rawStake = Math.max(0, Math.round(Number(stakeInput) || 0));
   const autoAdjustedStake =
     privySession && !hasEditedStake && roundedBalance > 0 && rawStake > roundedBalance
-      ? roundedBalance >= 2500
-        ? 2500
-        : roundedBalance >= 500
-          ? 500
-          : roundedBalance
+      ? roundedBalance >= 500
+        ? 500
+        : roundedBalance >= 250
+          ? 250
+          : roundedBalance >= MIN_LOCKIN_ATTN
+            ? MIN_LOCKIN_ATTN
+            : roundedBalance
       : rawStake;
   const parsedStake = autoAdjustedStake;
   const displayStakeValue =
@@ -95,8 +97,11 @@ export default function BidSlipPanel({
       setFeedback({type: 'error', text: 'This market has already settled.'});
       return;
     }
-    if (parsedStake <= 0) {
-      setFeedback({type: 'error', text: 'Enter an amount above zero.'});
+    if (parsedStake < MIN_LOCKIN_ATTN) {
+      setFeedback({
+        type: 'error',
+        text: `Minimum lockIn is ${MIN_LOCKIN_ATTN} ATTN.`,
+      });
       return;
     }
     if (parsedStake > roundedBalance) {
@@ -200,7 +205,7 @@ export default function BidSlipPanel({
               id={`stake-input-${market.id}`}
               type="number"
               inputMode="numeric"
-              min="1"
+              min={MIN_LOCKIN_ATTN}
               step="1"
               value={displayStakeValue}
               onChange={(e) => {
@@ -208,7 +213,7 @@ export default function BidSlipPanel({
                 setStakeInput(e.target.value);
                 setFeedback(null);
               }}
-              className="w-full min-h-[40px] rounded-xl border border-white/15 bg-[#100F12] px-3 pr-14 font-mono text-sm font-bold tabular-nums text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
+              className="w-full min-h-[40px] rounded-xl border border-white/15 bg-[#100F12] px-3 pr-14 font-mono text-base md:text-sm font-bold tabular-nums text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
             />
             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] font-bold text-[#FEC70A]">
               ATTN
@@ -216,7 +221,7 @@ export default function BidSlipPanel({
           </div>
 
           <div className="mt-1.5 grid grid-cols-5 gap-1.5">
-            {PRESET_STAKES.map((preset) => (
+            {STAKE_PRESET_AMOUNTS.map((preset) => (
               <button
                 key={preset}
                 type="button"

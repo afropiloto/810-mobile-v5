@@ -7,7 +7,11 @@ import {
   settleServerMarket,
   syncControllerMarkets,
 } from '@/lib/server-store';
-import {isAdminAuthorized, isSameOriginPost} from '@/lib/session-auth';
+import {
+  getAdminSessionOperator,
+  isAdminAuthorized,
+  isSameOriginPost,
+} from '@/lib/session-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -185,6 +189,7 @@ export async function POST(req: NextRequest) {
   if (!isAdminAuthorized(req)) {
     return NextResponse.json({ok: false, error: 'Unauthorized'}, {status: 401});
   }
+  const actorUsername = getAdminSessionOperator(req)?.username || 'admin';
   await ensureStoreHydrated();
   try {
     const body = (await req.json()) as Record<string, unknown>;
@@ -220,7 +225,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const res = settleServerMarket(marketId, winningSide, undefined, 'admin');
+      const res = settleServerMarket(marketId, winningSide, undefined, actorUsername);
       return NextResponse.json(res, {status: res.ok ? 200 : 400});
     }
 
@@ -235,6 +240,7 @@ export async function POST(req: NextRequest) {
       }
       const res = adminManageMarkets({
         action: 'create',
+        actorUsername,
         market: built.market,
       });
       return NextResponse.json(res, {status: res.ok ? 200 : 400});
@@ -243,6 +249,7 @@ export async function POST(req: NextRequest) {
     if (body.action === 'update_settings') {
       const res = adminManageMarkets({
         action: 'update_settings',
+        actorUsername,
         defaultResolutionMode:
           body.defaultResolutionMode === 'MANUAL' ||
           body.defaultResolutionMode === 'API_AUTO' ||
@@ -260,6 +267,7 @@ export async function POST(req: NextRequest) {
     if (body.action === 'revive_expired') {
       const res = adminManageMarkets({
         action: 'revive_expired',
+        actorUsername,
         closesInSeconds:
           typeof body.closesInSeconds === 'number'
             ? body.closesInSeconds
@@ -315,6 +323,7 @@ export async function PATCH(req: NextRequest) {
   if (!isAdminAuthorized(req)) {
     return NextResponse.json({ok: false, error: 'Unauthorized'}, {status: 401});
   }
+  const actorUsername = getAdminSessionOperator(req)?.username || 'admin';
   await ensureStoreHydrated();
   try {
     const body = (await req.json()) as Record<string, unknown>;
@@ -332,6 +341,7 @@ export async function PATCH(req: NextRequest) {
 
     const res = adminManageMarkets({
       action: 'update_metric',
+      actorUsername,
       marketId: String(body.marketId || ''),
       currentMetricValue:
         typeof body.currentMetricValue === 'number'

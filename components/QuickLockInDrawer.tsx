@@ -13,6 +13,9 @@ import {
   calculateParimutuelQuote,
   formatCoinAmount,
   getSideDisplayLabel,
+  MIN_LOCKIN_ATTN,
+  STAKE_PRESET_AMOUNTS,
+  STARTING_ATTN_BALANCE,
 } from '@/lib/parimutuel';
 
 interface QuickLockInDrawerProps {
@@ -34,8 +37,6 @@ interface QuickLockInDrawerProps {
   onOpenDailyAttn: () => void;
 }
 
-const QUICK_AMOUNTS = [500, 2500, 5000, 10000];
-
 export default function QuickLockInDrawer({
   isOpen,
   onClose,
@@ -49,7 +50,7 @@ export default function QuickLockInDrawer({
   onPlaceBid,
   onOpenDailyAttn,
 }: QuickLockInDrawerProps) {
-  const [stakeInput, setStakeInput] = useState<string>('5000');
+  const [stakeInput, setStakeInput] = useState<string>(String(MIN_LOCKIN_ATTN));
   const [hasEditedStake, setHasEditedStake] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -60,11 +61,13 @@ export default function QuickLockInDrawer({
   const rawStake = Math.max(0, Math.round(Number(stakeInput) || 0));
   const autoAdjustedStake =
     privySession && !hasEditedStake && roundedBalance > 0 && rawStake > roundedBalance
-      ? roundedBalance >= 2500
-        ? 2500
-        : roundedBalance >= 500
-          ? 500
-          : roundedBalance
+      ? roundedBalance >= 500
+        ? 500
+        : roundedBalance >= 250
+          ? 250
+          : roundedBalance >= MIN_LOCKIN_ATTN
+            ? MIN_LOCKIN_ATTN
+            : roundedBalance
       : rawStake;
   const parsedStake = autoAdjustedStake;
   const displayStakeValue =
@@ -96,8 +99,8 @@ export default function QuickLockInDrawer({
       setErrorText('This market is already settled.');
       return;
     }
-    if (parsedStake <= 0) {
-      setErrorText('Enter an amount above zero.');
+    if (parsedStake < MIN_LOCKIN_ATTN) {
+      setErrorText(`Minimum lockIn is ${MIN_LOCKIN_ATTN} ATTN.`);
       return;
     }
     if (parsedStake > roundedBalance) {
@@ -204,7 +207,7 @@ export default function QuickLockInDrawer({
                   <input
                     type="number"
                     inputMode="numeric"
-                    min="1"
+                    min={MIN_LOCKIN_ATTN}
                     step="1"
                     value={displayStakeValue}
                     onChange={(e) => {
@@ -238,7 +241,7 @@ export default function QuickLockInDrawer({
               </div>
 
               <div className="grid grid-cols-5 gap-1.5">
-                {QUICK_AMOUNTS.map((preset) => (
+                {STAKE_PRESET_AMOUNTS.map((preset) => (
                   <button
                     key={preset}
                     type="button"
@@ -335,7 +338,10 @@ export default function QuickLockInDrawer({
                   className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#FEC70A] px-4 text-sm font-bold text-black active:scale-[0.98] transition-all cursor-pointer"
                 >
                   <LogIn className="h-4 w-4" aria-hidden="true" />
-                  <span>Sign in with social to lockIn (+25,000 ATTN)</span>
+                  <span>
+                    Sign in with social to lockIn (+
+                    {STARTING_ATTN_BALANCE.toLocaleString('en-US')} ATTN)
+                  </span>
                 </button>
               ) : (
                 <button

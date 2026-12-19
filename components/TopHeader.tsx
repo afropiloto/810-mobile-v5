@@ -2,7 +2,7 @@
 
 import {Crown, LayoutPanelLeft, LogIn, Smartphone, Sparkles} from 'lucide-react';
 import type {PrivySession} from '@/lib/parimutuel';
-import {formatCompactCount} from '@/lib/parimutuel';
+import {formatCompactCount, STARTING_ATTN_BALANCE} from '@/lib/parimutuel';
 import BrandWordmark, {SpectrumRule} from './BrandWordmark';
 import SocialBrandLogo from './SocialBrandLogo';
 
@@ -38,12 +38,12 @@ export default function TopHeader({
     <header
       className={
         isMobileFullBleedFeed
-          ? 'fixed inset-x-0 top-0 z-30 bg-gradient-to-b from-black/80 via-black/35 to-transparent pt-[env(safe-area-inset-top)] md:relative md:shrink-0 md:bg-black/95 md:backdrop-blur-md md:pt-0'
+          ? 'fixed inset-x-0 top-0 z-30 bg-gradient-to-b from-black/80 via-black/35 to-transparent pt-[env(safe-area-inset-top)] md:relative md:shrink-0 md:bg-black/95 md:backdrop-blur-md md:pt-0 [@media(max-height:540px)]:relative [@media(max-height:540px)]:shrink-0 [@media(max-height:540px)]:border-b [@media(max-height:540px)]:border-white/10 [@media(max-height:540px)]:bg-black [@media(max-height:540px)]:pt-0'
           : 'sticky top-0 z-30 border-b border-white/10 bg-black/85 backdrop-blur-md pt-[env(safe-area-inset-top)] md:border-b-0 md:bg-black/95 md:pt-0'
       }
     >
-      {/* Wide / Whop / Desktop 3-Zone Top Bar (md: 768px+) */}
-      <div className="mx-auto hidden h-14 lg:h-16 max-w-[1680px] items-center gap-3 lg:gap-6 px-4 xl:px-5 2xl:px-6 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+      {/* Wide / Whop / Desktop 3-Zone Top Bar (md: 768px+, hidden on short rotated phones) */}
+      <div className="mx-auto hidden h-14 lg:h-16 max-w-[1680px] items-center gap-3 lg:gap-6 px-4 xl:px-5 2xl:px-6 md:grid [@media(max-height:540px)]:hidden md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         {/* Zone 1: Single-element Brand Wordmark */}
         <button
           type="button"
@@ -164,8 +164,8 @@ export default function TopHeader({
         </div>
       </div>
 
-      {/* Mobile Compact Header (< 768px; translucent overlay on mobile hero feed so zero top seam) */}
-      <div className="flex h-12 items-center justify-between gap-2 px-3 sm:px-4 md:hidden">
+      {/* Mobile Compact Header (< 768px or short rotated phones) */}
+      <div className="flex h-12 [@media(max-height:540px)]:h-10 w-full max-w-full items-center justify-between gap-2 overflow-hidden px-3 sm:px-4 md:hidden [@media(max-height:540px)]:flex">
         <button
           type="button"
           onClick={() => onChangeView('feed')}
@@ -175,16 +175,16 @@ export default function TopHeader({
           <BrandWordmark size="sm" priority />
         </button>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
           <button
             type="button"
             onClick={privySession ? onOpenDailyDrop : onOpenPrivyLogin}
             aria-label={
               privySession
                 ? 'Open free daily ATTN balance'
-                : 'Sign in for 25,000 free ATTN'
+                : `Sign in for ${STARTING_ATTN_BALANCE.toLocaleString('en-US')} free ATTN`
             }
-            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#FEC70A]/40 bg-black/75 backdrop-blur-md px-2.5 text-[11px] font-mono font-bold tabular-nums text-[#FEC70A] whitespace-nowrap shrink-0 cursor-pointer hover:border-[#FEC70A]"
+            className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-lg border border-[#FEC70A]/40 bg-black/75 backdrop-blur-md px-2 text-[11px] font-mono font-bold tabular-nums text-[#FEC70A] whitespace-nowrap cursor-pointer hover:border-[#FEC70A]"
           >
             <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span>
@@ -197,10 +197,10 @@ export default function TopHeader({
           <button
             type="button"
             onClick={onOpenPrivyLogin}
-            className={`inline-flex min-h-[36px] max-w-[165px] sm:max-w-[200px] items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex min-h-[36px] min-w-0 max-w-[118px] sm:max-w-[175px] items-center gap-1.5 rounded-lg px-2 text-[11px] font-bold whitespace-nowrap cursor-pointer ${
               privySession
                 ? 'border border-[#F7DBB0]/20 bg-black/75 backdrop-blur-md text-[#FAF4EA]'
-                : 'bg-[#FEC70A] text-black'
+                : 'shrink-0 bg-[#FEC70A] text-black'
             }`}
           >
             {privySession ? (
@@ -215,7 +215,7 @@ export default function TopHeader({
         </div>
       </div>
 
-      <div className="hidden md:block">
+      <div className="hidden md:block [@media(max-height:540px)]:hidden">
         <SpectrumRule />
       </div>
     </header>

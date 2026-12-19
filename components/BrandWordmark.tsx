@@ -9,7 +9,7 @@ interface BrandWordmarkProps {
 }
 
 const SIZE_CLASSES = {
-  sm: 'h-[26px] w-[128px]',
+  sm: 'h-[22px] w-[108px] sm:h-[26px] sm:w-[128px]',
   md: 'h-[32px] w-[157px]',
   lg: 'h-[40px] w-[196px]',
 } as const;
