@@ -28,10 +28,12 @@ const CAUSE_OPTIONS: SelectOption[] = DONATION_CAUSES.map((cause) => ({
 
 interface CreatorClaimPageClientProps {
   initialMarket: AttentionMarket;
+  claimToken?: string;
 }
 
 export default function CreatorClaimPageClient({
   initialMarket,
+  claimToken,
 }: CreatorClaimPageClientProps) {
   const [market, setMarket] = useState<AttentionMarket>(initialMarket);
   const [recipientHandle, setRecipientHandle] = useState(initialMarket.handle);
@@ -49,6 +51,7 @@ export default function CreatorClaimPageClient({
         body: JSON.stringify({
           marketId: market.id,
           action,
+          ...(claimToken ? {claimToken} : {}),
           recipientHandle: recipientHandle.trim() || market.handle,
           donatedCause: selectedCause,
         }),
@@ -206,7 +209,9 @@ export default function CreatorClaimPageClient({
           <div className="flex items-center gap-2 border-t border-white/10 pt-3 text-[11px] text-zinc-500">
             <Gift className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>
-              810 Creator Pool Claim Link · Token {market.creatorPool.claimToken}
+              {claimToken
+                ? 'Verified private creator pool claim link'
+                : 'Public creator pool summary · Claiming requires the creator’s private link or admin verification'}
             </span>
           </div>
         </section>

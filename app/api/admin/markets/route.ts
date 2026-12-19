@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import {NextRequest, NextResponse} from 'next/server';
 import {assertSafePublicHttpUrl} from '@/lib/feed-controller';
 import type {AttentionMarket, BidSide, MarketStatus, ResolutionMode} from '@/lib/parimutuel';
@@ -156,7 +157,8 @@ function buildAdminMarketPayload(
       ),
       claimStatus: 'UNCLAIMED',
       claimToken:
-        String(rawCreatorPool?.claimToken || '').trim() || `claim-${slug}`,
+        String(rawCreatorPool?.claimToken || '').trim() ||
+        `claim-${crypto.randomBytes(16).toString('base64url')}`,
       notified: Boolean(rawCreatorPool?.notified),
     },
     recentActivity: Array.isArray(raw.recentActivity)
@@ -247,6 +249,13 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.action === 'update_settings') {
+      const currentOp = getAdminSessionOperator(req);
+      if (currentOp?.role !== 'owner') {
+        return NextResponse.json(
+          {ok: false, error: 'Only an owner account can update global platform settings.'},
+          {status: 403}
+        );
+      }
       const res = adminManageMarkets({
         action: 'update_settings',
         actorUsername,
@@ -265,11 +274,19 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.action === 'revive_expired') {
+      const currentOp = getAdminSessionOperator(req);
+      if (currentOp?.role !== 'owner') {
+        return NextResponse.json(
+          {ok: false, error: 'Only an owner account can reopen expired or settled markets.'},
+          {status: 403}
+        );
+      }
       const res = adminManageMarkets({
         action: 'revive_expired',
         actorUsername,
         closesInSeconds:
-          typeof body.closesInSeconds === 'number'
+          typeof body.closesInSeconds === 'number' &&
+          Number.isFinite(body.closesInSeconds)
             ? body.closesInSeconds
             : undefined,
       });
@@ -344,11 +361,13 @@ export async function PATCH(req: NextRequest) {
       actorUsername,
       marketId: String(body.marketId || ''),
       currentMetricValue:
-        typeof body.currentMetricValue === 'number'
+        typeof body.currentMetricValue === 'number' &&
+        Number.isFinite(body.currentMetricValue)
           ? body.currentMetricValue
           : undefined,
       closesInSeconds:
-        typeof body.closesInSeconds === 'number'
+        typeof body.closesInSeconds === 'number' &&
+        Number.isFinite(body.closesInSeconds)
           ? body.closesInSeconds
           : undefined,
       resolutionMode,

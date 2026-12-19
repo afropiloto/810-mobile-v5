@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {NextRequest, NextResponse} from 'next/server';
@@ -97,6 +98,49 @@ function getYouTubeVideoId(url: URL): string | null {
   return /^[a-zA-Z0-9_-]{11}$/.test(candidate) ? candidate : null;
 }
 
+async function safeFetchPublicUrl(
+  initialUrl: URL,
+  init: RequestInit,
+  timeoutMs: number,
+  maxRedirects = 3
+): Promise<{res: Response | null; finalUrl: string}> {
+  let currentUrl = initialUrl;
+  for (let hop = 0; hop <= maxRedirects; hop += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(currentUrl.toString(), {
+        ...init,
+        redirect: 'manual',
+        signal: controller.signal,
+      });
+      if (
+        res.status >= 300 &&
+        res.status < 400 &&
+        hop < maxRedirects
+      ) {
+        const location = res.headers.get('location');
+        if (!location) {
+          return {res: null, finalUrl: currentUrl.toString()};
+        }
+        const resolved = new URL(location, currentUrl);
+        const safeNext = assertSafePublicHttpUrl(resolved.toString());
+        if (!safeNext) {
+          return {res: null, finalUrl: currentUrl.toString()};
+        }
+        currentUrl = safeNext;
+        continue;
+      }
+      return {res, finalUrl: currentUrl.toString()};
+    } catch {
+      return {res: null, finalUrl: currentUrl.toString()};
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return {res: null, finalUrl: currentUrl.toString()};
+}
+
 export async function POST(req: NextRequest) {
   if (!isSameOriginPost(req)) {
     return NextResponse.json(
@@ -182,29 +226,23 @@ export async function POST(req: NextRequest) {
     const fetchPageHtml = async (
       userAgent: string
     ): Promise<{html: string; finalUrl: string}> => {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
-      try {
-        const res = await fetch(safeInitialUrl.toString(), {
+      const {res, finalUrl} = await safeFetchPublicUrl(
+        safeInitialUrl,
+        {
           headers: {
             'User-Agent': userAgent,
             Accept: 'text/html,application/xhtml+xml',
           },
-          redirect: 'follow',
-          signal: controller.signal,
-        });
-        const resolvedUrl = res.url || safeInitialUrl.toString();
-        if (res.url && !assertSafePublicHttpUrl(res.url)) {
-          return {html: '', finalUrl: safeInitialUrl.toString()};
-        }
-        return {
-          html: res.ok ? await res.text() : '',
-          finalUrl: resolvedUrl,
-        };
+        },
+        6000
+      );
+      if (!res || !res.ok) {
+        return {html: '', finalUrl};
+      }
+      try {
+        return {html: await res.text(), finalUrl};
       } catch {
-        return {html: '', finalUrl: safeInitialUrl.toString()};
-      } finally {
-        clearTimeout(timeoutId);
+        return {html: '', finalUrl};
       }
     };
 
@@ -325,14 +363,13 @@ export async function POST(req: NextRequest) {
     const safeOgImageUrl = ogImage ? assertSafePublicHttpUrl(ogImage) : null;
     if (safeOgImageUrl) {
       try {
-        const imgController = new AbortController();
-        const imgTimer = setTimeout(() => imgController.abort(), 4500);
-        const imgRes = await fetch(safeOgImageUrl.toString(), {
-          headers: {'User-Agent': 'Mozilla/5.0'},
-          signal: imgController.signal,
-        });
-        clearTimeout(imgTimer);
-        if (imgRes.ok) {
+        const {res: imgRes} = await safeFetchPublicUrl(
+          safeOgImageUrl,
+          {headers: {'User-Agent': 'Mozilla/5.0'}},
+          4500
+        );
+        const contentType = imgRes?.headers.get('content-type') || '';
+        if (imgRes?.ok && /^image\//i.test(contentType)) {
           const arrayBuf = await imgRes.arrayBuffer();
           if (arrayBuf.byteLength > 0 && arrayBuf.byteLength <= 4_000_000) {
             if (!fs.existsSync(MEDIA_CACHE_DIR)) {
@@ -364,14 +401,16 @@ export async function POST(req: NextRequest) {
 
     if (safeVideoCandidateUrl) {
       try {
-        const vidController = new AbortController();
-        const vidTimer = setTimeout(() => vidController.abort(), 9000);
-        const vidRes = await fetch(safeVideoCandidateUrl.toString(), {
-          headers: {'User-Agent': 'Mozilla/5.0'},
-          signal: vidController.signal,
-        });
-        clearTimeout(vidTimer);
-        if (vidRes.ok) {
+        const {res: vidRes} = await safeFetchPublicUrl(
+          safeVideoCandidateUrl,
+          {headers: {'User-Agent': 'Mozilla/5.0'}},
+          9000
+        );
+        const contentType = vidRes?.headers.get('content-type') || '';
+        if (
+          vidRes?.ok &&
+          (/^(video\/|application\/octet-stream)/i.test(contentType) || !contentType)
+        ) {
           const vidBuf = await vidRes.arrayBuffer();
           if (vidBuf.byteLength > 0 && vidBuf.byteLength <= 25_000_000) {
             if (!fs.existsSync(MEDIA_CACHE_DIR)) {
@@ -436,7 +475,7 @@ export async function POST(req: NextRequest) {
       creatorPool: {
         ccAmount: 2500,
         claimStatus: 'UNCLAIMED',
-        claimToken: `claim-${slug}`,
+        claimToken: `claim-${crypto.randomBytes(16).toString('base64url')}`,
         notified: false,
       },
       recentActivity: [],

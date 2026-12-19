@@ -69,7 +69,10 @@ export default function CreatorClaimModal({
 
   if (!market) return null;
 
-  const claimPath = `/claim/${market.creatorPool.claimToken}`;
+  const hasPrivateToken = Boolean(market.creatorPool.claimToken);
+  const claimPath = hasPrivateToken
+    ? `/claim/${market.creatorPool.claimToken}`
+    : `/claim/${market.id}`;
   const fullClaimUrl = origin ? `${origin}${claimPath}` : claimPath;
 
   const effectiveHandle = recipientHandle.trim() || market.handle;
