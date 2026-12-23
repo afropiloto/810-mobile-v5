@@ -91,7 +91,7 @@ import socialFayazJonnyDodgePosterImg from '@/src/assets/images/social_fayaz_jon
 import wizkhalifaStravaPullupPosterImg from '@/src/assets/images/wizkhalifa_strava_pullup_poster.jpg';
 import acactivityFerrariMonzaPosterImg from '@/src/assets/images/acactivity_ferrari_monza_poster.jpg';
 import nicekicksVictorVictorAf1PosterImg from '@/src/assets/images/nicekicks_victorvictor_af1_poster.jpg';
-import victorvictorIlCaosMiamiPosterImg from '@/src/assets/images/victorvictor_ilcaos_miami_poster.jpg';
+import stevenvictorBensowaPosterImg from '@/src/assets/images/stevenvictor_bensowa_poster.jpg';
 
 export const MARKET_MEDIA: Record<string, StaticImageData> = {
   athlete_tunnel: athleteTunnelImg,
@@ -185,5 +185,5 @@ export const MARKET_MEDIA: Record<string, StaticImageData> = {
   wizkhalifa_strava_pullup: wizkhalifaStravaPullupPosterImg,
   acactivity_ferrari_monza: acactivityFerrariMonzaPosterImg,
   nicekicks_victorvictor_af1: nicekicksVictorVictorAf1PosterImg,
-  victorvictor_ilcaos_miami: victorvictorIlCaosMiamiPosterImg,
+  stevenvictor_bensowa_reel: stevenvictorBensowaPosterImg,
 };
