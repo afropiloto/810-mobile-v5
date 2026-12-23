@@ -165,6 +165,47 @@ export default function AttentionMarketsApp() {
     setAudioNeedsGesture(true);
   }, []);
 
+  const handleAudioUnlocked = useCallback(() => {
+    setAudioNeedsGesture(false);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !audioNeedsGesture || isVideoMuted) {
+      return;
+    }
+    const unlockAudioFromGesture = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-video-mute-btn="true"]')) return;
+      if (target?.closest('[data-video-canvas="true"]')) return;
+      const activeVideos = document.querySelectorAll<HTMLVideoElement>(
+        'video[data-active-video="true"]'
+      );
+      activeVideos.forEach((vid) => {
+        vid.muted = false;
+        if (vid.paused) {
+          vid.play().catch(() => {});
+        }
+      });
+      setAudioNeedsGesture(false);
+    };
+    window.addEventListener('click', unlockAudioFromGesture, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener('keydown', unlockAudioFromGesture, {
+      capture: true,
+      passive: true,
+    });
+    return () => {
+      window.removeEventListener('click', unlockAudioFromGesture, {
+        capture: true,
+      });
+      window.removeEventListener('keydown', unlockAudioFromGesture, {
+        capture: true,
+      });
+    };
+  }, [audioNeedsGesture, isVideoMuted]);
+
   const handleDetectedMediaLayout = useCallback(
     (marketId: string, layout: 'portrait' | 'landscape') => {
       setLandscapeMarketIds((prev) => {
@@ -859,10 +900,6 @@ export default function AttentionMarketsApp() {
   };
 
   const handleOpenCreatorClaim = (marketId: string) => {
-    if (!privySession) {
-      requireSocialSignIn('Sign in with a social account to access creator pools');
-      return;
-    }
     setActiveMarketId(marketId);
     setClaimMarketId(marketId);
   };
@@ -871,9 +908,20 @@ export default function AttentionMarketsApp() {
     marketId: string,
     action: 'notify' | 'claim' | 'donate',
     options?: {recipientHandle?: string; donatedCause?: string}
-  ): Promise<{ok: boolean; error?: string}> => {
+  ): Promise<{
+    ok: boolean;
+    error?: string;
+    xpEarned?: number;
+    attnEarned?: number;
+    alreadyAmplified?: boolean;
+    amplifierCount?: number;
+  }> => {
     if (!privySession) {
-      requireSocialSignIn('Sign in with a social account to update creator pools');
+      requireSocialSignIn(
+        action === 'notify'
+          ? 'Sign in to amplify this creator & earn XP + ATTN'
+          : 'Sign in as the post owner to claim or donate this creator pool'
+      );
       return {ok: false, error: 'Sign in with a social account to continue.'};
     }
     try {
@@ -894,12 +942,28 @@ export default function AttentionMarketsApp() {
         }
         return {ok: false, error: data.error || 'Could not update creator pool.'};
       }
+      if (data.account) {
+        if (typeof data.account.ccBalance === 'number') {
+          setCcBalance(data.account.ccBalance);
+        }
+        if (typeof data.account.xp === 'number') {
+          setXp(data.account.xp);
+        }
+      }
       if (data.market) {
         setMarkets((prev) =>
           prev.map((m) => (m.id === marketId ? data.market : m))
         );
         if (action === 'notify') {
-          showToast(`Sent claim link notification to ${data.market.handle}`);
+          if (data.alreadyAmplified) {
+            showToast(
+              `Already amplified ${data.market.handle} — share externally for more reach`
+            );
+          } else {
+            showToast(
+              `Amplified ${data.market.handle} · +${data.xpEarned ?? 0} XP · +${data.attnEarned ?? 0} ATTN`
+            );
+          }
         } else if (action === 'claim') {
           showToast(
             `Claimed creator pool for ${data.market.creatorPool.recipientHandle || data.market.handle}`
@@ -910,7 +974,17 @@ export default function AttentionMarketsApp() {
           );
         }
       }
-      return {ok: true};
+      return {
+        ok: true,
+        xpEarned: typeof data.xpEarned === 'number' ? data.xpEarned : undefined,
+        attnEarned:
+          typeof data.attnEarned === 'number' ? data.attnEarned : undefined,
+        alreadyAmplified: Boolean(data.alreadyAmplified),
+        amplifierCount:
+          typeof data.amplifierCount === 'number'
+            ? data.amplifierCount
+            : undefined,
+      };
     } catch {
       return {ok: false, error: 'Network error updating creator pool.'};
     }
@@ -1434,6 +1508,7 @@ export default function AttentionMarketsApp() {
                               onOpenShare={(id) => setShareMarketId(id)}
                               onToggleVideoMute={handleToggleVideoMute}
                               onAudioNeedsGesture={handleAudioNeedsGesture}
+                              onAudioUnlocked={handleAudioUnlocked}
                               onOriginalPostClick={handleOriginalPostClick}
                               onDetectedMediaLayout={handleDetectedMediaLayout}
                             />
@@ -1754,6 +1829,39 @@ export default function AttentionMarketsApp() {
         market={claimDrawerMarket}
         isOpen={claimDrawerMarket !== null}
         onClose={() => setClaimMarketId(null)}
+        sessionHandle={privySession?.handle ?? null}
+        sessionToken={sessionToken}
+        isSignedIn={Boolean(privySession)}
+        isLiked={claimDrawerMarket ? Boolean(likedIds[claimDrawerMarket.id]) : false}
+        isFollowing={
+          claimDrawerMarket
+            ? Boolean(followedCreators[claimDrawerMarket.handle])
+            : false
+        }
+        onRequireSignIn={(msg) => requireSocialSignIn(msg)}
+        onToggleLike={handleToggleLike}
+        onToggleFollow={handleToggleFollow}
+        onOriginalPostClick={handleOriginalPostClick}
+        onShared={(sharedId, label) => {
+          showToast(label);
+          fetch('/api/social/metrics', {
+            method: 'POST',
+            headers: authHeaders({'Content-Type': 'application/json'}),
+            body: JSON.stringify({marketId: sharedId, action: 'share'}),
+          })
+            .then((res) => res.json())
+            .then((data) => {
+              if (data.ok && data.market) {
+                setMarkets((prev) =>
+                  prev.map((m) => (m.id === data.market.id ? data.market : m))
+                );
+              }
+              if (data.account && typeof data.account.xp === 'number') {
+                setXp(data.account.xp);
+              }
+            })
+            .catch(() => {});
+        }}
         onCreatorAction={handleCreatorClaimAction}
       />
 

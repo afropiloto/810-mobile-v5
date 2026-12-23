@@ -51,7 +51,7 @@ export default function TopHeader({
           aria-label="810 home"
           className="justify-self-start flex items-center whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FEC70A] rounded"
         >
-          <BrandWordmark size="md" priority />
+          <BrandWordmark size="md" />
         </button>
 
         {/* Zone 2: Stationary centered single-line text navigation links */}
@@ -172,7 +172,7 @@ export default function TopHeader({
           aria-label="810 home"
           className="flex items-center whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <BrandWordmark size="sm" priority />
+          <BrandWordmark size="sm" />
         </button>
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">

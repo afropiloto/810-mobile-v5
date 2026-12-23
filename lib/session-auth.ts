@@ -273,7 +273,7 @@ export function signAdminSessionCookie(operator?: AdminSessionOperator): string 
   return `${payload}.${sig}`;
 }
 
-function verifyAdminSessionCookie(
+export function verifyAdminSessionCookie(
   rawCookie?: string | null
 ): AdminSessionOperator | null {
   if (!rawCookie) return null;

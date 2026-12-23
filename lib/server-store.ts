@@ -25,6 +25,8 @@ import type {
   UserBid,
 } from './parimutuel';
 import {
+  AMPLIFY_REWARD_ATTN,
+  AMPLIFY_REWARD_XP,
   calculateParimutuelQuote,
   DAILY_CLAIM_ATTN,
   getXpTier,
@@ -294,16 +296,12 @@ function todayUtcKey(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function cloneMarketDeep(market: AttentionMarket): AttentionMarket {
+  return structuredClone(market);
+}
+
 function createInitialMarketsCopy(): AttentionMarket[] {
-  return INITIAL_MARKETS.map((m) => ({
-    ...m,
-    pools: {
-      CC: {...m.pools.CC},
-    },
-    creatorPool: {...m.creatorPool},
-    recentActivity: [...m.recentActivity],
-    comments: [...m.comments],
-  }));
+  return INITIAL_MARKETS.map(cloneMarketDeep);
 }
 
 function reconcileMarketsWithInitial(
@@ -320,18 +318,11 @@ function reconcileMarketsWithInitial(
 
   const initialIds = new Set(INITIAL_MARKETS.map((m) => m.id));
 
-  const mergedInitial: AttentionMarket[] = INITIAL_MARKETS.map((init) => {
+  const mergedInitial: AttentionMarket[] = INITIAL_MARKETS.map((rawInit) => {
+    const init = cloneMarketDeep(rawInit);
     const existing = persistedById.get(init.id);
     if (!existing) {
-      return {
-        ...init,
-        pools: {
-          CC: {...init.pools.CC},
-        },
-        creatorPool: {...init.creatorPool},
-        recentActivity: [...init.recentActivity],
-        comments: [...init.comments],
-      };
+      return init;
     }
 
     const shouldReviveExpiredSeed =
@@ -391,9 +382,9 @@ function reconcileMarketsWithInitial(
           ? init.creatorPool.ccAmount
           : (existing.creatorPool?.ccAmount ?? init.creatorPool.ccAmount),
       },
-      recentActivity: [...existing.recentActivity],
+      recentActivity: structuredClone(existing.recentActivity),
       comments: [
-        ...existing.comments.filter((c) => c.id.startsWith('cmt-')),
+        ...structuredClone(existing.comments.filter((c) => c.id.startsWith('cmt-'))),
         ...init.comments,
       ],
     };
@@ -401,16 +392,19 @@ function reconcileMarketsWithInitial(
 
   const extraAdminMarkets = persistedMarkets
     .filter((m) => !initialIds.has(m.id))
-    .map((m) => ({
-      ...m,
-      pools: {
-        CC: {...(m.pools?.CC ?? {yes: 25000, no: 25000})},
-      },
-      creatorPool: {
-        ...m.creatorPool,
-        ccAmount: m.creatorPool?.ccAmount ?? 2500,
-      },
-    }));
+    .map((m) => {
+      const cloned = cloneMarketDeep(m);
+      return {
+        ...cloned,
+        pools: {
+          CC: {...(cloned.pools?.CC ?? {yes: 25000, no: 25000})},
+        },
+        creatorPool: {
+          ...cloned.creatorPool,
+          ccAmount: cloned.creatorPool?.ccAmount ?? 2500,
+        },
+      };
+    });
 
   return [...mergedInitial, ...extraAdminMarkets];
 }
@@ -807,11 +801,21 @@ function makeAuditId(): string {
 export function sanitizeMarketForPublic(
   market: AttentionMarket
 ): AttentionMarket {
+  const {amplifierIds, ...restPool} = market.creatorPool;
+  const amplifierCount =
+    typeof restPool.amplifierCount === 'number'
+      ? restPool.amplifierCount
+      : Array.isArray(amplifierIds)
+        ? amplifierIds.length
+        : restPool.notified
+          ? 1
+          : 0;
   return {
     ...market,
     creatorPool: {
-      ...market.creatorPool,
+      ...restPool,
       claimToken: '',
+      amplifierCount,
     },
   };
 }
@@ -1981,6 +1985,31 @@ export function processDailyAttnAction(params: {
   return {ok: true as const, account: player.account, xpEarned};
 }
 
+export function normalizeOwnerHandle(raw?: string | null): string {
+  if (!raw) return '';
+  return raw.trim().replace(/^@+/, '').toLowerCase();
+}
+
+export function isMarketPostOwner(
+  session: PrivySession | null | undefined,
+  market: AttentionMarket
+): boolean {
+  if (!session?.handle || !market.handle) return false;
+  const userHandle = normalizeOwnerHandle(session.handle);
+  const ownerHandle = normalizeOwnerHandle(market.handle);
+  return Boolean(userHandle && ownerHandle && userHandle === ownerHandle);
+}
+
+export function hasPlayerAmplifiedMarket(
+  playerId: string | undefined,
+  market: AttentionMarket
+): boolean {
+  if (!playerId) return false;
+  return Array.isArray(market.creatorPool.amplifierIds)
+    ? market.creatorPool.amplifierIds.includes(playerId)
+    : false;
+}
+
 export function processCreatorClaimAction(params: {
   marketId: string;
   action: 'notify' | 'claim' | 'donate';
@@ -1988,24 +2017,111 @@ export function processCreatorClaimAction(params: {
   donatedCause?: string;
   actorPlayerId?: string;
   actorLabel?: string;
+  isAdmin?: boolean;
+  hasValidClaimToken?: boolean;
   creditClaimerBalance?: boolean;
 }) {
   const store = getStore();
   const market = findMarketByIdOrToken(params.marketId);
   if (!market) {
-    return {ok: false as const, error: 'Creator pool not found.'};
+    return {ok: false as const, status: 404, error: 'Creator pool not found.'};
   }
 
+  const player = getSignedInPlayer(store, params.actorPlayerId);
+
   if (params.action === 'notify') {
+    const existingIds = Array.isArray(market.creatorPool.amplifierIds)
+      ? [...market.creatorPool.amplifierIds]
+      : [];
+    const baseCount =
+      typeof market.creatorPool.amplifierCount === 'number'
+        ? Math.max(market.creatorPool.amplifierCount, existingIds.length)
+        : existingIds.length;
+
+    let xpEarned = 0;
+    let attnEarned = 0;
+    let alreadyAmplified = false;
+    let updatedAccount: AccountBalanceSnapshot | undefined;
+
     market.creatorPool.notified = true;
+
+    if (player) {
+      if (existingIds.includes(player.playerId)) {
+        alreadyAmplified = true;
+        updatedAccount = player.account;
+      } else {
+        existingIds.push(player.playerId);
+        market.creatorPool.amplifierIds = existingIds;
+        market.creatorPool.amplifierCount = Math.max(
+          baseCount + 1,
+          existingIds.length
+        );
+        market.sharesCount =
+          typeof market.sharesCount === 'number'
+            ? market.sharesCount + 1
+            : Math.max(120, Math.round(market.likesCount * 0.14)) + 1;
+
+        xpEarned = awardPlayerXp(player, AMPLIFY_REWARD_XP);
+        player.account.ccBalance = Math.round(
+          player.account.ccBalance + AMPLIFY_REWARD_ATTN
+        );
+        attnEarned = AMPLIFY_REWARD_ATTN;
+        updatedAccount = player.account;
+        savePlayer(store, player);
+
+        store.auditLog.unshift({
+          id: makeAuditId(),
+          action: 'CREATOR_POOL_AMPLIFY',
+          targetId: market.id,
+          actor: player.session?.handle || player.playerId,
+          timestamp: new Date().toISOString(),
+          details: `Community amplify for ${market.handle} (+${xpEarned} XP, +${attnEarned} ATTN)`,
+        });
+        dbSaveAuditLog(store.auditLog);
+      }
+    } else if (baseCount === 0) {
+      market.creatorPool.amplifierCount = 1;
+    }
+
     saveMarket(market);
     broadcast({type: 'creator_claim_update', market});
-    return {ok: true as const, market: sanitizeMarketForPublic(market)};
+    return {
+      ok: true as const,
+      market: sanitizeMarketForPublic(market),
+      xpEarned,
+      attnEarned,
+      alreadyAmplified,
+      amplifierCount: market.creatorPool.amplifierCount ?? existingIds.length,
+      ...(updatedAccount ? {account: updatedAccount} : {}),
+    };
+  }
+
+  const isOwner = Boolean(player?.session && isMarketPostOwner(player.session, market));
+  const isVerifiedSocialSession =
+    player?.session?.authMethod === 'privy_jwt' ||
+    player?.session?.authMethod === 'social';
+  const authorizedOwner =
+    isOwner && (isVerifiedSocialSession || Boolean(params.hasValidClaimToken));
+
+  if (!params.isAdmin && !authorizedOwner) {
+    if (isOwner) {
+      return {
+        ok: false as const,
+        status: 403,
+        error: `Open ${market.handle}’s private creator claim link or sign in with verified social OAuth to claim or donate.`,
+      };
+    }
+    return {
+      ok: false as const,
+      status: 403,
+      error: `Only the signed-in post owner (${market.handle}) can claim or donate this creator pool.`,
+    };
   }
 
   if (market.creatorPool.claimStatus !== 'UNCLAIMED') {
     return {
       ok: false as const,
+      status: 400,
       error: `Creator pool already ${market.creatorPool.claimStatus.toLowerCase()}.`,
     };
   }
@@ -2016,18 +2132,16 @@ export function processCreatorClaimAction(params: {
   if (params.action === 'claim') {
     market.creatorPool.claimStatus = 'CLAIMED';
     market.creatorPool.claimedAt = new Date().toISOString();
-    market.creatorPool.recipientHandle =
-      params.recipientHandle?.trim() || market.handle;
+    market.creatorPool.recipientHandle = params.isAdmin
+      ? params.recipientHandle?.trim() || market.handle
+      : market.handle;
 
-    if (params.creditClaimerBalance && params.actorPlayerId) {
-      const player = getSignedInPlayer(store, params.actorPlayerId);
-      if (player) {
-        player.account.ccBalance = Math.round(
-          player.account.ccBalance + market.creatorPool.ccAmount
-        );
-        creditedAccount = player.account;
-        savePlayer(store, player);
-      }
+    if ((params.creditClaimerBalance || authorizedOwner) && player) {
+      player.account.ccBalance = Math.round(
+        player.account.ccBalance + market.creatorPool.ccAmount
+      );
+      creditedAccount = player.account;
+      savePlayer(store, player);
     }
 
     store.auditLog.unshift({

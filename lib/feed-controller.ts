@@ -55,6 +55,8 @@ interface ControllerRuntimeState {
   lastSyncAt: string;
   sourceModes: Map<string, FeedSourceMode>;
   lastUpdatedByMarket: Map<string, string>;
+  spotifyToken?: string;
+  spotifyTokenExpiresAt?: number;
 }
 
 declare global {
@@ -401,31 +403,36 @@ export function advanceMarketTelemetry(
         ? Math.round(market.currentMetricValue)
         : Math.max(18, Math.min(210, v.hrvMs + (Math.random() > 0.7 ? (Math.random() > 0.5 ? 1 : -1) : 0)));
 
-    v.bpm = nextBpm;
-    v.strain = nextStrain;
-    v.hrvMs = nextHrv;
-
-    if (v.rivalComparison) {
-      v.rivalComparison.leftBpm = Math.max(
+    let nextRivalComparison = v.rivalComparison ? {...v.rivalComparison} : undefined;
+    if (nextRivalComparison) {
+      nextRivalComparison.leftBpm = Math.max(
         95,
-        Math.min(204, v.rivalComparison.leftBpm + Math.round((Math.random() - 0.48) * 3))
+        Math.min(204, nextRivalComparison.leftBpm + Math.round((Math.random() - 0.48) * 3))
       );
-      v.rivalComparison.rightBpm =
+      nextRivalComparison.rightBpm =
         market.metricLabel === 'BPM'
           ? Math.round(market.currentMetricValue)
           : Math.max(
               95,
-              Math.min(204, v.rivalComparison.rightBpm + Math.round((Math.random() - 0.48) * 3))
+              Math.min(204, nextRivalComparison.rightBpm + Math.round((Math.random() - 0.48) * 3))
             );
       if (Math.random() > 0.65) {
-        v.rivalComparison.leftStrain = Number(
-          Math.min(20.9, v.rivalComparison.leftStrain + 0.1).toFixed(1)
+        nextRivalComparison.leftStrain = Number(
+          Math.min(20.9, nextRivalComparison.leftStrain + 0.1).toFixed(1)
         );
-        v.rivalComparison.rightStrain = Number(
-          Math.min(20.9, v.rivalComparison.rightStrain + 0.1).toFixed(1)
+        nextRivalComparison.rightStrain = Number(
+          Math.min(20.9, nextRivalComparison.rightStrain + 0.1).toFixed(1)
         );
       }
     }
+
+    market.vitalsTelemetry = {
+      ...v,
+      bpm: nextBpm,
+      strain: nextStrain,
+      hrvMs: nextHrv,
+      ...(nextRivalComparison ? {rivalComparison: nextRivalComparison} : {}),
+    };
     vitalsChanged = true;
   }
 
@@ -435,18 +442,23 @@ export function advanceMarketTelemetry(
       Math.min(98.5, st.progressPct + 0.25 + Math.random() * 0.45).toFixed(1)
     );
     if (nextPct !== st.progressPct) {
-      st.progressPct = nextPct;
+      let nextCheckpoints = st.checkpoints;
       if (st.checkpoints.length > 0) {
         const ratio = nextPct / 100;
         const activeIdx = Math.min(
           st.checkpoints.length - 1,
           Math.floor(ratio * st.checkpoints.length)
         );
-        st.checkpoints = st.checkpoints.map((cp, idx) => ({
+        nextCheckpoints = st.checkpoints.map((cp, idx) => ({
           ...cp,
           status: idx < activeIdx ? 'done' : idx === activeIdx ? 'active' : 'upcoming',
         }));
       }
+      market.stravaTelemetry = {
+        ...st,
+        progressPct: nextPct,
+        checkpoints: nextCheckpoints,
+      };
       stravaChanged = true;
     }
   }
@@ -477,16 +489,6 @@ function extractTikTokVideoId(urlStr: string): string | null {
   try {
     const parsed = new URL(urlStr);
     const match = parsed.pathname.match(/\/video\/(\d+)/);
-    return match ? match[1] : null;
-  } catch {
-    return null;
-  }
-}
-
-function extractSpotifyTrackId(urlStr: string): string | null {
-  try {
-    const parsed = new URL(urlStr);
-    const match = parsed.pathname.match(/\/track\/([a-zA-Z0-9]+)/);
     return match ? match[1] : null;
   } catch {
     return null;
@@ -556,11 +558,11 @@ async function fetchRealProviderMetrics(
             ? likeCount
             : market.metricLabel === 'Comments' && Number.isFinite(commentCount)
               ? commentCount
-              : Number.isFinite(viewCount)
+              : market.metricLabel === 'Views' && Number.isFinite(viewCount)
                 ? viewCount
                 : undefined;
         return {
-          verified: true,
+          verified: typeof currentMetricValue === 'number',
           providerApiName: 'youtube_data_v3',
           ...(typeof currentMetricValue === 'number' ? {currentMetricValue} : {}),
           ...(Number.isFinite(likeCount) ? {likesCount: likeCount} : {}),
@@ -598,9 +600,11 @@ async function fetchRealProviderMetrics(
               ? vid.share_count
               : market.metricLabel === 'Comments'
                 ? vid.comment_count
-                : vid.view_count;
+                : market.metricLabel === 'Views'
+                  ? vid.view_count
+                  : undefined;
         return {
-          verified: true,
+          verified: typeof currentMetricValue === 'number',
           providerApiName: 'tiktok_open_v2',
           ...(typeof currentMetricValue === 'number' ? {currentMetricValue} : {}),
           ...(typeof vid.like_count === 'number' ? {likesCount: vid.like_count} : {}),
@@ -638,16 +642,12 @@ async function fetchRealProviderMetrics(
       }
     }
 
-    if (ok && data) {
+    if (ok && data && typeof igLikes === 'number' && market.metricLabel === 'Likes') {
       return {
         verified: true,
         providerApiName: 'meta_instagram_graph',
-        ...(typeof igLikes === 'number'
-          ? {
-              likesCount: igLikes,
-              ...(market.metricLabel === 'Likes' ? {currentMetricValue: igLikes} : {}),
-            }
-          : {}),
+        likesCount: igLikes,
+        currentMetricValue: igLikes,
       };
     }
   }
@@ -676,8 +676,18 @@ async function fetchRealProviderMetrics(
     }
   }
 
-  // 5. Spotify Web API (supports both /track/{id} and /artist/{id})
+  // 5. Spotify Web API (cached client credentials; exact public metric: artist followers)
   let spotifyToken = process.env.SPOTIFY_ACCESS_TOKEN?.trim();
+  const runtime = getRuntime();
+  if (
+    market.socialSource === 'Spotify' &&
+    !spotifyToken &&
+    runtime.spotifyToken &&
+    typeof runtime.spotifyTokenExpiresAt === 'number' &&
+    runtime.spotifyTokenExpiresAt > Date.now()
+  ) {
+    spotifyToken = runtime.spotifyToken;
+  }
   if (
     market.socialSource === 'Spotify' &&
     !spotifyToken &&
@@ -697,31 +707,14 @@ async function fetchRealProviderMetrics(
     });
     if (tokenRes.ok && typeof tokenRes.data?.access_token === 'string') {
       spotifyToken = tokenRes.data.access_token;
+      const expiresInSec = Number(tokenRes.data.expires_in) || 3600;
+      runtime.spotifyToken = spotifyToken;
+      runtime.spotifyTokenExpiresAt = Date.now() + Math.max(60, expiresInSec - 60) * 1000;
     }
   }
   if (market.socialSource === 'Spotify' && spotifyToken && postUrl) {
-    const trackId = extractSpotifyTrackId(postUrl);
-    if (trackId) {
-      const {ok, data} = await fetchJsonWithTimeout(
-        `https://api.spotify.com/v1/tracks/${encodeURIComponent(trackId)}`,
-        {
-          headers: {
-            Authorization: `Bearer ${spotifyToken}`,
-            Accept: 'application/json',
-          },
-        }
-      );
-      if (ok && data) {
-        const popularity = Number(data.popularity);
-        return {
-          verified: true,
-          providerApiName: 'spotify_web_api',
-          ...(Number.isFinite(popularity) && market.metricLabel === 'Likes'
-            ? {likesCount: popularity * 1000}
-            : {}),
-        };
-      }
-    }
+    // Note: Spotify's public /v1/tracks API does not expose stream/listen counts, only popularity (0–100).
+    // Do NOT mark Listens markets as verified from track popularity — keep them on manual resolution or partner feeds.
     const artistId = extractSpotifyArtistId(postUrl);
     if (artistId) {
       const {ok, data} = await fetchJsonWithTimeout(
@@ -737,13 +730,13 @@ async function fetchRealProviderMetrics(
         const followersTotal = Number(
           (data.followers as Record<string, unknown> | undefined)?.total
         );
-        return {
-          verified: true,
-          providerApiName: 'spotify_web_api',
-          ...(Number.isFinite(followersTotal) && market.metricLabel === 'Subscribers'
-            ? {currentMetricValue: followersTotal}
-            : {}),
-        };
+        if (Number.isFinite(followersTotal) && market.metricLabel === 'Subscribers') {
+          return {
+            verified: true,
+            providerApiName: 'spotify_web_api',
+            currentMetricValue: followersTotal,
+          };
+        }
       }
     }
   }

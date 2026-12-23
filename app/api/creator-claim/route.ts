@@ -2,6 +2,9 @@ import {NextRequest, NextResponse} from 'next/server';
 import {
   ensureStoreHydrated,
   findMarketByIdOrToken,
+  getPlayerSessionState,
+  hasPlayerAmplifiedMarket,
+  isMarketPostOwner,
   processCreatorClaimAction,
   sanitizeMarketForPublic,
 } from '@/lib/server-store';
@@ -36,15 +39,45 @@ export async function GET(req: NextRequest) {
   }
 
   const isAdmin = isAdminAuthorized(req);
+  const playerId = getVerifiedPlayerId(req);
+  const playerState = getPlayerSessionState(playerId);
   const matchedSecretToken = timingSafeMatch(
     market.creatorPool.claimToken,
     idOrToken
   );
+  const isPostOwner = isMarketPostOwner(playerState.session, market);
+  const isVerifiedSocialSession =
+    playerState.session?.authMethod === 'privy_jwt' ||
+    playerState.session?.authMethod === 'social';
+  const canClaim =
+    isAdmin || (isPostOwner && (isVerifiedSocialSession || matchedSecretToken));
+  const {amplifierIds, ...restPool} = market.creatorPool;
+  const computedAmplifierCount =
+    typeof restPool.amplifierCount === 'number'
+      ? restPool.amplifierCount
+      : Array.isArray(amplifierIds)
+        ? amplifierIds.length
+        : restPool.notified
+          ? 1
+          : 0;
+  const safeMarket =
+    isAdmin || (matchedSecretToken && isPostOwner)
+      ? {
+          ...market,
+          creatorPool: {
+            ...restPool,
+            amplifierCount: computedAmplifierCount,
+          },
+        }
+      : sanitizeMarketForPublic(market);
 
   return NextResponse.json({
     ok: true,
-    market: isAdmin || matchedSecretToken ? market : sanitizeMarketForPublic(market),
-    canClaim: isAdmin || matchedSecretToken,
+    market: safeMarket,
+    canClaim,
+    isPostOwner,
+    hasAmplified: hasPlayerAmplifiedMarket(playerId, market),
+    amplifierCount: safeMarket.creatorPool.amplifierCount ?? 0,
   });
 }
 
@@ -63,7 +96,7 @@ export async function POST(req: NextRequest) {
 
   if (!playerId && !isAdmin) {
     return NextResponse.json(
-      {ok: false, error: 'Sign in with a social account to update creator pools.'},
+      {ok: false, error: 'Sign in with a social account or email to continue.'},
       {status: 401}
     );
   }
@@ -106,17 +139,6 @@ export async function POST(req: NextRequest) {
         timingSafeMatch(market.creatorPool.claimToken, providedClaimToken)
     );
 
-    if ((action === 'claim' || action === 'donate') && !isAdmin && !hasValidClaimToken) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error:
-            'A verified creator claim link or admin authorization is required to claim or donate this pool.',
-        },
-        {status: 403}
-      );
-    }
-
     const result = processCreatorClaimAction({
       marketId: market.id,
       action,
@@ -130,11 +152,13 @@ export async function POST(req: NextRequest) {
       actorLabel: isAdmin
         ? `admin:${adminOperator.username}`
         : playerId || 'creator',
-      creditClaimerBalance: action === 'claim' && Boolean(playerId && hasValidClaimToken),
+      isAdmin,
+      hasValidClaimToken,
+      creditClaimerBalance: action === 'claim' && Boolean(playerId),
     });
 
     if (!result.ok) {
-      return NextResponse.json(result, {status: 400});
+      return NextResponse.json(result, {status: result.status || 400});
     }
     return NextResponse.json(result);
   } catch {
