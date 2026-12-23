@@ -1,6 +1,6 @@
 'use client';
 
-import {useCallback, useEffect, useMemo, useState} from 'react';
+import {Fragment, useCallback, useEffect, useMemo, useState} from 'react';
 import {
   Activity,
   CheckCircle2,
@@ -38,6 +38,7 @@ import type {
   MarketStatus,
   ResolutionMode,
 } from '@/lib/parimutuel';
+import type {AiMarketVerification} from '@/lib/resolution-agent';
 
 type OpsTab = 'monitor' | 'radar' | 'create' | 'apis' | 'team' | 'audit';
 type StatusFilter = 'ALL' | MarketStatus;
@@ -147,6 +148,8 @@ const MEDIA_KEYS = [
   'misfits_dazn_doubleheader',
   'social_fayaz_jonny_dodge',
   'wizkhalifa_strava_pullup',
+  'nicekicks_victorvictor_af1',
+  'victorvictor_ilcaos_miami',
   'boardroom_35v_tunnel',
   'mfdoom_easter_egg_multiverse',
   'avengers_doomsday_boxoffice',
@@ -258,9 +261,14 @@ export default function OpsAdminConsole() {
   const [syncingApis, setSyncingApis] = useState(false);
   const [notice, setNotice] = useState<{type: 'ok' | 'err'; text: string} | null>(null);
 
-  // Per-row inline metric edit drafts
+  // Per-row inline metric edit drafts & AI Outcome Verification results
   const [metricDrafts, setMetricDrafts] = useState<Record<string, string>>({});
   const [busyMarketId, setBusyMarketId] = useState<string | null>(null);
+  const [aiVerifications, setAiVerifications] = useState<
+    Record<string, AiMarketVerification>
+  >({});
+  const [aiVerifyBusyId, setAiVerifyBusyId] = useState<string | null>(null);
+  const [batchVerifyingAwaiting, setBatchVerifyingAwaiting] = useState(false);
 
   // Create Market form state
   const [quickImportUrl, setQuickImportUrl] = useState('');
@@ -773,6 +781,68 @@ export default function OpsAdminConsole() {
       showNotice('err', 'Network error settling market.');
     } finally {
       setBusyMarketId(null);
+    }
+  };
+
+  const handleVerifyMarketWithAi = async (
+    marketId: string,
+    applyObservedMetric = false
+  ): Promise<AiMarketVerification | null> => {
+    setAiVerifyBusyId(marketId);
+    try {
+      const res = await fetch('/api/admin/resolve-agent', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({marketId, applyObservedMetric}),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok || !data.verification) {
+        showNotice('err', data.error || 'AI outcome verification failed.');
+        return null;
+      }
+      const verification = data.verification as AiMarketVerification;
+      setAiVerifications((prev) => ({...prev, [marketId]: verification}));
+      if (data.market) {
+        setMarkets((prev) =>
+          prev.map((m) => (m.id === marketId ? (data.market as AttentionMarket) : m))
+        );
+      }
+      showNotice(
+        'ok',
+        `AI Agent checked ${marketId}: ${verification.recommendedOutcome} (${verification.confidence} confidence)`
+      );
+      return verification;
+    } catch {
+      showNotice('err', 'Network error running AI outcome verification.');
+      return null;
+    } finally {
+      setAiVerifyBusyId(null);
+    }
+  };
+
+  const handleVerifyAwaitingQueue = async () => {
+    const queue = markets
+      .filter((m) => m.status === 'AWAITING_RESOLVE')
+      .slice(0, 4);
+    if (queue.length === 0) {
+      showNotice('err', 'No markets are currently awaiting resolution.');
+      return;
+    }
+    setBatchVerifyingAwaiting(true);
+    let completed = 0;
+    try {
+      for (const m of queue) {
+        const res = await handleVerifyMarketWithAi(m.id, false);
+        if (res) completed += 1;
+      }
+      showNotice(
+        completed > 0 ? 'ok' : 'err',
+        completed > 0
+          ? `AI Agent verified ${completed} awaiting market(s). Review verdicts & citations below before settling.`
+          : 'AI Agent could not verify awaiting markets.'
+      );
+    } finally {
+      setBatchVerifyingAwaiting(false);
     }
   };
 
@@ -1451,19 +1521,37 @@ export default function OpsAdminConsole() {
                   ))}
                 </div>
 
-                <div className="relative w-full sm:w-72">
-                  <Search
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Filter handle, question, platform..."
-                    aria-label="Filter operations table"
-                    className="min-h-[40px] w-full rounded-xl border border-white/10 bg-[#0D0C10] pl-9 pr-3 text-xs text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
-                  />
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {summary.awaitingResolveMarkets > 0 && (
+                    <button
+                      type="button"
+                      disabled={batchVerifyingAwaiting || aiVerifyBusyId !== null}
+                      onClick={() => void handleVerifyAwaitingQueue()}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#FEC70A]/40 bg-[#FEC70A]/10 px-3 text-xs font-semibold text-[#FEC70A] hover:bg-[#FEC70A]/20 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        {batchVerifyingAwaiting
+                          ? 'AI Verifying Awaiting...'
+                          : `AI Verify Awaiting (${Math.min(4, summary.awaitingResolveMarkets)})`}
+                      </span>
+                    </button>
+                  )}
+
+                  <div className="relative w-full sm:w-72">
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Filter handle, question, platform..."
+                      aria-label="Filter operations table"
+                      className="min-h-[40px] w-full rounded-xl border border-white/10 bg-[#0D0C10] pl-9 pr-3 text-xs text-[#FAF4EA] placeholder:text-zinc-500 focus:border-[#FEC70A] focus:outline-none"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1498,54 +1586,105 @@ export default function OpsAdminConsole() {
                           metricDrafts[m.id] ?? String(m.currentMetricValue);
                         const totalPool = m.pools.CC.yes + m.pools.CC.no;
                         const rowBusy = busyMarketId === m.id;
+                        const aiBusy = aiVerifyBusyId === m.id;
                         const isSettled = m.status === 'SETTLED';
+                        const aiVerdict = aiVerifications[m.id];
 
                         return (
-                          <tr key={m.id} className="hover:bg-white/[0.02]">
-                            <td className="px-4 py-3 max-w-[300px]">
-                              <div className="flex items-center gap-2 font-semibold text-[#FAF4EA]">
-                                <span>{m.handle}</span>
-                                <span aria-hidden="true" className="text-zinc-600">·</span>
-                                <span className="text-zinc-400 font-normal">
-                                  {m.socialSource}
-                                </span>
-                                {isSafeExternalUrl(m.sourcePostUrl) && (
-                                  <a
-                                    href={m.sourcePostUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    aria-label={`Inspect source post for ${m.handle}`}
-                                    className="text-zinc-400 hover:text-[#FEC70A]"
-                                  >
-                                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                                  </a>
-                                )}
-                              </div>
-                              <div className="mt-0.5 truncate text-zinc-300" title={m.question}>
-                                {m.question}
-                              </div>
-                              {m.verifiedApiSource && (
-                                <div className="mt-0.5 font-mono text-[10px] text-emerald-400">
-                                  API: {m.verifiedApiSource}
+                          <Fragment key={m.id}>
+                            <tr className="hover:bg-white/[0.02]">
+                              <td className="px-4 py-3 max-w-[300px]">
+                                <div className="flex items-center gap-2 font-semibold text-[#FAF4EA]">
+                                  <span>{m.handle}</span>
+                                  <span aria-hidden="true" className="text-zinc-600">·</span>
+                                  <span className="text-zinc-400 font-normal">
+                                    {m.socialSource}
+                                  </span>
+                                  {isSafeExternalUrl(m.sourcePostUrl) && (
+                                    <a
+                                      href={m.sourcePostUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      aria-label={`Inspect source post for ${m.handle}`}
+                                      className="text-zinc-400 hover:text-[#FEC70A]"
+                                    >
+                                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                    </a>
+                                  )}
                                 </div>
-                              )}
-                            </td>
+                                <div className="mt-0.5 truncate text-zinc-300" title={m.question}>
+                                  {m.question}
+                                </div>
+                                {m.verifiedApiSource && (
+                                  <div className="mt-0.5 font-mono text-[10px] text-emerald-400">
+                                    API: {m.verifiedApiSource}
+                                  </div>
+                                )}
+                              </td>
 
-                            <td className="px-4 py-3 font-mono tabular-nums">
-                              <div className="flex items-center gap-1.5">
-                                <input
-                                  type="number"
-                                  aria-label={`Verified metric for ${m.handle}`}
-                                  disabled={isSettled || rowBusy}
-                                  value={draftVal}
-                                  onChange={(e) =>
-                                    setMetricDrafts((prev) => ({
-                                      ...prev,
-                                      [m.id]: e.target.value,
-                                    }))
-                                  }
-                                  className="h-8 w-28 rounded-lg border border-white/10 bg-[#09090B] px-2 text-xs text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none disabled:opacity-50"
-                                />
+                              <td className="px-4 py-3 font-mono tabular-nums">
+                                <div className="flex items-center gap-1.5">
+                                  <input
+                                    type="number"
+                                    aria-label={`Verified metric for ${m.handle}`}
+                                    disabled={isSettled || rowBusy}
+                                    value={draftVal}
+                                    onChange={(e) =>
+                                      setMetricDrafts((prev) => ({
+                                        ...prev,
+                                        [m.id]: e.target.value,
+                                      }))
+                                    }
+                                    className="h-8 w-28 rounded-lg border border-white/10 bg-[#09090B] px-2 text-xs text-[#FAF4EA] focus:border-[#FEC70A] focus:outline-none disabled:opacity-50"
+                                  />
+                                  {!isSettled && (
+                                    <button
+                                      type="button"
+                                      disabled={rowBusy}
+                                      onClick={() =>
+                                        void handlePatchMarket(
+                                          m.id,
+                                          {currentMetricValue: Number(draftVal) || 0},
+                                          `Updated ${m.handle} metric to ${Number(draftVal).toLocaleString('en-US')}`
+                                        )
+                                      }
+                                      className="h-8 rounded-lg border border-white/15 bg-[#100F12] px-2.5 text-[11px] font-semibold text-zinc-200 hover:border-[#FEC70A] hover:text-[#FEC70A] cursor-pointer whitespace-nowrap shrink-0"
+                                    >
+                                      Save
+                                    </button>
+                                  )}
+                                </div>
+                                <div className="mt-1 text-[11px] text-zinc-400">
+                                  Target: {m.metricPrefix || ''}
+                                  {m.targetMetricValue.toLocaleString('en-US')} {m.metricLabel}
+                                </div>
+                              </td>
+
+                              <td className="px-4 py-3 text-right font-mono tabular-nums">
+                                <div className="text-zinc-200">
+                                  {totalPool.toLocaleString('en-US')} ATTN
+                                </div>
+                                <div className="mt-0.5 text-[11px] text-zinc-400">
+                                  {(m.outboundClicks ?? 0).toLocaleString('en-US')} clicks
+                                </div>
+                              </td>
+
+                              <td className="px-4 py-3 font-mono tabular-nums">
+                                <div
+                                  className={`font-semibold ${
+                                    m.status === 'AWAITING_RESOLVE'
+                                      ? 'text-[#FEC70A]'
+                                      : m.status === 'SETTLED'
+                                        ? 'text-emerald-400'
+                                        : 'text-zinc-200'
+                                  }`}
+                                >
+                                  {m.status === 'SETTLED'
+                                    ? `SETTLED (${m.outcome})`
+                                    : m.status === 'AWAITING_RESOLVE'
+                                      ? 'AWAITING RESOLVE'
+                                      : `LIVE · ${formatDurationCompact(m.closesInSeconds)}`}
+                                </div>
                                 {!isSettled && (
                                   <button
                                     type="button"
@@ -1553,140 +1692,220 @@ export default function OpsAdminConsole() {
                                     onClick={() =>
                                       void handlePatchMarket(
                                         m.id,
-                                        {currentMetricValue: Number(draftVal) || 0},
-                                        `Updated ${m.handle} metric to ${Number(draftVal).toLocaleString('en-US')}`
+                                        {
+                                          status:
+                                            m.status === 'LIVE'
+                                              ? 'AWAITING_RESOLVE'
+                                              : 'LIVE',
+                                          ...(m.status === 'AWAITING_RESOLVE' &&
+                                          m.closesInSeconds === 0
+                                            ? {closesInSeconds: 3600}
+                                            : {}),
+                                        },
+                                        m.status === 'LIVE'
+                                          ? `Paused ${m.handle} to Awaiting Resolve`
+                                          : `Re-opened ${m.handle} to Live`
                                       )
                                     }
-                                    className="h-8 rounded-lg border border-white/15 bg-[#100F12] px-2.5 text-[11px] font-semibold text-zinc-200 hover:border-[#FEC70A] hover:text-[#FEC70A] cursor-pointer whitespace-nowrap shrink-0"
+                                    className="mt-1 text-[11px] text-zinc-400 underline hover:text-[#FEC70A] cursor-pointer"
                                   >
-                                    Save
+                                    {m.status === 'LIVE' ? 'Hold for resolve' : 'Re-open +1h'}
                                   </button>
                                 )}
-                              </div>
-                              <div className="mt-1 text-[11px] text-zinc-400">
-                                Target: {m.metricPrefix || ''}
-                                {m.targetMetricValue.toLocaleString('en-US')} {m.metricLabel}
-                              </div>
-                            </td>
+                              </td>
 
-                            <td className="px-4 py-3 text-right font-mono tabular-nums">
-                              <div className="text-zinc-200">
-                                {totalPool.toLocaleString('en-US')} ATTN
-                              </div>
-                              <div className="mt-0.5 text-[11px] text-zinc-400">
-                                {(m.outboundClicks ?? 0).toLocaleString('en-US')} clicks
-                              </div>
-                            </td>
-
-                            <td className="px-4 py-3 font-mono tabular-nums">
-                              <div
-                                className={`font-semibold ${
-                                  m.status === 'AWAITING_RESOLVE'
-                                    ? 'text-[#FEC70A]'
-                                    : m.status === 'SETTLED'
-                                      ? 'text-emerald-400'
-                                      : 'text-zinc-200'
-                                }`}
-                              >
-                                {m.status === 'SETTLED'
-                                  ? `SETTLED (${m.outcome})`
-                                  : m.status === 'AWAITING_RESOLVE'
-                                    ? 'AWAITING RESOLVE'
-                                    : `LIVE · ${formatDurationCompact(m.closesInSeconds)}`}
-                              </div>
-                              {!isSettled && (
-                                <button
-                                  type="button"
-                                  disabled={rowBusy}
-                                  onClick={() =>
+                              <td className="px-4 py-3">
+                                <select
+                                  aria-label={`Resolution mode for ${m.handle}`}
+                                  disabled={isSettled || rowBusy}
+                                  value={m.resolutionMode ?? 'INHERIT'}
+                                  onChange={(e) =>
                                     void handlePatchMarket(
                                       m.id,
                                       {
-                                        status:
-                                          m.status === 'LIVE'
-                                            ? 'AWAITING_RESOLVE'
-                                            : 'LIVE',
-                                        ...(m.status === 'AWAITING_RESOLVE' &&
-                                        m.closesInSeconds === 0
-                                          ? {closesInSeconds: 3600}
-                                          : {}),
+                                        resolutionMode: e.target.value as
+                                          | ResolutionMode
+                                          | 'INHERIT',
                                       },
-                                      m.status === 'LIVE'
-                                        ? `Paused ${m.handle} to Awaiting Resolve`
-                                        : `Re-opened ${m.handle} to Live`
+                                      `Updated ${m.handle} resolution rule`
                                     )
                                   }
-                                  className="mt-1 text-[11px] text-zinc-400 underline hover:text-[#FEC70A] cursor-pointer"
+                                  className="h-8 rounded-lg border border-white/10 bg-[#09090B] px-2 text-xs text-zinc-200 focus:border-[#FEC70A] focus:outline-none disabled:opacity-50"
                                 >
-                                  {m.status === 'LIVE' ? 'Hold for resolve' : 'Re-open +1h'}
-                                </button>
-                              )}
-                            </td>
+                                  <option value="INHERIT">
+                                    Inherit ({formatModeLabel(settings.defaultResolutionMode)})
+                                  </option>
+                                  <option value="MANUAL">Manual Hold</option>
+                                  <option value="API_AUTO">Live API Auto</option>
+                                  <option value="DEMO_SIM">Demo Auto-Clock</option>
+                                </select>
+                              </td>
 
-                            <td className="px-4 py-3">
-                              <select
-                                aria-label={`Resolution mode for ${m.handle}`}
-                                disabled={isSettled || rowBusy}
-                                value={m.resolutionMode ?? 'INHERIT'}
-                                onChange={(e) =>
-                                  void handlePatchMarket(
-                                    m.id,
-                                    {
-                                      resolutionMode: e.target.value as
-                                        | ResolutionMode
-                                        | 'INHERIT',
-                                    },
-                                    `Updated ${m.handle} resolution rule`
-                                  )
-                                }
-                                className="h-8 rounded-lg border border-white/10 bg-[#09090B] px-2 text-xs text-zinc-200 focus:border-[#FEC70A] focus:outline-none disabled:opacity-50"
-                              >
-                                <option value="INHERIT">
-                                  Inherit ({formatModeLabel(settings.defaultResolutionMode)})
-                                </option>
-                                <option value="MANUAL">Manual Hold</option>
-                                <option value="API_AUTO">Live API Auto</option>
-                                <option value="DEMO_SIM">Demo Auto-Clock</option>
-                              </select>
-                            </td>
+                              <td className="px-4 py-3 text-right">
+                                {isSettled ? (
+                                  <span className="inline-flex items-center gap-1 font-mono text-xs text-emerald-400">
+                                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Paid ({m.outcome})</span>
+                                  </span>
+                                ) : (
+                                  <div className="inline-flex items-center justify-end gap-1.5">
+                                    <button
+                                      type="button"
+                                      disabled={rowBusy || aiBusy}
+                                      onClick={() => void handleVerifyMarketWithAi(m.id, false)}
+                                      title="Run Gemini + Google Search verification agent"
+                                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#FEC70A]/35 bg-[#FEC70A]/10 px-2.5 text-[11px] font-semibold text-[#FEC70A] hover:bg-[#FEC70A]/20 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                                    >
+                                      <Sparkles className="h-3 w-3" aria-hidden="true" />
+                                      <span>{aiBusy ? 'Checking...' : 'AI Verify'}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={rowBusy}
+                                      onClick={() => void handleSyncApis(m.id)}
+                                      title="Poll configured upstream API"
+                                      className="h-8 rounded-lg border border-white/10 bg-[#09090B] px-2.5 text-[11px] font-medium text-zinc-300 hover:border-white/25 hover:text-white cursor-pointer whitespace-nowrap shrink-0"
+                                    >
+                                      Sync
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={rowBusy}
+                                      onClick={() => void handleSettleMarket(m.id, 'YES')}
+                                      className="h-8 rounded-lg bg-[#FEC70A] px-2.5 text-[11px] font-bold text-black hover:bg-[#FFD646] cursor-pointer whitespace-nowrap shrink-0"
+                                    >
+                                      Resolve YES
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={rowBusy}
+                                      onClick={() => void handleSettleMarket(m.id, 'NO')}
+                                      className="h-8 rounded-lg bg-[#FF3D96] px-2.5 text-[11px] font-bold text-black hover:bg-[#FF63AB] cursor-pointer whitespace-nowrap shrink-0"
+                                    >
+                                      Resolve NO
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
 
-                            <td className="px-4 py-3 text-right">
-                              {isSettled ? (
-                                <span className="inline-flex items-center gap-1 font-mono text-xs text-emerald-400">
-                                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                  <span>Paid ({m.outcome})</span>
-                                </span>
-                              ) : (
-                                <div className="inline-flex items-center justify-end gap-1.5">
-                                  <button
-                                    type="button"
-                                    disabled={rowBusy}
-                                    onClick={() => void handleSyncApis(m.id)}
-                                    title="Poll configured upstream API"
-                                    className="h-8 rounded-lg border border-white/10 bg-[#09090B] px-2.5 text-[11px] font-medium text-zinc-300 hover:border-white/25 hover:text-white cursor-pointer whitespace-nowrap shrink-0"
-                                  >
-                                    Sync
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={rowBusy}
-                                    onClick={() => void handleSettleMarket(m.id, 'YES')}
-                                    className="h-8 rounded-lg bg-[#FEC70A] px-2.5 text-[11px] font-bold text-black hover:bg-[#FFD646] cursor-pointer whitespace-nowrap shrink-0"
-                                  >
-                                    Resolve YES
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={rowBusy}
-                                    onClick={() => void handleSettleMarket(m.id, 'NO')}
-                                    className="h-8 rounded-lg bg-[#FF3D96] px-2.5 text-[11px] font-bold text-black hover:bg-[#FF63AB] cursor-pointer whitespace-nowrap shrink-0"
-                                  >
-                                    Resolve NO
-                                  </button>
-                                </div>
-                              )}
-                            </td>
-                          </tr>
+                            {aiVerdict && (
+                              <tr className="bg-[#121116]">
+                                <td colSpan={6} className="px-4 py-3">
+                                  <div className="flex flex-col gap-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                                        <span className="inline-flex items-center gap-1 font-semibold text-[#FAF4EA]">
+                                          <Sparkles className="h-3.5 w-3.5 text-[#FEC70A]" aria-hidden="true" />
+                                          <span>AI Verification Agent</span>
+                                        </span>
+                                        <span
+                                          className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-bold ${
+                                            aiVerdict.recommendedOutcome === 'YES'
+                                              ? 'bg-[#FEC70A] text-black'
+                                              : aiVerdict.recommendedOutcome === 'NO'
+                                                ? 'bg-[#FF3D96] text-black'
+                                                : 'border border-amber-400/40 bg-amber-950/40 text-amber-200'
+                                          }`}
+                                        >
+                                          Verdict: {aiVerdict.recommendedOutcome}
+                                        </span>
+                                        <span className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-zinc-300">
+                                          Confidence: {aiVerdict.confidence}
+                                        </span>
+                                        <span className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-zinc-400">
+                                          Source: {aiVerdict.dataReliability.replaceAll('_', ' ')}
+                                        </span>
+                                        {aiVerdict.observedMetricValue !== null && (
+                                          <span className="rounded-md border border-emerald-500/35 bg-emerald-950/30 px-2 py-0.5 font-mono text-[11px] text-emerald-200">
+                                            Observed: {m.metricPrefix || ''}
+                                            {aiVerdict.observedMetricValue.toLocaleString('en-US')}{' '}
+                                            {aiVerdict.metricLabel}
+                                          </span>
+                                        )}
+                                      </div>
+
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        {!isSettled && aiVerdict.observedMetricValue !== null && (
+                                          <button
+                                            type="button"
+                                            disabled={rowBusy}
+                                            onClick={() =>
+                                              void handlePatchMarket(
+                                                m.id,
+                                                {currentMetricValue: aiVerdict.observedMetricValue!},
+                                                `Applied AI observed metric (${aiVerdict.observedMetricValue!.toLocaleString('en-US')}) to ${m.handle}`
+                                              )
+                                            }
+                                            className="h-7 rounded-lg border border-emerald-500/40 bg-emerald-950/40 px-2.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-900/50 cursor-pointer"
+                                          >
+                                            Apply Metric
+                                          </button>
+                                        )}
+                                        {!isSettled && aiVerdict.recommendedOutcome === 'YES' && (
+                                          <button
+                                            type="button"
+                                            disabled={rowBusy}
+                                            onClick={() => void handleSettleMarket(m.id, 'YES')}
+                                            className="h-7 rounded-lg bg-[#FEC70A] px-2.5 text-[11px] font-bold text-black hover:bg-[#FFD646] cursor-pointer"
+                                          >
+                                            Approve & Settle YES
+                                          </button>
+                                        )}
+                                        {!isSettled && aiVerdict.recommendedOutcome === 'NO' && (
+                                          <button
+                                            type="button"
+                                            disabled={rowBusy}
+                                            onClick={() => void handleSettleMarket(m.id, 'NO')}
+                                            className="h-7 rounded-lg bg-[#FF3D96] px-2.5 text-[11px] font-bold text-black hover:bg-[#FF63AB] cursor-pointer"
+                                          >
+                                            Approve & Settle NO
+                                          </button>
+                                        )}
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setAiVerifications((prev) => {
+                                              const next = {...prev};
+                                              delete next[m.id];
+                                              return next;
+                                            })
+                                          }
+                                          className="h-7 rounded-lg border border-white/10 px-2 text-[11px] text-zinc-400 hover:text-white cursor-pointer"
+                                        >
+                                          Dismiss
+                                        </button>
+                                      </div>
+                                    </div>
+
+                                    <p className="text-xs leading-relaxed text-zinc-300">
+                                      {aiVerdict.reasoning}
+                                    </p>
+
+                                    {aiVerdict.citations.length > 0 && (
+                                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                                        <span className="text-zinc-500">Citations:</span>
+                                        {aiVerdict.citations.map((cit) =>
+                                          isSafeExternalUrl(cit.uri) ? (
+                                            <a
+                                              key={cit.uri}
+                                              href={cit.uri}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 text-zinc-300 hover:border-[#FEC70A]/40 hover:text-[#FEC70A]"
+                                            >
+                                              <span className="max-w-[220px] truncate">{cit.title}</span>
+                                              <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                            </a>
+                                          ) : null
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
                         );
                       })
                     )}

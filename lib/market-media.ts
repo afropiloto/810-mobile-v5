@@ -89,6 +89,9 @@ import a24ClubKidPosterImg from '@/src/assets/images/a24_club_kid_poster.jpg';
 import misfitsDemoorPosterImg from '@/src/assets/images/misfits_demoor_poster.jpg';
 import socialFayazJonnyDodgePosterImg from '@/src/assets/images/social_fayaz_jonny_dodge_poster.jpg';
 import wizkhalifaStravaPullupPosterImg from '@/src/assets/images/wizkhalifa_strava_pullup_poster.jpg';
+import acactivityFerrariMonzaPosterImg from '@/src/assets/images/acactivity_ferrari_monza_poster.jpg';
+import nicekicksVictorVictorAf1PosterImg from '@/src/assets/images/nicekicks_victorvictor_af1_poster.jpg';
+import victorvictorIlCaosMiamiPosterImg from '@/src/assets/images/victorvictor_ilcaos_miami_poster.jpg';
 
 export const MARKET_MEDIA: Record<string, StaticImageData> = {
   athlete_tunnel: athleteTunnelImg,
@@ -180,4 +183,7 @@ export const MARKET_MEDIA: Record<string, StaticImageData> = {
   misfits_dazn_doubleheader: misfitsDemoorPosterImg,
   social_fayaz_jonny_dodge: socialFayazJonnyDodgePosterImg,
   wizkhalifa_strava_pullup: wizkhalifaStravaPullupPosterImg,
+  acactivity_ferrari_monza: acactivityFerrariMonzaPosterImg,
+  nicekicks_victorvictor_af1: nicekicksVictorVictorAf1PosterImg,
+  victorvictor_ilcaos_miami: victorvictorIlCaosMiamiPosterImg,
 };

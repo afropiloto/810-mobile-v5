@@ -4,6 +4,12 @@ export const STARTING_ATTN_BALANCE = 1000;
 export const DAILY_CLAIM_ATTN = 300;
 export const MIN_LOCKIN_ATTN = 100;
 export const STAKE_PRESET_AMOUNTS = [100, 250, 500, 1000] as const;
+export const AMPLIFY_REWARD_XP = 35;
+export const AMPLIFY_REWARD_ATTN = 50;
+export const POST_CLICK_REWARD_XP = 15;
+export const SHARE_REWARD_XP = 25;
+export const FOLLOW_REWARD_XP = 10;
+export const LIKE_REWARD_XP = 5;
 
 export type BidSide = 'YES' | 'NO';
 
@@ -90,6 +96,8 @@ export interface CreatorPoolState {
   claimStatus: 'UNCLAIMED' | 'CLAIMED' | 'DONATED';
   claimToken: string;
   notified: boolean;
+  amplifierCount?: number;
+  amplifierIds?: string[];
   claimedAt?: string;
   donatedCause?: string;
   recipientHandle?: string;

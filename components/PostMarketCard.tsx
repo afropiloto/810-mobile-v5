@@ -4,6 +4,7 @@ import {useEffect, useRef, useState} from 'react';
 import Image from 'next/image';
 import {
   Check,
+  ChevronRight,
   Clock,
   ExternalLink,
   Gift,
@@ -66,6 +67,7 @@ interface PostMarketCardProps {
   onOpenShare: (marketId: string) => void;
   onToggleVideoMute: () => void;
   onAudioNeedsGesture: () => void;
+  onAudioUnlocked?: () => void;
   onOriginalPostClick?: (marketId: string) => void;
   onDetectedMediaLayout?: (
     marketId: string,
@@ -134,6 +136,7 @@ export default function PostMarketCard({
   onOpenShare,
   onToggleVideoMute,
   onAudioNeedsGesture,
+  onAudioUnlocked,
   onOriginalPostClick,
   onDetectedMediaLayout,
 }: PostMarketCardProps) {
@@ -220,18 +223,31 @@ export default function PostMarketCard({
 
   const handleToggleVideoPlay = () => {
     if (youtubeEmbedId) {
+      if (audioNeedsGesture && !isVideoMuted && !isPaused) {
+        sendYouTubeCommand('unMute');
+        sendYouTubeCommand('playVideo');
+        onAudioUnlocked?.();
+        return;
+      }
       const nextPaused = !isPaused;
       setIsPaused(nextPaused);
       setAutoplayBlocked(false);
       sendYouTubeCommand(nextPaused ? 'pauseVideo' : 'playVideo');
       if (!nextPaused) {
-        sendYouTubeCommand(effectiveMuted ? 'mute' : 'unMute');
+        sendYouTubeCommand(isVideoMuted ? 'mute' : 'unMute');
+        if (!isVideoMuted) onAudioUnlocked?.();
       }
       return;
     }
 
     const vid = videoRef.current;
     if (!vid) return;
+
+    if (!vid.paused && audioNeedsGesture && !isVideoMuted) {
+      vid.muted = false;
+      onAudioUnlocked?.();
+      return;
+    }
 
     if (vid.paused) {
       vid.muted = isVideoMuted;
@@ -240,6 +256,9 @@ export default function PostMarketCard({
         .then(() => {
           setIsPaused(false);
           setAutoplayBlocked(false);
+          if (!isVideoMuted) {
+            onAudioUnlocked?.();
+          }
         })
         .catch(() => {
           vid.muted = true;
@@ -469,6 +488,53 @@ export default function PostMarketCard({
     </div>
   );
 
+  const creatorPoolAmount = market.creatorPool.ccAmount;
+  const creatorClaimStatus = market.creatorPool.claimStatus;
+  const creatorCompactAmount = formatCompactCount(creatorPoolAmount);
+  const creatorButtonAriaLabel =
+    creatorClaimStatus === 'UNCLAIMED'
+      ? `${formatCoinAmount(creatorPoolAmount, activeCoin)} waiting for ${market.handle}. Are you the creator? Claim or amplify.`
+      : creatorClaimStatus === 'CLAIMED'
+        ? `Creator pool claimed by ${market.creatorPool.recipientHandle || market.handle}`
+        : `Creator pool donated to ${market.creatorPool.donatedCause || 'cause'}`;
+
+  const renderCreatorClaimBanner = (className = '') => (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpenCreatorClaim(market.id);
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+      aria-label={creatorButtonAriaLabel}
+      className={`group flex w-full min-h-[34px] items-center justify-between gap-2 rounded-lg border border-[#FEC70A]/25 bg-black/65 md:bg-[#141218]/95 backdrop-blur-md px-2.5 py-1.5 text-left transition-colors duration-150 hover:border-[#FEC70A]/60 hover:bg-black/80 active:scale-[0.99] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FEC70A] [@media(max-height:540px)]:hidden ${className}`}
+    >
+      <span className="flex min-w-0 items-center gap-1.5 text-[11px] sm:text-xs leading-none">
+        <Gift
+          className="h-3.5 w-3.5 shrink-0 text-[#FEC70A]"
+          aria-hidden="true"
+        />
+        <span className="font-mono font-bold tabular-nums text-[#FEC70A] shrink-0">
+          {formatCoinAmount(creatorPoolAmount, activeCoin)}
+        </span>
+        <span aria-hidden="true" className="text-zinc-500 shrink-0">
+          ·
+        </span>
+        <span className="truncate text-zinc-100">
+          {creatorClaimStatus === 'UNCLAIMED'
+            ? `Are you ${market.handle}?`
+            : creatorClaimStatus === 'CLAIMED'
+              ? 'Claimed'
+              : 'Donated'}
+        </span>
+      </span>
+      <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] sm:text-xs font-bold text-[#F7DBB0] transition-colors group-hover:text-[#FEC70A] whitespace-nowrap">
+        <span>{creatorClaimStatus === 'UNCLAIMED' ? 'Claim' : 'View'}</span>
+        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    </button>
+  );
+
   const renderSentimentAndCtas = (hideCtaRowOnDesktop = false) => (
     <>
       {isSentimentVisible ? (
@@ -508,11 +574,13 @@ export default function PostMarketCard({
           </div>
         </div>
       ) : (
-        <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-zinc-400">
-          <span>
+        <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-zinc-400">
+          <span className="shrink-0">
             Pool {formatCoinAmount(quote.currentTotalPool, activeCoin)}
           </span>
-          <span>Blind Call · Reveals after lockIn</span>
+          <span className="truncate text-right">
+            Blind Call · Reveals on lockIn
+          </span>
         </div>
       )}
 
@@ -680,6 +748,7 @@ export default function PostMarketCard({
           {!isCinemaFill ? (
             <div className="relative z-20 shrink-0 px-3 sm:px-4 pt-[calc(env(safe-area-inset-top)+3.35rem)] md:pt-2.5 pb-2 [@media(max-height:540px)]:hidden">
               {renderMetricHeader()}
+              {renderCreatorClaimBanner('mt-1.5')}
               {renderTelemetryBlock('mt-1.5')}
             </div>
           ) : (
@@ -757,7 +826,8 @@ export default function PostMarketCard({
                       alt={market.question}
                       fill
                       sizes="(max-width: 1024px) 100vw, 1080px"
-                      priority={isActive || shouldPrioritize}
+                      priority={isActive}
+                      loading={shouldPrioritize ? 'eager' : undefined}
                       referrerPolicy="no-referrer"
                       draggable={false}
                       onLoad={(e) => handleImgLoadLayout(e.currentTarget)}
@@ -773,6 +843,8 @@ export default function PostMarketCard({
                   <>
                     <video
                       ref={videoRef}
+                      suppressHydrationWarning
+                      data-active-video={isActive ? 'true' : undefined}
                       src={market.videoUrl}
                       poster={market.externalMediaUrl || mediaSrc?.src}
                       autoPlay={isActive}
@@ -994,12 +1066,16 @@ export default function PostMarketCard({
                     <button
                       type="button"
                       onClick={() => onOpenCreatorClaim(market.id)}
-                      aria-label="Creator pool claim link"
-                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-white/10 md:bg-white/5 px-2 py-1 text-[11px] font-medium text-[#FEC70A] hover:bg-white/15 cursor-pointer"
+                      aria-label={creatorButtonAriaLabel}
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-white/10 md:bg-white/5 px-2 py-1 text-[11px] font-mono font-semibold tabular-nums text-[#FEC70A] hover:bg-white/15 cursor-pointer whitespace-nowrap"
                     >
-                      <Gift className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Gift className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span className="hidden sm:inline [@media(max-height:540px)]:hidden">
-                        Claim
+                        {creatorClaimStatus === 'UNCLAIMED'
+                          ? creatorCompactAmount
+                          : creatorClaimStatus === 'CLAIMED'
+                            ? 'Claimed'
+                            : 'Donated'}
                       </span>
                     </button>
 
@@ -1093,7 +1169,8 @@ export default function PostMarketCard({
             alt={market.question}
             fill
             sizes="(max-width: 1024px) 100vw, 440px"
-            priority={isActive || shouldPrioritize}
+            priority={isActive}
+            loading={shouldPrioritize ? 'eager' : undefined}
             referrerPolicy="no-referrer"
             draggable={false}
             onLoad={(e) => handleImgLoadLayout(e.currentTarget)}
@@ -1109,6 +1186,8 @@ export default function PostMarketCard({
         <>
           <video
             ref={videoRef}
+            suppressHydrationWarning
+            data-active-video={isActive ? 'true' : undefined}
             src={market.videoUrl}
             poster={market.externalMediaUrl || mediaSrc?.src}
             autoPlay={isActive}
@@ -1178,7 +1257,7 @@ export default function PostMarketCard({
       {/* Measured Contrast Scrims */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-24 md:h-28 bg-gradient-to-b from-black/80 via-black/30 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 h-36 md:h-40 bg-gradient-to-b from-black/85 via-black/45 to-transparent"
       />
       <div
         aria-hidden="true"
@@ -1188,7 +1267,8 @@ export default function PostMarketCard({
       {/* Live Attention Market Status Bar (Host Logo + Metric Progress + Countdown) */}
       <div className="relative z-10 px-3 sm:px-4 pt-[calc(env(safe-area-inset-top)+3.35rem)] md:pt-3.5 [@media(max-height:540px)]:hidden">
         {renderMetricHeader()}
-        {renderTelemetryBlock()}
+        {renderCreatorClaimBanner('mt-1.5')}
+        {renderTelemetryBlock('mt-1.5')}
       </div>
 
       {/* Right-Side Social, Live Comments & Creator Claim Rail */}
@@ -1263,12 +1343,14 @@ export default function PostMarketCard({
         <button
           type="button"
           onClick={() => onOpenCreatorClaim(market.id)}
-          aria-label="Creator pool claim link"
+          aria-label={creatorButtonAriaLabel}
           className="flex min-h-[40px] min-w-[40px] md:min-h-[44px] md:min-w-[44px] flex-col items-center justify-center rounded-xl bg-black/35 md:bg-black/60 backdrop-blur-sm px-1.5 py-1 md:py-1.5 text-zinc-100 hover:bg-black/85 active:scale-95 transition-transform cursor-pointer"
         >
           <Gift className="h-5 w-5 text-[#FEC70A]" aria-hidden="true" />
-          <span className="mt-0.5 text-[10px] font-medium text-[#FEC70A]">
-            Claim
+          <span className="mt-0.5 text-[10px] font-mono font-semibold tabular-nums text-[#FEC70A]">
+            {creatorClaimStatus === 'UNCLAIMED'
+              ? creatorCompactAmount
+              : 'Pool'}
           </span>
         </button>
 

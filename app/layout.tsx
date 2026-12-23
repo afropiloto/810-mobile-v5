@@ -37,6 +37,12 @@ export const metadata: Metadata = {
     statusBarStyle: 'black-translucent',
     title: '810',
   },
+  formatDetection: {
+    telephone: false,
+    date: false,
+    email: false,
+    address: false,
+  },
   icons: {
     icon: '/icon.svg',
     apple: '/apple-touch-icon.png',
