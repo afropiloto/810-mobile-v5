@@ -56,11 +56,11 @@ node cli/attn.mjs providers --json
 node cli/attn.mjs thesis --json
 ```
 
-### 6. Live Event Stream (`watch`)
+### 6. Market Changes (`watch`)
 ```bash
 node cli/attn.mjs watch --limit 5 --json
 ```
-Streams newline-delimited JSON events from `/api/creator-socket`.
+Checks `/api/markets` every 30s and prints newline-delimited JSON for changed markets.
 
 ## Interpreting Key Signals
 

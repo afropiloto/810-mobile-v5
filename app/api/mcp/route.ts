@@ -68,39 +68,11 @@ export async function GET(req: NextRequest) {
     accept.includes('text/event-stream') &&
     !accept.includes('application/json')
   ) {
-    const encoder = new TextEncoder();
-    let heartbeat: ReturnType<typeof setInterval> | null = null;
-    const stream = new ReadableStream({
-      start(controller) {
-        controller.enqueue(encoder.encode(': connected\n\n'));
-        heartbeat = setInterval(() => {
-          try {
-            controller.enqueue(encoder.encode(': ping\n\n'));
-          } catch {
-            if (heartbeat) clearInterval(heartbeat);
-          }
-        }, 15000);
-        req.signal.addEventListener('abort', () => {
-          if (heartbeat) clearInterval(heartbeat);
-          try {
-            controller.close();
-          } catch {
-            // Stream already closed by client
-          }
-        });
-      },
-      cancel() {
-        if (heartbeat) clearInterval(heartbeat);
-      },
-    });
-
-    return new Response(stream, {
-      status: 200,
-      headers: buildMcpCorsHeaders(req, {
-        'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'no-cache, no-transform',
-        Connection: 'keep-alive',
-      }),
+    // No server-to-client stream: it would hold an instance open indefinitely.
+    // 405 is the Streamable HTTP way to say so.
+    return new NextResponse(null, {
+      status: 405,
+      headers: buildMcpCorsHeaders(req),
     });
   }
 

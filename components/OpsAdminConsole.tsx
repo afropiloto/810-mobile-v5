@@ -431,7 +431,9 @@ export default function OpsAdminConsole() {
         });
     };
     syncOnce();
-    const timer = setInterval(syncOnce, 15000);
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') syncOnce();
+    }, 15000);
     return () => {
       active = false;
       clearInterval(timer);

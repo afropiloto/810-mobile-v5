@@ -75,7 +75,6 @@ See [`cli/SKILL.md`](./cli/SKILL.md) for the full agent skill specification.
 - `GET /api/social/metrics?marketId=<id>` — Live market telemetry (`viewsCount`, `likesCount`, `sharesCount`, `outboundClicks`, `currentMetricValue`).
 - `POST /api/social/metrics` — Record `view`, `post_click` (`+15 XP` once per market when signed in), `share`, `like`, or `follow`.
 - `GET /api/feed/controller` — Provider health (`sourceMode`: `provider_api`, `webhook`, `oembed`, `realtime_stream`) and telemetry statistics.
-- `GET /api/creator-socket` — Real-time Server-Sent Events stream (`snapshot`, `market_created`, `market_update`, `social_sync`, `new_comment`).
 
 ### Admin Console, Create & Resolve (`/ops`, `x-admin-key: $ADMIN_API_KEY`)
 All admin endpoints (`POST /api/admin/markets`, `PATCH /api/admin/markets`, `POST /api/markets/settle`, `POST /api/social/import`) fail closed (`401`) unless authorized via `x-admin-key: $ADMIN_API_KEY` or an operator session cookie from the unlisted **`/ops`** console (hidden from consumer navigation and `noindex`).
