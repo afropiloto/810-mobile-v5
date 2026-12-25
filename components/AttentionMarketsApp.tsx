@@ -9,7 +9,6 @@ import {
   Users,
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
-import {useCreatorSocket} from '@/hooks/useCreatorSocket';
 import {INITIAL_MARKETS} from '@/lib/initial-markets';
 import {
   filterAndSortMarkets,
@@ -363,118 +362,6 @@ export default function AttentionMarketsApp() {
       .catch(() => {});
   }, []);
 
-  useCreatorSocket({
-    onSnapshot: (data) => {
-      setMarkets(data.markets);
-      if (!userNavigatedFeedRef.current) {
-        const ordered = filterAndSortMarkets(data.markets, {
-          category: selectedCategoryRef.current,
-          sortBy: sortByRef.current,
-          activeCoin,
-        });
-        if (ordered[0]) {
-          setActiveMarketId(ordered[0].id);
-        }
-      }
-      setUserBids(data.bids);
-      if (data.session) {
-        setPrivySession(data.session);
-      }
-      if (data.account) {
-        setCcBalance(data.account.ccBalance);
-        setDailyClaimed(data.account.dailyClaimed);
-        if (typeof data.account.xp === 'number') {
-          setXp(data.account.xp);
-        }
-      }
-      if (Array.isArray(data.likedMarketIds)) {
-        setLikedIds(toBooleanLookup(data.likedMarketIds));
-      }
-      if (Array.isArray(data.followedHandles)) {
-        setFollowedCreators(toBooleanLookup(data.followedHandles));
-      }
-    },
-    onMarketCreated: (market) => {
-      setMarkets((prev) =>
-        prev.some((m) => m.id === market.id) ? prev : [market, ...prev]
-      );
-    },
-    onMarketUpdated: (market) => {
-      const prevMarket = marketsRef.current.find((m) => m.id === market.id);
-      const justSettled =
-        prevMarket?.status === 'LIVE' && market.status === 'SETTLED';
-      setMarkets((prev) =>
-        prev.map((m) => (m.id === market.id ? market : m))
-      );
-      if (justSettled) {
-        fetch('/api/auth/session', {headers: authHeaders()})
-          .then((r) => r.json())
-          .then((data) => {
-            if (data.ok) {
-              if (data.account) {
-                setCcBalance(data.account.ccBalance);
-                setDailyClaimed(data.account.dailyClaimed);
-                if (typeof data.account.xp === 'number') {
-                  setXp(data.account.xp);
-                }
-              }
-              if (Array.isArray(data.bids)) {
-                setUserBids(data.bids);
-              }
-            }
-          })
-          .catch(() => {});
-      }
-    },
-    onNewComment: (marketId, comment) => {
-      setMarkets((prev) =>
-        prev.map((m) => {
-          if (m.id !== marketId) return m;
-          if (m.comments.some((c) => c.id === comment.id)) return m;
-          const optIndex = m.comments.findIndex(
-            (c) =>
-              c.id.startsWith('opt-') &&
-              c.handle === comment.handle &&
-              c.text === comment.text
-          );
-          if (optIndex !== -1) {
-            const updated = [...m.comments];
-            updated[optIndex] = comment;
-            return {...m, comments: updated};
-          }
-          return {...m, comments: [comment, ...m.comments]};
-        })
-      );
-    },
-    onSocialSync: (
-      marketId,
-      currentMetricValue,
-      likesCount,
-      vitalsTelemetry,
-      stravaTelemetry,
-      sharesCount,
-      viewsCount,
-      outboundClicks
-    ) => {
-      setMarkets((prev) =>
-        prev.map((m) =>
-          m.id === marketId
-            ? {
-                ...m,
-                currentMetricValue,
-                likesCount,
-                ...(typeof sharesCount === 'number' ? {sharesCount} : {}),
-                ...(typeof viewsCount === 'number' ? {viewsCount} : {}),
-                ...(typeof outboundClicks === 'number' ? {outboundClicks} : {}),
-                ...(vitalsTelemetry ? {vitalsTelemetry} : {}),
-                ...(stravaTelemetry ? {stravaTelemetry} : {}),
-              }
-            : m
-        )
-      );
-    },
-  });
-
   // Track real active feed card view telemetry (debounced once per market)
   useEffect(() => {
     if (activeView !== 'feed' || !activeMarketId) return;
@@ -502,6 +389,7 @@ export default function AttentionMarketsApp() {
   // Periodic visibility-gated sync so cross-instance Supabase updates stay fresh
   useEffect(() => {
     if (typeof document === 'undefined') return;
+    let firstLoad = true;
     const syncFeed = () => {
       if (document.visibilityState !== 'visible') return;
       fetch('/api/markets', {headers: authHeaders()})
@@ -509,6 +397,14 @@ export default function AttentionMarketsApp() {
         .then((data) => {
           if (Array.isArray(data.markets)) {
             setMarkets(data.markets);
+            if (firstLoad && !userNavigatedFeedRef.current) {
+              const ordered = filterAndSortMarkets(data.markets, {
+                category: selectedCategoryRef.current,
+                sortBy: sortByRef.current,
+                activeCoin,
+              });
+              if (ordered[0]) setActiveMarketId(ordered[0].id);
+            }
           }
           if (data.account) {
             setCcBalance(data.account.ccBalance);
@@ -520,9 +416,20 @@ export default function AttentionMarketsApp() {
           if (Array.isArray(data.bids)) {
             setUserBids(data.bids);
           }
+          if (firstLoad) {
+            if (data.session) setPrivySession(data.session);
+            if (Array.isArray(data.likedMarketIds)) {
+              setLikedIds(toBooleanLookup(data.likedMarketIds));
+            }
+            if (Array.isArray(data.followedHandles)) {
+              setFollowedCreators(toBooleanLookup(data.followedHandles));
+            }
+            firstLoad = false;
+          }
         })
         .catch(() => {});
     };
+    syncFeed();
     const interval = setInterval(syncFeed, 15000);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') syncFeed();

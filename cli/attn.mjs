@@ -370,42 +370,28 @@ async function runThesis(baseUrl, flags) {
 
 async function runWatch(baseUrl, flags) {
   const maxEvents = Number(flags.limit || flags.events || 0);
-  const res = await fetch(`${baseUrl}/api/creator-socket`, {
-    headers: {Accept: 'text/event-stream'},
-  });
-  if (!res.ok || !res.body) {
-    throw new Error(`Stream connection failed (${res.status})`);
-  }
-
-  const decoder = new TextDecoder();
-  let buffer = '';
+  const last = new Map();
   let seen = 0;
 
-  for await (const chunk of res.body) {
-    buffer += decoder.decode(chunk, {stream: true});
-    const frames = buffer.split('\n\n');
-    buffer = frames.pop() || '';
-    for (const frame of frames) {
-      const dataLine = frame
-        .split('\n')
-        .find((line) => line.startsWith('data: '));
-      if (!dataLine) continue;
-      const rawJson = dataLine.slice(6);
+  for (;;) {
+    const res = await fetch(`${baseUrl}/api/markets`);
+    if (!res.ok) throw new Error(`Refresh failed (${res.status})`);
+    const {markets = []} = await res.json();
+
+    for (const market of markets) {
+      const snapshot = JSON.stringify(market);
+      if (last.get(market.id) === snapshot) continue;
+      const type = last.has(market.id) ? 'market_update' : 'market_created';
+      last.set(market.id, snapshot);
       if (flags.json) {
-        process.stdout.write(`${rawJson}\n`);
+        process.stdout.write(`${JSON.stringify({type, market})}\n`);
       } else {
-        try {
-          const parsed = JSON.parse(rawJson);
-          console.log(`[${new Date().toISOString()}] ${parsed.type || 'event'}`);
-        } catch {
-          console.log(rawJson);
-        }
+        console.log(`[${new Date().toISOString()}] ${type} ${market.id}`);
       }
       seen += 1;
-      if (maxEvents > 0 && seen >= maxEvents) {
-        return;
-      }
+      if (maxEvents > 0 && seen >= maxEvents) return;
     }
+    await new Promise((resolve) => setTimeout(resolve, 30000));
   }
 }
 
@@ -422,7 +408,7 @@ Commands:
   divergences   Show overhyped pools, sleeper momentum, and top traffic drivers
   providers     Check upstream social/commerce API connector status
   thesis        Read discovery card, live network stats, and Phase 2 data thesis
-  watch         Stream real-time SSE market updates from /api/creator-socket
+  watch         Print market changes (checks /api/markets every 30s)
 
 Global Options:
   --url <url>   Target 810 deployment (or ATTN_BASE_URL, default ${DEFAULT_BASE_URL})
