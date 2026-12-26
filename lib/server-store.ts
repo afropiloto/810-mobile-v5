@@ -69,11 +69,11 @@ import {
   deletePlayerFromSupabase,
   findPlayerByEmailInSupabase,
   isSupabaseDbConfigured,
-  loadMarketsFromSupabase,
   loadSnapshotFromSupabase,
   syncMarketToSupabase,
   syncPlayerToSupabase,
 } from './supabase-db';
+import {loadStored, storeMarket, storeSettings} from './market-db';
 
 export interface AccountBalanceSnapshot {
   ccBalance: number;
@@ -136,11 +136,13 @@ type SocketListener = (event: CreatorSocketEvent) => void;
 export interface PlatformAdminSettings {
   defaultResolutionMode: ResolutionMode;
   demoTelemetryEnabled: boolean;
+  showDemoMarkets?: boolean;
 }
 
 const DEFAULT_ADMIN_SETTINGS: PlatformAdminSettings = {
   defaultResolutionMode: 'MANUAL',
   demoTelemetryEnabled: true,
+  showDemoMarkets: true,
 };
 
 interface PersistedStorePayload {
@@ -437,6 +439,8 @@ function savePlayer(store: ServerStoreState, player: PlayerRecord) {
 function saveMarket(market: AttentionMarket) {
   dbUpsertMarket(market);
   void syncMarketToSupabase(market);
+  // Only real campaigns are kept; seeded demo markets come from the code.
+  if (!DEMO_MARKET_IDS.has(market.id)) void storeMarket(market);
 }
 
 function loadFromLegacyJson(): PersistedStorePayload | null {
@@ -565,6 +569,7 @@ function getStore(): ServerStoreState {
         typeof dbSettings?.demoTelemetryEnabled === 'boolean'
           ? dbSettings.demoTelemetryEnabled
           : DEFAULT_ADMIN_SETTINGS.demoTelemetryEnabled,
+      showDemoMarkets: dbSettings?.showDemoMarkets !== false,
     };
     if (!dbSettings) {
       dbSaveSettings(restoredSettings);
@@ -637,7 +642,8 @@ function getStore(): ServerStoreState {
 
       for (const m of liveMarkets) {
         m.closesInSeconds = Math.max(0, m.closesInSeconds - 4);
-        if (store.settings.demoTelemetryEnabled) {
+        // Demo ticks only ever move seeded markets, never real campaigns.
+        if (store.settings.demoTelemetryEnabled && DEMO_MARKET_IDS.has(m.id)) {
           const tick = advanceMarketTelemetry(m, 4);
           if (
             tick.metricChanged ||
@@ -713,7 +719,8 @@ function getStore(): ServerStoreState {
           .slice(0, 3);
         for (const candidate of upstreamCandidates) {
           void syncSingleMarketFromController(candidate, {
-            allowDemoFallback: store.settings.demoTelemetryEnabled,
+            allowDemoFallback:
+              store.settings.demoTelemetryEnabled && DEMO_MARKET_IDS.has(candidate.id),
           }).then((res) => {
             if (res.updated || res.verifiedFromApi) {
               dbUpsertMarket(candidate);
@@ -746,7 +753,9 @@ function getStore(): ServerStoreState {
         (!isSupabaseDbConfigured() || process.env.ALLOW_CROWD_BOTS === 'true');
 
       if (crowdBotsEnabled) {
-        const remainingLive = store.markets.filter((m) => m.status === 'LIVE');
+        const remainingLive = visibleMarkets(store).filter(
+          (m) => m.status === 'LIVE' && DEMO_MARKET_IDS.has(m.id)
+        );
         if (remainingLive.length === 0) return;
 
         const target =
@@ -787,24 +796,49 @@ function getStore(): ServerStoreState {
   return store;
 }
 
+const DEMO_MARKET_IDS = new Set(INITIAL_MARKETS.map((m) => m.id));
+
+/** Seeded markets drop out of every public view when the admin turns them off. */
+function visibleMarkets(store: ServerStoreState): AttentionMarket[] {
+  return store.settings.showDemoMarkets === false
+    ? store.markets.filter((m) => !DEMO_MARKET_IDS.has(m.id))
+    : store.markets;
+}
+
+const appliedVersions = new Map<string, number>();
+let lastStoredLoad = 0;
+let storedLoad: Promise<void> | undefined;
+
+/** Reads saved markets and settings, at most every 30s per instance. */
+async function refreshFromStorage(store: ServerStoreState): Promise<void> {
+  if (Date.now() - lastStoredLoad >= 30_000) {
+    lastStoredLoad = Date.now();
+    storedLoad = loadStored().then((stored) => {
+      if (!stored) return;
+      const byId = new Map(store.markets.map((m) => [m.id, m]));
+      const added: AttentionMarket[] = [];
+      for (const {market, savedAt} of stored.markets) {
+        // Apply each saved version once, so local countdowns are not rewound.
+        if (appliedVersions.get(market.id) === savedAt) continue;
+        appliedVersions.set(market.id, savedAt);
+        const current = byId.get(market.id);
+        if (current) Object.assign(current, market);
+        else added.push(market);
+      }
+      if (added.length > 0) store.markets = [...added, ...store.markets];
+      if (stored.settings) store.settings = {...store.settings, ...stored.settings};
+    });
+  }
+  await storedLoad;
+}
+
 export async function ensureStoreHydrated(): Promise<ServerStoreState> {
   const store = getStore();
   if (globalThis.__810HydrationPromise) {
     await globalThis.__810HydrationPromise;
   }
+  await refreshFromStorage(store);
   return store;
-}
-
-let lastMarketRefresh = 0;
-
-/** Picks up markets created on other server instances (at most every 30s). */
-export async function refreshNewMarkets(): Promise<void> {
-  const store = await ensureStoreHydrated();
-  if (!isSupabaseDbConfigured() || Date.now() - lastMarketRefresh < 30_000) return;
-  lastMarketRefresh = Date.now();
-  const known = new Set(store.markets.map((m) => m.id));
-  const added = (await loadMarketsFromSupabase()).filter((m) => !known.has(m.id));
-  if (added.length > 0) store.markets = [...added, ...store.markets];
 }
 
 function makeAuditId(): string {
@@ -874,7 +908,7 @@ export function subscribeToCreatorSocket(
   store.listeners.add(listener);
   listener({
     type: 'snapshot',
-    markets: store.markets.map(sanitizeMarketForPublic),
+    markets: visibleMarkets(store).map(sanitizeMarketForPublic),
     bids: playerState.bids,
     account: playerState.account,
     session: playerState.session,
@@ -890,7 +924,7 @@ export function getStateSnapshot(playerId?: string) {
   const store = getStore();
   const playerState = getPlayerSessionState(playerId);
   return {
-    markets: store.markets.map(sanitizeMarketForPublic),
+    markets: visibleMarkets(store).map(sanitizeMarketForPublic),
     bids: playerState.bids,
     account: playerState.account,
     session: playerState.session,
@@ -904,7 +938,7 @@ export function getControllerStatsSnapshot(filter?: {
   provider?: string;
 }) {
   const store = getStore();
-  return getFeedControllerSnapshot(store.markets, filter);
+  return getFeedControllerSnapshot(visibleMarkets(store), filter);
 }
 
 export async function syncControllerMarkets(options?: {
@@ -2617,6 +2651,7 @@ export function adminManageMarkets(params: {
   status?: Extract<MarketStatus, 'LIVE' | 'AWAITING_RESOLVE'>;
   defaultResolutionMode?: ResolutionMode;
   demoTelemetryEnabled?: boolean;
+  showDemoMarkets?: boolean;
 }) {
   const store = getStore();
   const actor = params.actorUsername?.trim() || 'admin';
@@ -2668,6 +2703,18 @@ export function adminManageMarkets(params: {
     if (typeof params.demoTelemetryEnabled === 'boolean') {
       store.settings.demoTelemetryEnabled = params.demoTelemetryEnabled;
     }
+    if (typeof params.showDemoMarkets === 'boolean') {
+      if (
+        !params.showDemoMarkets &&
+        !store.markets.some((m) => !DEMO_MARKET_IDS.has(m.id))
+      ) {
+        return {
+          ok: false as const,
+          error: 'Create at least one real market before hiding the demo ones.',
+        };
+      }
+      store.settings.showDemoMarkets = params.showDemoMarkets;
+    }
     store.auditLog.unshift({
       id: makeAuditId(),
       action: 'ADMIN_UPDATE_SETTINGS',
@@ -2677,6 +2724,7 @@ export function adminManageMarkets(params: {
       details: `Mode=${store.settings.defaultResolutionMode}, DemoTicks=${store.settings.demoTelemetryEnabled}`,
     });
     dbSaveSettings(store.settings);
+    void storeSettings(store.settings);
     dbSaveAuditLog(store.auditLog);
     return {
       ok: true as const,

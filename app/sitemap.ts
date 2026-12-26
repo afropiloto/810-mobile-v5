@@ -1,12 +1,12 @@
 import type {MetadataRoute} from 'next';
 import {marketFileUrls, marketIndex} from '@/lib/discovery';
-import {refreshNewMarkets} from '@/lib/server-store';
+import {ensureStoreHydrated} from '@/lib/server-store';
 
 export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = 'https://swipe.810.one';
-  await refreshNewMarkets();
+  await ensureStoreHydrated();
   return [
     {url: `${base}/`, changeFrequency: 'hourly', priority: 1},
     {url: `${base}/privacy`, changeFrequency: 'yearly', priority: 0.2},

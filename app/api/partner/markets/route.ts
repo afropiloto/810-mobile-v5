@@ -4,9 +4,9 @@ import {marketFileUrls, marketIndex} from '@/lib/discovery';
 import {buildAdminMarketPayload} from '@/lib/market-payload';
 import {getPublicBaseUrl} from '@/lib/mcp-server';
 import {getPartner} from '@/lib/partner-auth';
-import {adminManageMarkets, refreshNewMarkets} from '@/lib/server-store';
+import {adminManageMarkets, ensureStoreHydrated} from '@/lib/server-store';
 import {checkRateLimit, getClientIp} from '@/lib/session-auth';
-import {isSupabaseDbConfigured, syncMarketToSupabase} from '@/lib/supabase-db';
+import {isMarketDbConfigured, storeMarket} from '@/lib/market-db';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +29,7 @@ function gate(req: NextRequest): {partner: string} | {response: NextResponse} {
   const partner = getPartner(req);
   if (!partner) return {response: fail(401, 'Unauthorized')};
   // Without a database a new campaign would vanish when the server restarts.
-  if (!isSupabaseDbConfigured()) {
+  if (!isMarketDbConfigured()) {
     return {response: fail(503, 'Campaign storage is not set up yet.')};
   }
   return {partner};
@@ -40,7 +40,7 @@ const prefixFor = (partner: string) => `mkt-p-${partner}__`;
 export async function GET(req: NextRequest) {
   const access = gate(req);
   if ('response' in access) return access.response;
-  await refreshNewMarkets();
+  await ensureStoreHydrated();
   const prefix = prefixFor(access.partner);
   return NextResponse.json({
     ok: true,
@@ -85,14 +85,16 @@ export async function POST(req: NextRequest) {
     sharesCount: 0,
   };
 
-  await refreshNewMarkets();
+  await ensureStoreHydrated();
   const result = adminManageMarkets({
     action: 'create',
     market,
     actorUsername: `partner:${access.partner}`,
   });
   if (!result.ok) return fail(409, result.error ?? 'Could not create campaign.');
-  await syncMarketToSupabase(market);
+  if (!(await storeMarket(market))) {
+    return fail(503, 'Campaign was not saved. Please try again.');
+  }
 
   const baseUrl = getPublicBaseUrl(req);
   return NextResponse.json(

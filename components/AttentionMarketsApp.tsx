@@ -403,7 +403,10 @@ export default function AttentionMarketsApp() {
                 sortBy: sortByRef.current,
                 activeCoin,
               });
-              if (ordered[0]) setActiveMarketId(ordered[0].id);
+              const shared = new URLSearchParams(window.location.search).get('market');
+              const target = (data.markets as AttentionMarket[]).find((m) => m.id === shared);
+              if (target) setActiveMarketId(target.id);
+              else if (ordered[0]) setActiveMarketId(ordered[0].id);
             }
           }
           if (data.account) {

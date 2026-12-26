@@ -1,7 +1,7 @@
 import {NextRequest, NextResponse} from 'next/server';
 import {DISCOVERY_HEADERS, DISCOVERY_NOTICE, getPublicMarket, marketFileUrls} from '@/lib/discovery';
 import {getPublicBaseUrl} from '@/lib/mcp-server';
-import {refreshNewMarkets} from '@/lib/server-store';
+import {ensureStoreHydrated} from '@/lib/server-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,7 +9,7 @@ export async function GET(
   req: NextRequest,
   {params}: {params: Promise<{id: string}>}
 ) {
-  await refreshNewMarkets();
+  await ensureStoreHydrated();
   const {id} = await params;
   const baseUrl = getPublicBaseUrl(req);
   const market = getPublicMarket(baseUrl, id);

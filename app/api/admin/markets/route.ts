@@ -112,6 +112,10 @@ export async function POST(req: NextRequest) {
           typeof body.demoTelemetryEnabled === 'boolean'
             ? body.demoTelemetryEnabled
             : undefined,
+        showDemoMarkets:
+          typeof body.showDemoMarkets === 'boolean'
+            ? body.showDemoMarkets
+            : undefined,
       });
       return NextResponse.json(res);
     }

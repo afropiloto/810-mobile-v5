@@ -5,12 +5,12 @@ import {
   MCP_TOOLS,
 } from '@/lib/mcp-server';
 import {marketIndexLines} from '@/lib/discovery';
-import {refreshNewMarkets} from '@/lib/server-store';
+import {ensureStoreHydrated} from '@/lib/server-store';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  await refreshNewMarkets();
+  await ensureStoreHydrated();
   const baseUrl = getPublicBaseUrl(req);
   const thesis = buildDataThesisSnapshot(baseUrl);
   const {liveMarkets, marketsCount, totalPoolAttn, totalViews, totalLikes} =

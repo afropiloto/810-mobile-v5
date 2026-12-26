@@ -78,6 +78,7 @@ interface AuditEntry {
 interface AdminSettings {
   defaultResolutionMode: ResolutionMode;
   demoTelemetryEnabled: boolean;
+  showDemoMarkets?: boolean;
 }
 
 interface EngagementSummary {
@@ -246,6 +247,7 @@ export default function OpsAdminConsole() {
   const [settings, setSettings] = useState<AdminSettings>({
     defaultResolutionMode: 'MANUAL',
     demoTelemetryEnabled: true,
+    showDemoMarkets: true,
   });
   const [summary, setSummary] = useState<EngagementSummary>({
     liveMarkets: 0,
@@ -1407,6 +1409,23 @@ export default function OpsAdminConsole() {
             >
               <Activity className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Demo Ticks: {settings.demoTelemetryEnabled ? 'On' : 'Off'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                void handleUpdateGlobalSettings({
+                  showDemoMarkets: settings.showDemoMarkets === false,
+                })
+              }
+              aria-pressed={settings.showDemoMarkets !== false}
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                settings.showDemoMarkets !== false
+                  ? 'border-[#FEC70A]/40 bg-[#FEC70A]/10 text-[#FEC70A]'
+                  : 'border-white/15 bg-[#100F12] text-zinc-300'
+              }`}
+            >
+              <span>Demo Markets: {settings.showDemoMarkets !== false ? 'On' : 'Off'}</span>
             </button>
 
             <button
