@@ -320,7 +320,7 @@ interface SanitizedMarketIntel {
   carousel?: AttentionMarket['carousel'];
 }
 
-function buildSanitizedMarkets(baseUrl: string): SanitizedMarketIntel[] {
+export function buildSanitizedMarkets(baseUrl: string): SanitizedMarketIntel[] {
   const {markets} = getStateSnapshot();
   const controller = getControllerStatsSnapshot();
   const statById = new Map(controller.statistics.map((s) => [s.marketId, s]));

@@ -4,12 +4,13 @@ import {
   getPublicBaseUrl,
   MCP_TOOLS,
 } from '@/lib/mcp-server';
-import {ensureStoreHydrated} from '@/lib/server-store';
+import {marketIndexLines} from '@/lib/discovery';
+import {refreshNewMarkets} from '@/lib/server-store';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  await ensureStoreHydrated();
+  await refreshNewMarkets();
   const baseUrl = getPublicBaseUrl(req);
   const thesis = buildDataThesisSnapshot(baseUrl);
   const {liveMarkets, marketsCount, totalPoolAttn, totalViews, totalLikes} =
@@ -28,6 +29,10 @@ export async function GET(req: NextRequest) {
     `- Live Telemetry Feed: ${baseUrl}/api/social/metrics`,
     `- Privacy Policy: ${baseUrl}/privacy`,
     `- Terms of Service: ${baseUrl}/terms`,
+    '',
+    '## Markets (one JSON file and one llms.txt each)',
+    `- Index: ${baseUrl}/markets/index.json`,
+    ...marketIndexLines(baseUrl),
     '',
     '## Proprietary Data Layers Created',
     ...thesis.proprietaryDataAssetsCreated.map(

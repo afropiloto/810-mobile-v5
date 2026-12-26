@@ -313,6 +313,24 @@ export async function deletePlayerFromSupabase(playerId: string): Promise<void> 
   }
 }
 
+export async function loadMarketsFromSupabase(): Promise<AttentionMarket[]> {
+  const creds = getSupabaseCreds();
+  if (!creds) return [];
+  try {
+    const res = await fetch(`${creds.url}/rest/v1/app_markets?select=id,payload`, {
+      headers: buildHeaders(creds.key),
+      cache: 'no-store',
+    });
+    if (!res.ok) return [];
+    const rows = (await res.json()) as SupabaseMarketRow[];
+    return rows
+      .map((r) => r.payload)
+      .filter((m): m is AttentionMarket => Boolean(m && typeof m.id === 'string'));
+  } catch {
+    return [];
+  }
+}
+
 export async function syncMarketToSupabase(
   market: AttentionMarket
 ): Promise<void> {

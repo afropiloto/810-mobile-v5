@@ -69,6 +69,7 @@ import {
   deletePlayerFromSupabase,
   findPlayerByEmailInSupabase,
   isSupabaseDbConfigured,
+  loadMarketsFromSupabase,
   loadSnapshotFromSupabase,
   syncMarketToSupabase,
   syncPlayerToSupabase,
@@ -792,6 +793,18 @@ export async function ensureStoreHydrated(): Promise<ServerStoreState> {
     await globalThis.__810HydrationPromise;
   }
   return store;
+}
+
+let lastMarketRefresh = 0;
+
+/** Picks up markets created on other server instances (at most every 30s). */
+export async function refreshNewMarkets(): Promise<void> {
+  const store = await ensureStoreHydrated();
+  if (!isSupabaseDbConfigured() || Date.now() - lastMarketRefresh < 30_000) return;
+  lastMarketRefresh = Date.now();
+  const known = new Set(store.markets.map((m) => m.id));
+  const added = (await loadMarketsFromSupabase()).filter((m) => !known.has(m.id));
+  if (added.length > 0) store.markets = [...added, ...store.markets];
 }
 
 function makeAuditId(): string {
